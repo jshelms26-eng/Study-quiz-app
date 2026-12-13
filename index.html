@@ -4,89 +4,809 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Note-to-Quiz AI</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=10" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
 <body>
-  <main class="container">
-    <!-- Screen 1: Setup & Notes Input -->
-    <section id="input-screen">
-      <h1>Note-to-Quiz AI</h1>
-      <p class="subtitle">Paste your class notes or drop a file to generate a concept-based practice quiz.</p>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Workspace Navigation">
+      <div>
+        <span class="brand-title">Note-to-Quiz AI</span>
+        <span class="brand-sub">Notes, Quizzes &amp; Exam Prep</span>
+      </div>
 
-      <label for="quiz-title-input">Topic / Quiz Title</label>
-      <input id="quiz-title-input" type="text" placeholder="e.g., Periodic Functions & Graphs" />
+      <nav class="nav-list" role="tablist">
+        <button class="nav-btn active" type="button" data-tab="quiz-tab" role="tab" aria-selected="true">
+          <span class="nav-label">Quiz Generator</span>
+        </button>
+        <button class="nav-btn" type="button" data-tab="plan-tab" role="tab" aria-selected="false">
+          <span class="nav-label">Study Plan</span>
+        </button>
+      </nav>
 
-      <div class="row-3col">
-        <div>
-          <label for="question-count-select">Questions</label>
-          <select id="question-count-select">
-            <option value="5" selected>5</option>
-            <option value="8">8</option>
-            <option value="10">10</option>
-          </select>
+      <div class="sidebar-footer">
+        <button id="toggle-sidebar-btn" class="secondary-btn small-btn" type="button">
+          Collapse Sidebar
+        </button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <!-- Quiz Generator Tab -->
+      <section id="quiz-tab" class="tab-panel active">
+        <div id="setup-view" class="container">
+          <h1>Note-to-Quiz AI</h1>
+          <p class="subtitle">Paste class notes or upload a file to generate practice questions.</p>
+
+          <label for="topic-input">Topic / Quiz Title</label>
+          <input id="topic-input" type="text" placeholder="e.g., Periodic Functions & Graphs" />
+
+          <div class="row-3col">
+            <div>
+              <label for="question-count">Questions</label>
+              <select id="question-count">
+                <option value="5" selected>5</option>
+                <option value="8">8</option>
+                <option value="10">10</option>
+              </select>
+            </div>
+            <div>
+              <label for="question-type">Type</label>
+              <select id="question-type">
+                <option value="Multiple Choice" selected>Multiple Choice</option>
+                <option value="True / False">True / False</option>
+              </select>
+            </div>
+            <div>
+              <label for="difficulty">Difficulty</label>
+              <select id="difficulty">
+                <option value="Easy">Easy</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="Hard">Hard</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="drop-zone" class="drop-zone">
+            <label for="notes-file">Choose Notes File (.pdf, .txt, .md, .csv)</label>
+            <input id="notes-file" type="file" accept=".pdf,.txt,.md,.csv,application/pdf" />
+            <p id="file-badge" class="file-badge hidden"></p>
+            <div id="pdf-previews" class="pdf-previews"></div>
+          </div>
+
+          <label for="notes-input">Class Notes</label>
+          <textarea id="notes-input" placeholder="Paste your notes here or drop a file above..."></textarea>
+
+          <button id="generate-btn" type="button">Generate Quiz</button>
+          <p id="status-msg" role="status"></p>
+
+          <hr />
+          <h3>Saved Quizzes</h3>
+          <div id="saved-quizzes-list"></div>
         </div>
-        <div>
-          <label for="question-type-select">Type</label>
-          <select id="question-type-select">
-            <option value="multiple-choice" selected>Multiple Choice</option>
-            <option value="true-false">True / False</option>
-            <option value="mixed">Mixed</option>
-          </select>
+
+        <div id="quiz-view" class="container hidden">
+          <div class="quiz-header">
+            <span id="question-progress">Question 1 of 5</span>
+            <span id="live-score">Score: 0</span>
+          </div>
+          <h2 id="question-text"></h2>
+          <div id="options-list"></div>
+          <div id="feedback-box" class="hidden"></div>
+          <button id="next-btn" class="hidden" type="button">Next Question</button>
         </div>
-        <div>
-          <label for="difficulty-select">Difficulty</label>
-          <select id="difficulty-select">
-            <option value="easy">Easy</option>
-            <option value="medium" selected>Medium</option>
-            <option value="hard">Hard</option>
-          </select>
+
+        <div id="results-view" class="container hidden">
+          <h2>Quiz Complete</h2>
+          <p id="final-score" class="score-banner"></p>
+          <div class="button-group">
+            <button id="restart-btn" type="button">Try Again</button>
+            <button id="new-quiz-btn" class="secondary-btn" type="button">New Quiz</button>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <label for="notes-file-input">Choose Notes File (.pdf, .txt, .md, .csv)</label>
-      <input id="notes-file-input" type="file" accept=".pdf,.txt,.md,.csv,application/pdf,text/plain" />
+      <!-- Study Plan Tab -->
+      <section id="plan-tab" class="tab-panel">
+        <div class="container">
+          <h1>Exam Study Plan</h1>
+          <p class="subtitle">Pick a day, compile organized review notes with matched lesson images, write 3 takeaways, and run a checkpoint quiz.</p>
 
-      <div id="drop-zone" class="drop-zone">
-        <label for="notes-input">Class Notes (type/paste here, or drag &amp; drop a .pdf / .txt / .md / .csv file)</label>
-        <textarea id="notes-input" rows="7" placeholder="Type or paste your notes here, or drop a file from Downloads..."></textarea>
-        <p id="attached-file-info" class="file-badge hidden"></p>
-        <div id="pdf-previews" class="pdf-previews hidden"></div>
-      </div>
+          <div class="row-3col">
+            <div>
+              <label for="exam-date">Exam Date</label>
+              <input id="exam-date" type="date" />
+            </div>
+            <div>
+              <label for="daily-minutes">Daily Study Time</label>
+              <select id="daily-minutes">
+                <option value="20">20 mins</option>
+                <option value="30" selected>30 mins</option>
+                <option value="45">45 mins</option>
+                <option value="60">60 mins</option>
+              </select>
+            </div>
+            <div>
+              <label for="checkpoint-count">Checkpoint Quiz Size</label>
+              <select id="checkpoint-count">
+                <option value="5" selected>5 questions</option>
+                <option value="8">8 questions</option>
+                <option value="10">10 questions</option>
+              </select>
+            </div>
+          </div>
 
-      <button id="generate-btn">Generate Quiz</button>
-      <p id="status-msg"></p>
+          <div id="plan-drop-zone" class="drop-zone">
+            <label for="plan-files">Add Multiple PDFs or Note Files (.pdf, .txt, .md, .csv)</label>
+            <input id="plan-files" type="file" accept=".pdf,.txt,.md,.csv,application/pdf" multiple />
+            <div id="plan-file-list" class="file-list"></div>
+            <p id="plan-file-status" class="plan-summary" style="margin: 8px 0 0;"></p>
+          </div>
 
-      <div id="saved-section" class="hidden">
-        <hr />
-        <h3>Saved Study Decks</h3>
-        <div id="saved-list"></div>
-      </div>
-    </section>
+          <label for="plan-notes-input">Notes or Topics (Paste Directly or Upload Above)</label>
+          <textarea id="plan-notes-input" placeholder="Paste notes or headings here, upload multiple PDFs above, or pull notes from the Quiz tab..."></textarea>
 
-    <!-- Screen 2: Active Quiz -->
-    <section id="quiz-screen" class="hidden">
-      <div class="quiz-header">
-        <span id="progress">Question 1 of 5</span>
-        <span id="live-score">Score: 0</span>
-      </div>
-      <h2 id="question-text"></h2>
-      <div id="options-list"></div>
-      <div id="feedback-box" class="hidden"></div>
-      <button id="next-btn" class="hidden">Next Question</button>
-    </section>
+          <div class="button-group">
+            <button id="build-plan-btn" type="button">Build Study Plan</button>
+            <button id="pull-notes-btn" class="secondary-btn" type="button">Pull Notes from Quiz Tab</button>
+            <button id="clear-plan-files-btn" class="secondary-btn" type="button">Clear Uploaded Files</button>
+          </div>
 
-    <!-- Screen 3: Final Results -->
-    <section id="results-screen" class="hidden">
-      <h2>Quiz Complete!</h2>
-      <p id="final-score-text" class="score-banner"></p>
-      <div class="button-group">
-        <button id="missed-btn" class="hidden">Practice Missed Questions (0)</button>
-        <button id="retry-btn">Retry This Quiz</button>
-        <button id="home-btn" class="secondary-btn">Create / Pick Another Quiz</button>
-      </div>
-    </section>
-  </main>
+          <div id="plan-header-bar" class="plan-header-bar hidden">
+            <p id="plan-summary" class="plan-summary"></p>
+            <div class="progress-track">
+              <div id="plan-progress-fill" class="progress-fill"></div>
+            </div>
+          </div>
 
-  <script src="app.js"></script>
+          <div id="day-buttons-bar" class="day-tabs"></div>
+          <div id="study-plan-timeline" class="plan-timeline"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+          "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      }
+
+      const STORAGE_KEY = "noteToQuizPlanProgressV6";
+      let savedProgress = {};
+      try {
+        savedProgress = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      } catch (_) {}
+
+      function persistProgress() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(savedProgress));
+        } catch (_) {}
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function isNoiseLine(line) {
+        const t = line.trim();
+        return (
+          /^(---|©|copyright|all rights reserved|page\s*\d+|practice set\s*\d+|name\b|date\b|period\b)/i.test(t) ||
+          /flamingo\s*math/i.test(t)
+        );
+      }
+
+      let pdfPageRecords = [];
+
+      // Sidebar & Tabs
+      const navButtons = document.querySelectorAll(".nav-btn");
+      const panels = document.querySelectorAll(".tab-panel");
+      const sidebar = document.querySelector(".sidebar");
+      const toggleSidebarBtn = document.getElementById("toggle-sidebar-btn");
+
+      function openTab(tabId) {
+        navButtons.forEach((btn) => {
+          const isMatch = btn.dataset.tab === tabId;
+          btn.classList.toggle("active", isMatch);
+          btn.setAttribute("aria-selected", String(isMatch));
+        });
+        panels.forEach((panel) => {
+          panel.classList.toggle("active", panel.id === tabId);
+        });
+      }
+
+      navButtons.forEach((btn) => {
+        btn.addEventListener("click", () => openTab(btn.dataset.tab));
+      });
+
+      if (toggleSidebarBtn && sidebar) {
+        toggleSidebarBtn.addEventListener("click", () => {
+          sidebar.classList.toggle("collapsed");
+          toggleSidebarBtn.textContent = sidebar.classList.contains("collapsed")
+            ? "Expand"
+            : "Collapse Sidebar";
+        });
+      }
+
+      async function parsePdfWithImages(file) {
+        if (!window.pdfjsLib) throw new Error("PDF library unavailable");
+        const buffer = await file.arrayBuffer();
+        const pdf = await window.pdfjsLib.getDocument({ data: buffer }).promise;
+        const textBlocks = [];
+        const records = [];
+
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          const pageText = content.items
+            .map((item) => ("str" in item ? item.str : ""))
+            .join(" ")
+            .replace(/\s+/g, " ")
+            .trim();
+
+          let imageUrl = "";
+          try {
+            const viewport = page.getViewport({ scale: 0.9 });
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(viewport.width);
+            canvas.height = Math.round(viewport.height);
+            const ctx = canvas.getContext("2d");
+            if (ctx) {
+              await page.render({ canvasContext: ctx, viewport }).promise;
+              imageUrl = canvas.toDataURL("image/jpeg", 0.7);
+            }
+          } catch (_) {}
+
+          if (pageText) {
+            textBlocks.push(`--- ${file.name} (Page ${p}) ---\n${pageText}`);
+          }
+          if (pageText || imageUrl) {
+            records.push({
+              fileName: file.name,
+              pageNum: p,
+              text: pageText,
+              imageUrl
+            });
+          }
+        }
+
+        return { text: textBlocks.join("\n\n"), records };
+      }
+
+      async function extractPdfTextOnly(file) {
+        const parsed = await parsePdfWithImages(file);
+        pdfPageRecords = pdfPageRecords.concat(parsed.records);
+        return parsed.text;
+      }
+
+      const quizFileInput = document.getElementById("notes-file");
+      const quizNotesInput = document.getElementById("notes-input");
+      const quizStatusMsg = document.getElementById("status-msg");
+      const pdfPreviewsEl = document.getElementById("pdf-previews");
+
+      function syncQuizStatus() {
+        if (!quizStatusMsg) return;
+        const msg = quizStatusMsg.textContent || "";
+        const hasNotes = Boolean(quizNotesInput && quizNotesInput.value.trim());
+        const hasThumbs = Boolean(pdfPreviewsEl && pdfPreviewsEl.children.length > 0);
+        if (/could not read that file/i.test(msg) && (hasNotes || hasThumbs)) {
+          quizStatusMsg.textContent = "";
+        }
+      }
+
+      if (quizStatusMsg) {
+        const observer = new MutationObserver(syncQuizStatus);
+        observer.observe(quizStatusMsg, { childList: true, characterData: true, subtree: true });
+      }
+
+      if (quizFileInput && quizNotesInput) {
+        quizFileInput.addEventListener("change", async () => {
+          const file = quizFileInput.files && quizFileInput.files[0];
+          if (!file) return;
+          const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+          setTimeout(async () => {
+            syncQuizStatus();
+            if (isPdf) {
+              try {
+                const parsed = await parsePdfWithImages(file);
+                pdfPageRecords = pdfPageRecords
+                  .filter((r) => r.fileName !== file.name)
+                  .concat(parsed.records);
+                if (parsed.text && !quizNotesInput.value.trim()) {
+                  quizNotesInput.value = parsed.text;
+                }
+                syncQuizStatus();
+              } catch (_) {}
+            }
+          }, 350);
+        });
+      }
+
+      const planFilesInput = document.getElementById("plan-files");
+      const planDropZone = document.getElementById("plan-drop-zone");
+      const planFileList = document.getElementById("plan-file-list");
+      const planFileStatus = document.getElementById("plan-file-status");
+      const planNotesInput = document.getElementById("plan-notes-input");
+      const clearPlanFilesBtn = document.getElementById("clear-plan-files-btn");
+      const pullNotesBtn = document.getElementById("pull-notes-btn");
+      const buildPlanBtn = document.getElementById("build-plan-btn");
+
+      let attachedFiles = [];
+
+      function renderFileChips() {
+        if (!planFileList) return;
+        planFileList.innerHTML = "";
+        attachedFiles.forEach((f) => {
+          const chip = document.createElement("span");
+          chip.className = "file-chip";
+          chip.textContent = f.name;
+          planFileList.appendChild(chip);
+        });
+      }
+
+      async function addPlanFiles(rawList) {
+        const files = Array.from(rawList || []);
+        if (!files.length) return;
+        attachedFiles = attachedFiles.concat(files);
+        renderFileChips();
+
+        const loadedChunks = [];
+        const skipped = [];
+
+        for (const file of files) {
+          if (planFileStatus) planFileStatus.textContent = `Reading ${file.name}...`;
+          try {
+            const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+            const text = isPdf ? await extractPdfTextOnly(file) : await file.text();
+            if (text && text.trim()) {
+              loadedChunks.push(text.trim());
+            } else {
+              skipped.push(`${file.name} (no text layer)`);
+            }
+          } catch (_) {
+            skipped.push(file.name);
+          }
+        }
+
+        if (loadedChunks.length && planNotesInput) {
+          const joiner = planNotesInput.value.trim() ? "\n\n" : "";
+          planNotesInput.value = planNotesInput.value.trim() + joiner + loadedChunks.join("\n\n");
+        }
+
+        if (planFileStatus) {
+          const skipText = skipped.length ? ` · Skipped: ${skipped.join(", ")}` : "";
+          planFileStatus.textContent = `${loadedChunks.length}/${files.length} file(s) added${skipText}`;
+        }
+      }
+
+      if (planFilesInput) {
+        planFilesInput.addEventListener("change", () => {
+          addPlanFiles(planFilesInput.files);
+          planFilesInput.value = "";
+        });
+      }
+
+      if (planDropZone) {
+        ["dragenter", "dragover"].forEach((ev) => {
+          planDropZone.addEventListener(ev, (e) => {
+            e.preventDefault();
+            planDropZone.classList.add("drag-over");
+          });
+        });
+        ["dragleave", "drop"].forEach((ev) => {
+          planDropZone.addEventListener(ev, (e) => {
+            e.preventDefault();
+            planDropZone.classList.remove("drag-over");
+          });
+        });
+        planDropZone.addEventListener("drop", (e) => {
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+            addPlanFiles(e.dataTransfer.files);
+          }
+        });
+      }
+
+      if (clearPlanFilesBtn) {
+        clearPlanFilesBtn.addEventListener("click", () => {
+          attachedFiles = [];
+          pdfPageRecords = [];
+          renderFileChips();
+          if (planFileStatus) planFileStatus.textContent = "";
+        });
+      }
+
+      function getEffectiveNotesText() {
+        const directPlan = planNotesInput ? planNotesInput.value.trim() : "";
+        if (directPlan) return directPlan;
+
+        const directQuiz = quizNotesInput ? quizNotesInput.value.trim() : "";
+        if (directQuiz) {
+          if (planNotesInput) planNotesInput.value = directQuiz;
+          return directQuiz;
+        }
+
+        const fromPdfs = pdfPageRecords
+          .filter((r) => r.text)
+          .map((r) => `--- ${r.fileName} (Page ${r.pageNum}) ---\n${r.text}`)
+          .join("\n\n");
+
+        if (fromPdfs) {
+          if (planNotesInput) planNotesInput.value = fromPdfs;
+          return fromPdfs;
+        }
+
+        return document.getElementById("topic-input")?.value.trim() || "";
+      }
+
+      if (pullNotesBtn && planNotesInput) {
+        pullNotesBtn.addEventListener("click", () => {
+          const qNotes = quizNotesInput ? quizNotesInput.value.trim() : "";
+          const qTopic = document.getElementById("topic-input")?.value.trim() || "";
+          if (qNotes) {
+            const sep = planNotesInput.value.trim() ? "\n\n" : "";
+            planNotesInput.value = planNotesInput.value.trim() + sep + qNotes;
+          } else if (qTopic && !planNotesInput.value.trim()) {
+            planNotesInput.value = qTopic;
+          }
+        });
+      }
+
+      function getCleanTopicName(text, dayIndex) {
+        const customTopic = document.getElementById("topic-input")?.value.trim();
+        if (customTopic) return customTopic;
+
+        const subjectMatches = text.match(
+          /\b(periodic phenomena|periodic functions|trigonometric|amplitude|period|cycles|waves|derivatives|integrals|limits|probability|statistics|ecosystems|genetics|cells|kinematics)\b/gi
+        );
+        const topics = [];
+        if (subjectMatches) {
+          for (const m of subjectMatches) {
+            const titleCased = m.replace(/\b\w/g, (c) => c.toUpperCase());
+            if (!topics.includes(titleCased)) topics.push(titleCased);
+          }
+        }
+        if (topics.length) {
+          return topics[(dayIndex - 1) % topics.length];
+        }
+        return `Study Topic ${dayIndex}`;
+      }
+
+      function extractCleanSentences(text) {
+        const raw = text
+          .replace(/^---\s*.*?\s*---$/gm, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+
+        const parts = raw
+          .split(/(?<=[.?!])\s+/)
+          .map((s) => s.trim())
+          .filter((s) => {
+            if (s.length < 18 || s.length > 190) return false;
+            if (isNoiseLine(s)) return false;
+            // Skip mid-sentence fragments starting with lowercase or conjunctions
+            if (/^[a-z]/.test(s)) return false;
+            if (/^(if it is|if not|then determine|state maximum|problems?\s*\d)/i.test(s)) return false;
+            return true;
+          });
+
+        const unique = [];
+        const seen = new Set();
+        for (const p of parts) {
+          const key = p.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            unique.push(p);
+          }
+        }
+        return unique;
+      }
+
+      function findRelevantPageImages(topicName, dayIndex) {
+        const withImg = pdfPageRecords.filter((r) => r.imageUrl);
+        if (!withImg.length) return [];
+
+        const words = topicName
+          .toLowerCase()
+          .replace(/[^a-z0-9\s]/g, " ")
+          .split(/\s+/)
+          .filter((w) => w.length >= 4);
+
+        const scored = withImg.map((rec, idx) => {
+          const hay = (rec.text || "").toLowerCase();
+          let hits = 0;
+          for (const w of words) {
+            if (hay.includes(w)) hits++;
+          }
+          return { rec, hits, idx };
+        });
+
+        scored.sort((a, b) => b.hits - a.hits);
+        const primary = scored[0] ? scored[0].rec : withImg[(dayIndex - 1) % withImg.length];
+        return primary ? [primary] : [];
+      }
+
+      function buildStructuredReviewSheet(fullText, dayIndex, totalDays) {
+        const topic = getCleanTopicName(fullText, dayIndex);
+        const secondary =
+          totalDays > 1
+            ? getCleanTopicName(fullText, (dayIndex % Math.max(2, totalDays)) + 1)
+            : "Practice & Recall";
+
+        const sentences = extractCleanSentences(fullText);
+        const concepts = [];
+        const takeaways = [];
+
+        if (sentences.length) {
+          const start = ((dayIndex - 1) * 2) % sentences.length;
+          for (let i = 0; i < Math.min(2, sentences.length); i++) {
+            concepts.push(sentences[(start + i) % sentences.length]);
+          }
+          for (let i = 2; i < Math.min(4, sentences.length); i++) {
+            const s = sentences[(start + i) % sentences.length];
+            if (!concepts.includes(s)) takeaways.push(s);
+          }
+        }
+
+        if (!concepts.length) {
+          concepts.push(`Review how ${topic} behaves across repeating intervals or key cases.`);
+        }
+        if (!takeaways.length) {
+          takeaways.push(`Practice identifying key values, patterns, and units for ${topic}.`);
+          takeaways.push(`Double-check common mistakes before moving to the checkpoint quiz.`);
+        }
+
+        return {
+          topic,
+          secondary,
+          concepts,
+          takeaways,
+          images: findRelevantPageImages(topic, dayIndex)
+        };
+      }
+
+      function renderCompiledHtml(sheet, dayTitle) {
+        const renderBullets = (arr) =>
+          `<ul class="compiled-notes-list">${arr.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`;
+
+        const imagesBlock =
+          sheet.images && sheet.images.length
+            ? `<div class="pdf-previews" style="margin-top:10px;">${sheet.images
+                .map(
+                  (img) =>
+                    `<img class="compiled-page-img" src="${img.imageUrl}" alt="Page ${img.pageNum} of ${escapeHtml(img.fileName)}" />`
+                )
+                .join("")}</div>`
+            : "";
+
+        return `
+          <p class="compiled-notes-title">Compiled Study Sheet — ${escapeHtml(dayTitle)}</p>
+          <p class="compiled-notes-title" style="margin-top:10px;font-size:0.82rem;">Key Ideas from Notes</p>
+          ${renderBullets(sheet.concepts)}
+          <p class="compiled-notes-title" style="margin-top:10px;font-size:0.82rem;">What to Focus On</p>
+          ${renderBullets(sheet.takeaways)}
+          ${imagesBlock}
+        `;
+      }
+
+      function updateProgressBar(daysLeft) {
+        let doneCount = 0;
+        for (let d = 1; d <= daysLeft; d++) {
+          if (savedProgress[d] && savedProgress[d].done) doneCount++;
+        }
+        const fill = document.getElementById("plan-progress-fill");
+        if (fill && daysLeft > 0) {
+          fill.style.width = `${Math.round((doneCount / daysLeft) * 100)}%`;
+        }
+      }
+
+      if (buildPlanBtn) {
+        buildPlanBtn.addEventListener("click", () => {
+          const examDateVal = document.getElementById("exam-date")?.value;
+          const minutes = Number(document.getElementById("daily-minutes")?.value || 30);
+          const qCount = Number(document.getElementById("checkpoint-count")?.value || 5);
+          const notesText = getEffectiveNotesText();
+
+          const today = new Date();
+          today.setHours(0, 0, 0, 0);
+
+          let daysLeft = 5;
+          if (examDateVal) {
+            const target = new Date(examDateVal + "T00:00:00");
+            const diff = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+            daysLeft = Math.max(1, Math.min(21, diff));
+          }
+
+          const headerBar = document.getElementById("plan-header-bar");
+          const summaryEl = document.getElementById("plan-summary");
+          const dayButtonsBar = document.getElementById("day-buttons-bar");
+          const timelineEl = document.getElementById("study-plan-timeline");
+
+          if (headerBar) headerBar.classList.remove("hidden");
+          if (summaryEl) {
+            const fileInfo = attachedFiles.length ? ` · ${attachedFiles.length} file(s)` : "";
+            summaryEl.textContent = `${daysLeft} Days · ${minutes} min/day · ${qCount}-Q Checkpoints${fileInfo}`;
+          }
+          if (!dayButtonsBar || !timelineEl) return;
+
+          dayButtonsBar.innerHTML = "";
+          timelineEl.innerHTML = "";
+
+          const readMin = Math.max(5, Math.round(minutes * 0.4));
+          const recallMin = Math.max(5, Math.round(minutes * 0.3));
+          const quizMin = Math.max(5, minutes - readMin - recallMin);
+
+          let activeDay = 1;
+
+          function selectDay(dayNum) {
+            activeDay = dayNum;
+            dayButtonsBar.querySelectorAll(".day-tab-btn").forEach((b) => {
+              b.classList.toggle("active", Number(b.dataset.day) === dayNum);
+            });
+            timelineEl.querySelectorAll(".day-panel").forEach((p) => {
+              p.classList.toggle("hidden", Number(p.dataset.day) !== dayNum);
+            });
+          }
+
+          for (let d = 1; d <= daysLeft; d++) {
+            const dayState = savedProgress[d] || {
+              done: false,
+              compiledOpen: false,
+              takeawaysOpen: true,
+              takeaways: ["", "", ""]
+            };
+            savedProgress[d] = dayState;
+
+            const sheet = buildStructuredReviewSheet(notesText, d, daysLeft);
+            const isLast = d === daysLeft;
+            const dayTitle = isLast
+              ? `Mixed Exam Review — Day ${d}`
+              : `${sheet.topic} — Day ${d}`;
+
+            const dayBtn = document.createElement("button");
+            dayBtn.type = "button";
+            dayBtn.className = `day-tab-btn${d === 1 ? " active" : ""}${dayState.done ? " done-pill" : ""}`;
+            dayBtn.dataset.day = String(d);
+            dayBtn.textContent = `Day ${d}${isLast ? " (Exam)" : ""}`;
+            dayBtn.addEventListener("click", () => selectDay(d));
+            dayButtonsBar.appendChild(dayBtn);
+
+            const panel = document.createElement("div");
+            panel.className = `day-panel${d === 1 ? "" : " hidden"}${dayState.done ? " done" : ""}`;
+            panel.dataset.day = String(d);
+
+            panel.innerHTML = `
+              <div class="plan-card-top">
+                <span class="day-pill">Day ${d}${isLast ? " · Final Prep" : ""}</span>
+                <span class="time-pill">${minutes} min total</span>
+              </div>
+              <h4 class="plan-card-title">${escapeHtml(dayTitle)}</h4>
+              <div class="topic-tags">
+                <span class="topic-tag">${escapeHtml(sheet.topic)}</span>
+                <span class="topic-tag">${escapeHtml(sheet.secondary)}</span>
+              </div>
+              <div class="session-blocks">
+                <div class="session-block">
+                  <strong>1. Review (${readMin}m)</strong>
+                  <span>Compile &amp; read notes</span>
+                </div>
+                <div class="session-block">
+                  <strong>2. Recall (${recallMin}m)</strong>
+                  <span>Write 3 takeaways</span>
+                </div>
+                <div class="session-block">
+                  <strong>3. Quiz (${quizMin}m)</strong>
+                  <span>${qCount} practice Qs</span>
+                </div>
+              </div>
+
+              <div class="day-toolbar">
+                <button type="button" class="small-btn compile-notes-btn">Compile Review Notes</button>
+                <button type="button" class="secondary-btn small-btn takeaways-btn">3 Takeaways Spot</button>
+                <button type="button" class="secondary-btn small-btn quiz-now-btn">Start ${qCount}-Q Quiz</button>
+                <button type="button" class="secondary-btn small-btn done-btn">${dayState.done ? "Completed" : "Mark Day Done"}</button>
+              </div>
+
+              <div class="compiled-notes-box${dayState.compiledOpen ? "" : " hidden"}">
+                ${renderCompiledHtml(sheet, dayTitle)}
+                <div class="plan-card-footer" style="margin-top:12px;">
+                  <button type="button" class="secondary-btn small-btn copy-compiled-btn">Copy Study Sheet</button>
+                </div>
+              </div>
+
+              <div class="takeaways-box${dayState.takeawaysOpen ? "" : " hidden"}">
+                <p class="compiled-notes-title">3 Takeaways from Memory (No Peeking)</p>
+                <label for="t1-d${d}">Takeaway 1</label>
+                <input id="t1-d${d}" type="text" placeholder="Main concept or rule I remember..." value="${escapeHtml(dayState.takeaways[0] || "")}" />
+                <label for="t2-d${d}">Takeaway 2</label>
+                <input id="t2-d${d}" type="text" placeholder="Formula, example, or connection..." value="${escapeHtml(dayState.takeaways[1] || "")}" />
+                <label for="t3-d${d}">Takeaway 3</label>
+                <input id="t3-d${d}" type="text" placeholder="Something I still need to double-check..." value="${escapeHtml(dayState.takeaways[2] || "")}" />
+              </div>
+            `;
+
+            const compiledBox = panel.querySelector(".compiled-notes-box");
+            const bindCopyBtn = () => {
+              compiledBox.querySelector(".copy-compiled-btn")?.addEventListener("click", (ev) => {
+                const textToCopy = compiledBox.innerText.replace(/\n*Copy Study Sheet\s*$/i, "");
+                navigator.clipboard?.writeText(textToCopy).then(() => {
+                  ev.currentTarget.textContent = "Copied";
+                  setTimeout(() => {
+                    if (ev.currentTarget) ev.currentTarget.textContent = "Copy Study Sheet";
+                  }, 1500);
+                });
+              });
+            };
+            bindCopyBtn();
+
+            panel.querySelector(".compile-notes-btn").addEventListener("click", () => {
+              const latestNotes = getEffectiveNotesText();
+              const freshSheet = buildStructuredReviewSheet(latestNotes, d, daysLeft);
+              compiledBox.innerHTML = `
+                ${renderCompiledHtml(freshSheet, dayTitle)}
+                <div class="plan-card-footer" style="margin-top:12px;">
+                  <button type="button" class="secondary-btn small-btn copy-compiled-btn">Copy Study Sheet</button>
+                </div>
+              `;
+              bindCopyBtn();
+              compiledBox.classList.remove("hidden");
+              dayState.compiledOpen = true;
+              persistProgress();
+            });
+
+            const takeawaysBox = panel.querySelector(".takeaways-box");
+            panel.querySelector(".takeaways-btn").addEventListener("click", () => {
+              takeawaysBox.classList.toggle("hidden");
+              dayState.takeawaysOpen = !takeawaysBox.classList.contains("hidden");
+              if (dayState.takeawaysOpen) {
+                panel.querySelector(`#t1-d${d}`)?.focus();
+              }
+              persistProgress();
+            });
+
+            [0, 1, 2].forEach((idx) => {
+              const inputEl = panel.querySelector(`#t${idx + 1}-d${d}`);
+              if (inputEl) {
+                inputEl.addEventListener("input", () => {
+                  dayState.takeaways[idx] = inputEl.value;
+                  persistProgress();
+                });
+              }
+            });
+
+            panel.querySelector(".quiz-now-btn").addEventListener("click", () => {
+              const topicInput = document.getElementById("topic-input");
+              const countSelect = document.getElementById("question-count");
+              const genBtn = document.getElementById("generate-btn");
+              if (topicInput) topicInput.value = dayTitle;
+              if (countSelect) countSelect.value = String(qCount);
+              if (quizNotesInput && notesText) quizNotesInput.value = notesText;
+              openTab("quiz-tab");
+              if (genBtn) genBtn.click();
+            });
+
+            panel.querySelector(".done-btn").addEventListener("click", (e) => {
+              dayState.done = !dayState.done;
+              panel.classList.toggle("done", dayState.done);
+              dayBtn.classList.toggle("done-pill", dayState.done);
+              e.currentTarget.textContent = dayState.done ? "Completed" : "Mark Day Done";
+              persistProgress();
+              updateProgressBar(daysLeft);
+            });
+
+            timelineEl.appendChild(panel);
+          }
+
+          selectDay(activeDay);
+          updateProgressBar(daysLeft);
+        });
+      }
+    })();
+  </script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
