@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Note-to-Quiz AI</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <!-- Screen 1: Setup & Notes Input -->
+    <section id="input-screen">
+      <h1>Note-to-Quiz AI</h1>
+      <p class="subtitle">Paste your class notes or drop a file to generate a concept-based practice quiz.</p>
+
+      <label for="quiz-title-input">Topic / Quiz Title</label>
+      <input id="quiz-title-input" type="text" placeholder="e.g., Periodic Functions & Graphs" />
+
+      <div class="row-3col">
+        <div>
+          <label for="question-count-select">Questions</label>
+          <select id="question-count-select">
+            <option value="5" selected>5</option>
+            <option value="8">8</option>
+            <option value="10">10</option>
+          </select>
+        </div>
+        <div>
+          <label for="question-type-select">Type</label>
+          <select id="question-type-select">
+            <option value="multiple-choice" selected>Multiple Choice</option>
+            <option value="true-false">True / False</option>
+            <option value="mixed">Mixed</option>
+          </select>
+        </div>
+        <div>
+          <label for="difficulty-select">Difficulty</label>
+          <select id="difficulty-select">
+            <option value="easy">Easy</option>
+            <option value="medium" selected>Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="notes-file-input">Choose Notes File (.pdf, .txt, .md, .csv)</label>
+      <input id="notes-file-input" type="file" accept=".pdf,.txt,.md,.csv,application/pdf,text/plain" />
+
+      <div id="drop-zone" class="drop-zone">
+        <label for="notes-input">Class Notes (type/paste here, or drag &amp; drop a .pdf / .txt / .md / .csv file)</label>
+        <textarea id="notes-input" rows="7" placeholder="Type or paste your notes here, or drop a file from Downloads..."></textarea>
+        <p id="attached-file-info" class="file-badge hidden"></p>
+        <div id="pdf-previews" class="pdf-previews hidden"></div>
+      </div>
+
+      <button id="generate-btn">Generate Quiz</button>
+      <p id="status-msg"></p>
+
+      <div id="saved-section" class="hidden">
+        <hr />
+        <h3>Saved Study Decks</h3>
+        <div id="saved-list"></div>
+      </div>
+    </section>
+
+    <!-- Screen 2: Active Quiz -->
+    <section id="quiz-screen" class="hidden">
+      <div class="quiz-header">
+        <span id="progress">Question 1 of 5</span>
+        <span id="live-score">Score: 0</span>
+      </div>
+      <h2 id="question-text"></h2>
+      <div id="options-list"></div>
+      <div id="feedback-box" class="hidden"></div>
+      <button id="next-btn" class="hidden">Next Question</button>
+    </section>
+
+    <!-- Screen 3: Final Results -->
+    <section id="results-screen" class="hidden">
+      <h2>Quiz Complete!</h2>
+      <p id="final-score-text" class="score-banner"></p>
+      <div class="button-group">
+        <button id="missed-btn" class="hidden">Practice Missed Questions (0)</button>
+        <button id="retry-btn">Retry This Quiz</button>
+        <button id="home-btn" class="secondary-btn">Create / Pick Another Quiz</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
