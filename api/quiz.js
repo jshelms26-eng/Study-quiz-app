@@ -29,6 +29,7 @@ export default async function handler(req, res) {
         model: "openai/gpt-oss-120b",
         messages: [{ role: "user", content: prompt }],
         response_format: { type: "json_object" },
+        reasoning_format: "hidden",
         temperature: 0.25,
         max_completion_tokens: 5000
       })
