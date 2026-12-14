@@ -562,12 +562,21 @@
             selected.push(sentences[index]);
           }
         }
+        if (!selected.length && sentences.length && dayIndex < totalDays) {
+          selected = [sentences[(dayIndex - 1) % sentences.length]];
+        }
         const uniqueSelected = [...new Set(selected)];
-        const inferredTopic = keywords.slice(0, 2).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" & ") || "Core Concepts";
+        const localCounts = new Map();
+        (uniqueSelected.join(" ").toLowerCase().match(/[a-z][a-z-]{3,}/g) || []).forEach((word) => {
+          if (!stopWords.has(word)) localCounts.set(word, (localCounts.get(word) || 0) + 1);
+        });
+        const localKeywords = [...localCounts.entries()].sort((a, b) => b[1] - a[1]).map(([word]) => word);
+        const inferredTopic = localKeywords.slice(0, 2).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" & ") ||
+          keywords.slice(0, 2).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" & ") || "Core Concepts";
         const topic = dayIndex === totalDays ? "Cumulative Review" : customTopic || headings[dayIndex - 1] || inferredTopic;
         const nextChunk = sentences.slice(dayIndex * chunkSize, (dayIndex + 1) * chunkSize);
         const concepts = uniqueSelected.slice(0, 5);
-        const takeaways = dayIndex === totalDays ? uniqueSelected.slice(2, 6) : nextChunk.slice(0, 3);
+        const takeaways = dayIndex === totalDays ? uniqueSelected.slice(2, 6) : (nextChunk.length ? nextChunk.slice(0, 3) : uniqueSelected.slice(1, 4));
         if (!concepts.length) concepts.push("Your notes do not contain enough complete text to extract review points. Add headings, definitions, or examples.");
         if (!takeaways.length) {
           takeaways.push("Use active recall: explain the main ideas without looking, then check your notes for gaps.");
@@ -622,6 +631,12 @@
           if (notesText.length < 40) {
             if (planFileStatus) planFileStatus.textContent = "Add a few paragraphs of notes or several clear topic points before building a study plan.";
             return;
+          }
+
+          const planKey = (examDateVal || "unscheduled") + ":" + notesText.slice(0, 300);
+          if (savedProgress._planKey !== planKey) {
+            savedProgress = { _planKey: planKey };
+            persistProgress();
           }
 
           const today = new Date();
