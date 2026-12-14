@@ -547,7 +547,7 @@
           .filter((item) => item.text.length >= 3 && item.text.length <= 68 &&
             (item.marked || item.colon || (item.text === item.text.toUpperCase() && /[A-Z]/.test(item.text))) &&
             !isNoiseLine(item.text))
-          .map((item) => item.text)];
+          .map((item) => item.text))];
         const customTopic = document.getElementById("topic-input")?.value.trim();
         const dayCount = Math.max(1, totalDays - 1);
         const chunkSize = Math.max(1, Math.ceil(sentences.length / dayCount));
