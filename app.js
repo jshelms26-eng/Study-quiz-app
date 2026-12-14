@@ -105,6 +105,47 @@
     if (els.fileBadge) els.fileBadge.classList.add("hidden");
   });
 
+  async function signedQuizRequest(payload) {
+    let session;
+    try { session = JSON.parse(sessionStorage.getItem("estudioso.session")); } catch {}
+    if (!session?.idToken || session.expires <= Date.now()) throw new Error("Sign in to Estudioso before generating a quiz.");
+    const region = "us-east-2";
+    const logins = {"cognito-idp.us-east-2.amazonaws.com/us-east-2_cdV52773x": session.idToken};
+    async function identityCall(action, data) {
+      const response = await fetch("https://cognito-identity.us-east-2.amazonaws.com/", {
+        method: "POST", headers: {"Content-Type":"application/x-amz-json-1.1","X-Amz-Target":"AWSCognitoIdentityService."+action},
+        body: JSON.stringify(data)
+      });
+      if (!response.ok) throw new Error("AWS identity request failed ("+response.status+"). Check account permissions.");
+      return response.json();
+    }
+    const identity = await identityCall("GetId", {IdentityPoolId:"us-east-2:bfaeb922-43f1-40ac-a3d9-0eb7302c5595",Logins:logins});
+    const result = await identityCall("GetCredentialsForIdentity",{IdentityId:identity.IdentityId,Logins:logins});
+    const credentials = result.Credentials;
+    if (!credentials?.AccessKeyId || !credentials.SecretKey || !credentials.SessionToken) throw new Error("AWS credentials unavailable.");
+    const url = new URL("https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
+    const body = JSON.stringify(payload);
+    const enc = new TextEncoder();
+    const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,"0")).join("");
+    const hash = async value => hex(await crypto.subtle.digest("SHA-256",enc.encode(value)));
+    const hmac = async (key,value) => crypto.subtle.sign("HMAC",await crypto.subtle.importKey("raw",key,{name:"HMAC",hash:"SHA-256"},false,["sign"]),enc.encode(value));
+    const timestamp = new Date().toISOString().replace(/[:-]|\.\d{3}/g,"");
+    const date = timestamp.slice(0,8);
+    const bodyHash = await hash(body);
+    const headers = {"content-type":"application/json","host":url.host,"x-amz-content-sha256":bodyHash,"x-amz-date":timestamp,"x-amz-security-token":credentials.SessionToken};
+    const names = Object.keys(headers).sort();
+    const signed = names.join(";");
+    const canonical = ["POST","/","",names.map(n=>n+":"+headers[n]+"\n").join(""),signed,bodyHash].join("\n");
+    const scope = date+"/"+region+"/lambda/aws4_request";
+    const stringToSign = ["AWS4-HMAC-SHA256",timestamp,scope,await hash(canonical)].join("\n");
+    let signingKey = await hmac(enc.encode("AWS4"+credentials.SecretKey),date);
+    for (const part of [region,"lambda","aws4_request"]) signingKey = await hmac(signingKey,part);
+    const signature = hex(await hmac(signingKey,stringToSign));
+    delete headers.host;
+    headers.authorization = "AWS4-HMAC-SHA256 Credential="+credentials.AccessKeyId+"/"+scope+", SignedHeaders="+signed+", Signature="+signature;
+    return fetch(url,{method:"POST",headers,body,credentials:"omit"});
+  }
+
   async function requestQuestions(notes, count, type, difficulty) {
     const typeRules = type === "True / False"
       ? 'Every question must have exactly two options: ["True", "False"].'
@@ -124,16 +165,7 @@
       "NOTES:\n" + notes.slice(0, 24000)
     ].join("\n\n");
 
-    const response = await fetch("/api/quiz", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "openai/gpt-oss-120b",
-        messages: [{ role: "user", content: prompt }],
-        response_format: { type: "json_object" },
-        temperature: 0.25
-      })
-    });
+    const response = await signedQuizRequest({ messages: [{ role: "user", content: prompt }] });
     if (!response.ok) {
       const detail = await response.text();
       throw new Error("Quiz service error (" + response.status + "). " + detail.slice(0, 240));
