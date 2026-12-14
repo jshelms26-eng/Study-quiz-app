@@ -573,7 +573,7 @@
         const localKeywords = [...localCounts.entries()].sort((a, b) => b[1] - a[1]).map(([word]) => word);
         const inferredTopic = localKeywords.slice(0, 2).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" & ") ||
           keywords.slice(0, 2).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" & ") || "Core Concepts";
-        const topic = dayIndex === totalDays ? "Cumulative Review" : customTopic || headings[dayIndex - 1] || inferredTopic;
+        const topic = dayIndex === totalDays ? "Cumulative Review" : headings[dayIndex - 1] || (customTopic ? customTopic + " · " + inferredTopic : inferredTopic);
         const nextChunk = sentences.slice(dayIndex * chunkSize, (dayIndex + 1) * chunkSize);
         const concepts = uniqueSelected.slice(0, 5);
         const takeaways = dayIndex === totalDays ? uniqueSelected.slice(2, 6) : (nextChunk.length ? nextChunk.slice(0, 3) : uniqueSelected.slice(1, 4));
