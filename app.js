@@ -1,507 +1,324 @@
-let questions = [];
-let currentIndex = 0;
-let score = 0;
-let missedQuestions = [];
-let pdfjsPromise = null;
-let attachedPdfImages = [];
-let attachedPdfName = "";
+(() => {
+  "use strict";
 
-// Block browser file-open behavior in the capture phase so dropped files never open a new tab
-function preventDefaultFileOpen(e) {
-  e.preventDefault();
-}
+  const $ = (id) => document.getElementById(id);
+  const STORAGE_KEY = "studyPlatform.savedQuizzes.v1";
+  const state = { notes: "", questions: [], index: 0, score: 0, missed: [], answered: false };
 
-window.addEventListener("dragover", preventDefaultFileOpen, { capture: true });
-window.addEventListener("drop", preventDefaultFileOpen, { capture: true });
-document.addEventListener("dragover", preventDefaultFileOpen, { capture: true });
-document.addEventListener("drop", preventDefaultFileOpen, { capture: true });
-
-// Screens
-const inputScreen = document.getElementById("input-screen");
-const quizScreen = document.getElementById("quiz-screen");
-const resultsScreen = document.getElementById("results-screen");
-
-// Inputs & Controls
-const titleInput = document.getElementById("quiz-title-input");
-const countSelect = document.getElementById("question-count-select");
-const typeSelect = document.getElementById("question-type-select");
-const difficultySelect = document.getElementById("difficulty-select");
-const notesFileInput = document.getElementById("notes-file-input");
-const dropZone = document.getElementById("drop-zone");
-const notesInput = document.getElementById("notes-input");
-const attachedFileInfo = document.getElementById("attached-file-info");
-const pdfPreviews = document.getElementById("pdf-previews");
-const generateBtn = document.getElementById("generate-btn");
-const statusMsg = document.getElementById("status-msg");
-const missedBtn = document.getElementById("missed-btn");
-
-// Load saved decks on page load
-window.addEventListener("DOMContentLoaded", () => {
-  renderSavedDecks();
-});
-
-function renderAttachedPdfUi(fileName, images) {
-  if (attachedFileInfo) {
-    if (fileName && images.length > 0) {
-      attachedFileInfo.textContent = `Visual PDF attached: "${fileName}" (${images.length} page image(s) sent to vision model)`;
-      attachedFileInfo.classList.remove("hidden");
-    } else {
-      attachedFileInfo.textContent = "";
-      attachedFileInfo.classList.add("hidden");
-    }
-  }
-
-  if (pdfPreviews) {
-    pdfPreviews.innerHTML = "";
-    if (images.length > 0) {
-      images.forEach((src, idx) => {
-        const img = document.createElement("img");
-        img.src = src;
-        img.alt = `PDF Page ${idx + 1} preview`;
-        img.className = "pdf-preview-thumb";
-        pdfPreviews.appendChild(img);
-      });
-      pdfPreviews.classList.remove("hidden");
-    } else {
-      pdfPreviews.classList.add("hidden");
-    }
-  }
-}
-
-async function getPdfJs() {
-  if (!pdfjsPromise) {
-    pdfjsPromise = import("https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.min.mjs").then((lib) => {
-      lib.GlobalWorkerOptions.workerSrc =
-        "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs";
-      return lib;
-    });
-  }
-  return pdfjsPromise;
-}
-
-// Extract text from PDF pages and render compact page images to stay within token limits
-async function parsePdfWithVision(file) {
-  const pdfjsLib = await getPdfJs();
-  const arrayBuffer = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-  const pageTexts = [];
-  const pageImages = [];
-  const maxVisionPages = Math.min(pdf.numPages, 2);
-
-  for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-    statusMsg.style.color = "#2563eb";
-    statusMsg.textContent = `Reading PDF page ${pageNum} of ${pdf.numPages}...`;
-
-    const page = await pdf.getPage(pageNum);
-    const textContent = await page.getTextContent();
-    const pageStr = textContent.items
-      .map((item) => ("str" in item ? item.str : ""))
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim();
-
-    if (pageStr) {
-      pageTexts.push(`--- Page ${pageNum} ---\n${pageStr}`);
-    }
-
-    if (pageNum <= maxVisionPages) {
-      const viewport = page.getViewport({ scale: 0.85 });
-      const canvas = document.createElement("canvas");
-      const context = canvas.getContext("2d");
-      canvas.width = Math.round(viewport.width);
-      canvas.height = Math.round(viewport.height);
-
-      await page.render({ canvasContext: context, viewport }).promise;
-      pageImages.push(canvas.toDataURL("image/jpeg", 0.6));
-    }
-  }
-
-  return {
-    text: pageTexts.join("\n\n"),
-    images: pageImages,
-    totalPages: pdf.numPages
+  const els = {
+    topic: $("topic-input"), count: $("question-count"), type: $("question-type"),
+    difficulty: $("difficulty"), file: $("notes-file"), notes: $("notes-input"),
+    fileBadge: $("file-badge"), previews: $("pdf-previews"), status: $("status-msg"),
+    generate: $("generate-btn"), setup: $("setup-view"), quiz: $("quiz-view"),
+    results: $("results-view"), progress: $("question-progress"), liveScore: $("live-score"),
+    question: $("question-text"), options: $("options-list"), feedback: $("feedback-box"),
+    next: $("next-btn"), final: $("final-score"), restart: $("restart-btn"),
+    newQuiz: $("new-quiz-btn"), saved: $("saved-quizzes-list")
   };
-}
 
-// File & drag-and-drop ingestion for PDF and text notes
-async function loadNotesFromFile(file) {
-  if (!file) return;
-
-  try {
-    const fileNameLower = file.name.toLowerCase();
-    const isPdf = file.type === "application/pdf" || fileNameLower.endsWith(".pdf");
-
-    if (isPdf) {
-      const { text, images, totalPages } = await parsePdfWithVision(file);
-      attachedPdfImages = images;
-      attachedPdfName = file.name;
-      renderAttachedPdfUi(file.name, images);
-
-      notesInput.value =
-        text ||
-        `PDF "${file.name}" (${totalPages} page(s)) attached for visual/graph concept analysis.`;
-
-      if (!titleInput.value.trim()) {
-        titleInput.value = file.name.replace(/\.[^/.]+$/, "");
-      }
-
-      statusMsg.style.color = "#2563eb";
-      const pageNote =
-        totalPages > images.length
-          ? ` (first ${images.length} of ${totalPages} pages captured as images)`
-          : "";
-      statusMsg.textContent = `Loaded "${file.name}"${pageNote}.`;
-      return;
-    }
-
-    attachedPdfImages = [];
-    attachedPdfName = "";
-    renderAttachedPdfUi("", []);
-
-    const text = await file.text();
-    if (!text.trim()) {
-      statusMsg.style.color = "#dc2626";
-      statusMsg.textContent = "That file looks empty. You can still type or paste notes in Class Notes.";
-      return;
-    }
-
-    notesInput.value = text;
-
-    if (!titleInput.value.trim()) {
-      titleInput.value = file.name.replace(/\.[^/.]+$/, "");
-    }
-
-    statusMsg.style.color = "#2563eb";
-    statusMsg.textContent = `Loaded "${file.name}" into Class Notes.`;
-  } catch (err) {
-    statusMsg.style.color = "#dc2626";
-    statusMsg.textContent = "Could not read that file. You can still type or paste notes in Class Notes.";
-    console.error(err);
-  }
-}
-
-if (notesFileInput) {
-  notesFileInput.addEventListener("change", async (e) => {
-    const file = e.target.files?.[0];
-    await loadNotesFromFile(file);
-  });
-}
-
-function wireDropTarget(targetEl) {
-  if (!targetEl) return;
-
-  ["dragenter", "dragover"].forEach((eventName) => {
-    targetEl.addEventListener(eventName, (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (e.dataTransfer) {
-        e.dataTransfer.dropEffect = "copy";
-      }
-      dropZone?.classList.add("drag-over");
-    });
-  });
-
-  ["dragleave"].forEach((eventName) => {
-    targetEl.addEventListener(eventName, (e) => {
-      if (targetEl === dropZone && e.relatedTarget && dropZone.contains(e.relatedTarget)) {
-        return;
-      }
-      dropZone?.classList.remove("drag-over");
-    });
-  });
-
-  targetEl.addEventListener("drop", async (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    dropZone?.classList.remove("drag-over");
-
-    const files = e.dataTransfer?.files;
-    if (files && files.length > 0) {
-      await loadNotesFromFile(files[0]);
-    } else {
-      statusMsg.style.color = "#dc2626";
-      statusMsg.textContent = "No file detected on drop—try dragging directly from your computer/Downloads or use Choose Notes File.";
-    }
-  });
-}
-
-wireDropTarget(dropZone);
-wireDropTarget(notesInput);
-
-// Generate new quiz via /api/quiz serverless route
-generateBtn.addEventListener("click", async () => {
-  const title = titleInput.value.trim() || `Study Quiz (${new Date().toLocaleDateString()})`;
-  const questionCount = Number(countSelect.value) || 5;
-  const questionType = typeSelect.value;
-  const difficulty = difficultySelect ? difficultySelect.value : "medium";
-  const notes = notesInput.value.trim();
-
-  if (!notes && attachedPdfImages.length === 0) {
-    statusMsg.style.color = "#dc2626";
-    statusMsg.textContent = "Please type/paste some class notes or load a file first.";
-    return;
-  }
-
-  generateBtn.disabled = true;
-  statusMsg.style.color = "#2563eb";
-  statusMsg.textContent = `Generating ${questionCount} concept-based ${difficulty} questions...`;
-
-  try {
-    const generated = await fetchQuizFromAI(
-      notes,
-      questionCount,
-      questionType,
-      difficulty,
-      attachedPdfImages
-    );
-    saveDeck(title, generated, difficulty);
-    renderSavedDecks();
-    startQuiz(generated);
-  } catch (err) {
-    statusMsg.style.color = "#dc2626";
-    statusMsg.textContent = err.message || "Error generating quiz. Check Console.";
-    console.error(err);
-  } finally {
-    generateBtn.disabled = false;
-  }
-});
-
-function startQuiz(quizQuestions) {
-  questions = quizQuestions;
-  currentIndex = 0;
-  score = 0;
-  missedQuestions = [];
-  statusMsg.textContent = "";
-  inputScreen.classList.add("hidden");
-  resultsScreen.classList.add("hidden");
-  quizScreen.classList.remove("hidden");
-  renderQuestion();
-}
-
-function renderQuestion() {
-  const q = questions[currentIndex];
-  document.getElementById("progress").textContent = `Question ${currentIndex + 1} of ${questions.length}`;
-  document.getElementById("live-score").textContent = `Score: ${score}`;
-  document.getElementById("question-text").textContent = q.question;
-
-  const optionsList = document.getElementById("options-list");
-  const feedbackBox = document.getElementById("feedback-box");
-  const nextBtn = document.getElementById("next-btn");
-
-  optionsList.innerHTML = "";
-  feedbackBox.classList.add("hidden");
-  nextBtn.classList.add("hidden");
-
-  q.options.forEach((optionText) => {
-    const btn = document.createElement("button");
-    btn.textContent = optionText;
-    btn.className = "option-btn";
-    btn.onclick = () => handleAnswer(btn, optionText, q);
-    optionsList.appendChild(btn);
-  });
-}
-
-function handleAnswer(selectedBtn, selectedText, questionObj) {
-  const allButtons = document.querySelectorAll(".option-btn");
-  allButtons.forEach((b) => (b.disabled = true));
-
-  if (selectedText === questionObj.answer) {
-    selectedBtn.classList.add("correct");
-    score++;
-    document.getElementById("live-score").textContent = `Score: ${score}`;
-  } else {
-    selectedBtn.classList.add("wrong");
-    missedQuestions.push(questionObj);
-    allButtons.forEach((b) => {
-      if (b.textContent === questionObj.answer) {
-        b.classList.add("correct");
-      }
-    });
-  }
-
-  const feedbackBox = document.getElementById("feedback-box");
-  feedbackBox.textContent = questionObj.explanation;
-  feedbackBox.classList.remove("hidden");
-
-  const nextBtn = document.getElementById("next-btn");
-  nextBtn.textContent = currentIndex + 1 < questions.length ? "Next Question" : "See Results";
-  nextBtn.classList.remove("hidden");
-}
-
-document.getElementById("next-btn").addEventListener("click", () => {
-  currentIndex++;
-  if (currentIndex < questions.length) {
-    renderQuestion();
-  } else {
-    showResults();
-  }
-});
-
-function showResults() {
-  quizScreen.classList.add("hidden");
-  resultsScreen.classList.remove("hidden");
-  const percent = Math.round((score / questions.length) * 100);
-  document.getElementById("final-score-text").textContent =
-    `You scored ${score} out of ${questions.length} (${percent}%)`;
-
-  if (missedQuestions.length > 0) {
-    missedBtn.textContent = `Practice Missed Questions (${missedQuestions.length})`;
-    missedBtn.classList.remove("hidden");
-  } else {
-    missedBtn.classList.add("hidden");
-  }
-}
-
-missedBtn.addEventListener("click", () => {
-  startQuiz([...missedQuestions]);
-});
-
-document.getElementById("retry-btn").addEventListener("click", () => {
-  startQuiz(questions);
-});
-
-document.getElementById("home-btn").addEventListener("click", () => {
-  resultsScreen.classList.add("hidden");
-  inputScreen.classList.remove("hidden");
-});
-
-// LocalStorage Deck Management
-function saveDeck(title, quizQuestions, difficulty = "medium") {
-  const decks = JSON.parse(localStorage.getItem("saved_decks") || "[]");
-  decks.unshift({ id: Date.now(), title, difficulty, questions: quizQuestions });
-  localStorage.setItem("saved_decks", JSON.stringify(decks));
-}
-
-function renderSavedDecks() {
-  const decks = JSON.parse(localStorage.getItem("saved_decks") || "[]");
-  const section = document.getElementById("saved-section");
-  const list = document.getElementById("saved-list");
-
-  if (decks.length === 0) {
-    section.classList.add("hidden");
-    return;
-  }
-
-  section.classList.remove("hidden");
-  list.innerHTML = "";
-
-  decks.forEach((deck) => {
-    const row = document.createElement("div");
-    row.className = "saved-item";
-
-    const levelLabel = deck.difficulty ? deck.difficulty.toUpperCase() : "MEDIUM";
-    const nameSpan = document.createElement("span");
-    nameSpan.textContent = `${deck.title} · ${levelLabel} (${deck.questions.length} Qs)`;
-
-    const actions = document.createElement("div");
-
-    const playBtn = document.createElement("button");
-    playBtn.textContent = "Study";
-    playBtn.onclick = () => startQuiz(deck.questions);
-
-    const delBtn = document.createElement("button");
-    delBtn.textContent = "Delete";
-    delBtn.className = "delete-btn";
-    delBtn.onclick = () => {
-      const updated = decks.filter((d) => d.id !== deck.id);
-      localStorage.setItem("saved_decks", JSON.stringify(updated));
-      renderSavedDecks();
+  const setStatus = (message, kind) => {
+    if (!els.status) return;
+    els.status.textContent = message || "";
+    els.status.dataset.state = kind || "info";
+  };
+  const showView = (view) => {
+    [els.setup, els.quiz, els.results].forEach((node) => node && node.classList.add("hidden"));
+    if (view) view.classList.remove("hidden");
+  };
+  const safeRead = () => {
+    try {
+      const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      return Array.isArray(value) ? value : [];
+    } catch (_) { return []; }
+  };
+  const safeWrite = (items) => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, 30))); }
+    catch (_) { setStatus("Quiz created, but browser storage is full. You can still finish this quiz.", "warning"); }
+  };
+  const cleanQuestion = (item) => {
+    if (!item || typeof item.question !== "string" || !item.question.trim()) return null;
+    const options = Array.isArray(item.options) ? item.options.map((v) => String(v).trim()).filter(Boolean) : [];
+    const answer = String(item.answer || "").trim();
+    if (options.length < 2 || !options.includes(answer)) return null;
+    return {
+      question: item.question.trim(),
+      options: [...new Set(options)],
+      answer,
+      explanation: String(item.explanation || "Review the related idea in your notes.").trim()
     };
-
-    actions.appendChild(playBtn);
-    actions.appendChild(delBtn);
-    row.appendChild(nameSpan);
-    row.appendChild(actions);
-    list.appendChild(row);
-  });
-}
-
-// Serverless /api/quiz call (concept-driven; uses qwen/qwen3.8-27b when page images are attached)
-async function fetchQuizFromAI(
-  notes,
-  questionCount,
-  questionType,
-  difficulty = "medium",
-  pageImages = []
-) {
-  let typeInstruction = 'Each item must have 4 options in "options".';
-  if (questionType === "true-false") {
-    typeInstruction = 'Make every question True/False with "options": ["True", "False"].';
-  } else if (questionType === "mixed") {
-    typeInstruction = 'Mix 4-option multiple-choice questions and True/False questions (["True", "False"]).';
-  }
-
-  const difficultyRules = {
-    easy: "DIFFICULTY - EASY: Test core conceptual definitions and what a concept means in plain terms without relying on tricky wording.",
-    medium: "DIFFICULTY - MEDIUM: Test conceptual understanding, relationships between properties (such as period, amplitude, frequency, or cycle repetition), and why a rule holds or breaks.",
-    hard: "DIFFICULTY - HARD: Test deeper conceptual reasoning, new scenarios/examples, and common misconceptions—explaining why wrong options are conceptually flawed."
   };
 
-  const difficultyInstruction = difficultyRules[difficulty] || difficultyRules.medium;
-  const hasImages = Array.isArray(pageImages) && pageImages.length > 0;
-  const trimmedNotes = hasImages ? notes.slice(0, 2200) : notes.slice(0, 12000);
-  const visualInstruction = hasImages
-    ? "Use the attached PDF page images and notes to extract the underlying mathematical/scientific concepts and visual patterns, and write original concept-checking questions rather than copying worksheet prompts or answer-key solutions verbatim. Include how the visual concept applies in the explanation."
-    : "Write original concept-checking questions that test understanding of the underlying ideas and principles rather than copying phrases word-for-word from the notes.";
-
-  const promptText = `Create ${questionCount} original concept-based study questions grounded in the ideas from these notes${hasImages ? " and attached PDF page images" : ""}.
-Do NOT simply copy worksheet questions or read off answer-key values; test conceptual understanding, reasoning, definitions, and how concepts apply to new situations.
-${difficultyInstruction}
-${typeInstruction}
-${visualInstruction}
-Return ONLY a JSON object with this exact shape:
-{
-  "questions": [
-    {
-      "question": "Question text?",
-      "options": ["Option 1", "Option 2", "Option 3", "Option 4"],
-      "answer": "Option 1",
-      "explanation": "Short conceptual explanation of why it is right and why key distractors are not."
+  async function readFile(file) {
+    if (!file) return;
+    const name = file.name.toLowerCase();
+    try {
+      let text = "";
+      if (name.endsWith(".pdf") || file.type === "application/pdf") {
+        if (!window.pdfjsLib) throw new Error("The PDF reader did not load. Refresh and try again.");
+        const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+        const pages = [];
+        for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+          setStatus("Reading page " + pageNo + " of " + pdf.numPages + "…", "info");
+          const page = await pdf.getPage(pageNo);
+          const content = await page.getTextContent();
+          const line = content.items.map((item) => item.str || "").join(" ").replace(/\s+/g, " ").trim();
+          if (line) pages.push("[Page " + pageNo + "]\n" + line);
+        }
+        text = pages.join("\n\n");
+        if (!text) throw new Error("This PDF has no selectable text. Try copying its text into the notes box.");
+      } else {
+        text = await file.text();
+      }
+      if (!text.trim()) throw new Error("That file appears to be empty.");
+      els.notes.value = text;
+      if (!els.topic.value.trim()) els.topic.value = file.name.replace(/\.[^.]+$/, "");
+      if (els.fileBadge) {
+        els.fileBadge.textContent = "Loaded " + file.name + " · " + text.trim().split(/\s+/).length.toLocaleString() + " words";
+        els.fileBadge.classList.remove("hidden");
+      }
+      setStatus("Notes loaded. Check the extracted text, then generate your practice quiz.", "success");
+    } catch (error) {
+      setStatus(error.message || "Could not read that file.", "error");
     }
-  ]
-}
-Make sure "answer" matches one of the strings in "options" word for word.
+  }
 
-Source Material:
-${trimmedNotes}`;
-
-  const messageContent = hasImages
-    ? [
-        { type: "text", text: promptText },
-        ...pageImages.slice(0, 2).map((dataUrl) => ({
-          type: "image_url",
-          image_url: { url: dataUrl }
-        }))
-      ]
-    : promptText;
-
-  const modelId = hasImages ? "qwen/qwen3.8-27b" : "openai/gpt-oss-120b";
-
-  const response = await fetch("/api/quiz", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      model: modelId,
-      messages: [{ role: "user", content: messageContent }],
-      response_format: { type: "json_object" },
-      temperature: 0.55
-    })
+  if (els.file) els.file.addEventListener("change", async () => {
+    await readFile(els.file.files && els.file.files[0]);
+    els.file.value = "";
   });
 
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Quiz API error (${response.status}): ${errText}`);
+  const dropZone = $("drop-zone");
+  if (dropZone) {
+    ["dragenter", "dragover"].forEach((eventName) => dropZone.addEventListener(eventName, (event) => {
+      event.preventDefault(); dropZone.classList.add("drag-over");
+    }));
+    ["dragleave", "drop"].forEach((eventName) => dropZone.addEventListener(eventName, (event) => {
+      event.preventDefault(); dropZone.classList.remove("drag-over");
+    }));
+    dropZone.addEventListener("drop", async (event) => {
+      const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+      if (file) await readFile(file);
+    });
   }
 
-  const data = await response.json();
-  const contentText = data.choices?.[0]?.message?.content;
-  const parsed = JSON.parse(contentText);
+  if (els.notes) els.notes.addEventListener("input", () => {
+    if (els.fileBadge) els.fileBadge.classList.add("hidden");
+  });
 
-  if (!Array.isArray(parsed.questions) || parsed.questions.length === 0) {
-    throw new Error("Model did not return a valid questions list.");
+  async function requestQuestions(notes, count, type, difficulty) {
+    const typeRules = type === "True / False"
+      ? 'Every question must have exactly two options: ["True", "False"].'
+      : type === "Mixed"
+        ? 'Use a balanced mix of four-option multiple choice and true/false questions.'
+        : "Every question must have four distinct multiple-choice options.";
+    const prompt = [
+      "You are an expert teacher writing a reliable practice assessment.",
+      "Create exactly " + count + " original " + difficulty.toLowerCase() + "-difficulty questions based ONLY on the supplied class notes.",
+      "Ground every correct answer in the notes. Do not invent facts, dates, formulas, or terminology that are not supported by the notes.",
+      "Test a spread of distinct concepts; avoid duplicate questions and trivia about wording.",
+      typeRules,
+      "Distractors must be plausible but clearly wrong according to the notes. Avoid 'all of the above' and trick wording.",
+      "Explanations should briefly explain the correct idea and correct a likely misconception.",
+      "If the notes do not support enough distinct questions, return fewer high-quality questions rather than making things up.",
+      'Return a JSON object only: {"questions":[{"question":"...","options":["..."],"answer":"...","explanation":"..."}]}.',
+      "NOTES:\n" + notes.slice(0, 24000)
+    ].join("\n\n");
+
+    const response = await fetch("/api/quiz", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "openai/gpt-oss-120b",
+        messages: [{ role: "user", content: prompt }],
+        response_format: { type: "json_object" },
+        temperature: 0.25
+      })
+    });
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error("Quiz service error (" + response.status + "). " + detail.slice(0, 240));
+    }
+    const payload = await response.json();
+    const content = payload.choices && payload.choices[0] && payload.choices[0].message && payload.choices[0].message.content;
+    if (!content) throw new Error("The quiz service returned an empty response.");
+    let parsed;
+    try { parsed = typeof content === "string" ? JSON.parse(content) : content; }
+    catch (_) { throw new Error("The quiz service returned invalid question data. Please try again."); }
+    const questions = Array.isArray(parsed) ? parsed : parsed.questions;
+    const valid = Array.isArray(questions) ? questions.map(cleanQuestion).filter(Boolean) : [];
+    if (!valid.length) throw new Error("No usable questions were returned. Add more detailed notes and try again.");
+    return valid.slice(0, count);
   }
 
-  return parsed.questions;
-}
+  function saveQuiz(title, questions, difficulty) {
+    const quizzes = safeRead();
+    quizzes.unshift({
+      id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()),
+      title, difficulty, createdAt: new Date().toISOString(), questions
+    });
+    safeWrite(quizzes);
+    renderSaved();
+  }
+
+  function renderSaved() {
+    if (!els.saved) return;
+    const quizzes = safeRead();
+    els.saved.innerHTML = "";
+    if (!quizzes.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-state";
+      empty.textContent = "Your saved practice quizzes will appear here.";
+      els.saved.appendChild(empty);
+      return;
+    }
+    quizzes.forEach((quiz) => {
+      const row = document.createElement("div");
+      row.className = "saved-item";
+      const details = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = quiz.title || "Untitled quiz";
+      const meta = document.createElement("small");
+      meta.textContent = " · " + quiz.questions.length + " questions · " + (quiz.difficulty || "Medium");
+      details.append(name, meta);
+      const actions = document.createElement("div");
+      const play = document.createElement("button");
+      play.type = "button"; play.textContent = "Practice";
+      play.addEventListener("click", () => startQuiz(quiz.questions));
+      const remove = document.createElement("button");
+      remove.type = "button"; remove.className = "secondary-btn small-btn"; remove.textContent = "Delete";
+      remove.addEventListener("click", () => {
+        safeWrite(safeRead().filter((item) => item.id !== quiz.id));
+        renderSaved();
+      });
+      actions.append(play, remove);
+      row.append(details, actions);
+      els.saved.appendChild(row);
+    });
+  }
+
+  function startQuiz(questions) {
+    state.questions = questions.map(cleanQuestion).filter(Boolean);
+    state.index = 0; state.score = 0; state.missed = []; state.answered = false;
+    if (!state.questions.length) { setStatus("This saved quiz has no valid questions.", "error"); return; }
+    showView(els.quiz);
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    const q = state.questions[state.index];
+    state.answered = false;
+    els.progress.textContent = "Question " + (state.index + 1) + " of " + state.questions.length;
+    els.liveScore.textContent = "Score: " + state.score;
+    els.question.textContent = q.question;
+    els.options.innerHTML = "";
+    els.feedback.classList.add("hidden");
+    els.next.classList.add("hidden");
+    q.options.forEach((option) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "option-btn";
+      button.textContent = option;
+      button.addEventListener("click", () => answerQuestion(button, option, q));
+      els.options.appendChild(button);
+    });
+  }
+
+  function answerQuestion(selectedButton, selected, question) {
+    if (state.answered) return;
+    state.answered = true;
+    const correct = selected === question.answer;
+    if (correct) state.score++;
+    else state.missed.push(question);
+    [...els.options.querySelectorAll("button")].forEach((button) => {
+      button.disabled = true;
+      if (button.textContent === question.answer) button.classList.add("correct");
+    });
+    if (!correct) selectedButton.classList.add("wrong");
+    els.liveScore.textContent = "Score: " + state.score;
+    els.feedback.textContent = (correct ? "Correct. " : "Not quite. ") + question.explanation;
+    els.feedback.classList.remove("hidden");
+    els.next.textContent = state.index + 1 < state.questions.length ? "Next question" : "See results";
+    els.next.classList.remove("hidden");
+  }
+
+  function showResults() {
+    showView(els.results);
+    const total = state.questions.length;
+    const percent = Math.round((state.score / total) * 100);
+    els.final.textContent = state.score + " / " + total + " correct · " + percent + "%";
+    let review = $("missed-review");
+    if (!review) {
+      review = document.createElement("div");
+      review.id = "missed-review";
+      els.final.insertAdjacentElement("afterend", review);
+    }
+    review.innerHTML = "";
+    if (state.missed.length) {
+      const heading = document.createElement("h3");
+      heading.textContent = "Questions to revisit";
+      const list = document.createElement("ul");
+      state.missed.forEach((q) => {
+        const item = document.createElement("li");
+        item.textContent = q.question;
+        list.appendChild(item);
+      });
+      review.append(heading, list);
+      let missedButton = $("missed-questions-btn");
+      if (!missedButton) {
+        missedButton = document.createElement("button");
+        missedButton.id = "missed-questions-btn";
+        missedButton.type = "button";
+        els.results.querySelector(".button-group").appendChild(missedButton);
+      }
+      missedButton.textContent = "Practice missed questions (" + state.missed.length + ")";
+      missedButton.classList.remove("hidden");
+      missedButton.onclick = () => startQuiz(state.missed);
+    } else {
+      const success = document.createElement("p");
+      success.textContent = "Great work — you answered every question correctly.";
+      review.appendChild(success);
+      const missedButton = $("missed-questions-btn");
+      if (missedButton) missedButton.classList.add("hidden");
+    }
+  }
+
+  if (els.generate) els.generate.addEventListener("click", async () => {
+    const notes = (els.notes.value || "").trim();
+    if (notes.length < 80) {
+      setStatus("Add a little more detail first (at least a few complete notes or definitions).", "error");
+      els.notes.focus();
+      return;
+    }
+    const count = Number(els.count.value) || 5;
+    const type = els.type.value;
+    const difficulty = els.difficulty.value;
+    els.generate.disabled = true;
+    setStatus("Building questions from your notes…", "info");
+    try {
+      const questions = await requestQuestions(notes, count, type, difficulty);
+      if (questions.length < count) {
+        setStatus("Created " + questions.length + " grounded questions. Your notes did not support " + count + " distinct questions without guessing.", "warning");
+      } else {
+        setStatus("Your practice quiz is ready.", "success");
+      }
+      saveQuiz(els.topic.value.trim() || "Study session", questions, difficulty);
+      startQuiz(questions);
+    } catch (error) {
+      setStatus(error.message || "Could not generate the quiz. Please try again.", "error");
+    } finally {
+      els.generate.disabled = false;
+    }
+  });
+
+  if (els.next) els.next.addEventListener("click", () => {
+    if (!state.answered) return;
+    state.index++;
+    if (state.index < state.questions.length) renderQuestion();
+    else showResults();
+  });
+  if (els.restart) els.restart.addEventListener("click", () => startQuiz(state.questions));
+  if (els.newQuiz) els.newQuiz.addEventListener("click", () => showView(els.setup));
+
+  renderSaved();
+  showView(els.setup);
+})();
