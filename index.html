@@ -540,10 +540,14 @@
         });
         const keywords = [...wordCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([word]) => word);
         const headings = [...new Set(fullText.split(/\n/)
-          .map((line) => line.trim().replace(/^#+\s*/, "").replace(/:$/, ""))
-          .filter((line) => line.length >= 3 && line.length <= 68 &&
-            (/^#+\s/.test(line) || /:$/.test(line) || (line === line.toUpperCase() && /[A-Z]/.test(line))) &&
-            !isNoiseLine(line)))];
+          .map((rawLine) => {
+            const raw = rawLine.trim();
+            return { text: raw.replace(/^#+\s*/, "").replace(/:$/, ""), marked: /^#+\s/.test(raw), colon: /:$/.test(raw) };
+          })
+          .filter((item) => item.text.length >= 3 && item.text.length <= 68 &&
+            (item.marked || item.colon || (item.text === item.text.toUpperCase() && /[A-Z]/.test(item.text))) &&
+            !isNoiseLine(item.text))
+          .map((item) => item.text)];
         const customTopic = document.getElementById("topic-input")?.value.trim();
         const dayCount = Math.max(1, totalDays - 1);
         const chunkSize = Math.max(1, Math.ceil(sentences.length / dayCount));
@@ -614,6 +618,11 @@
           const minutes = Number(document.getElementById("daily-minutes")?.value || 30);
           const qCount = Number(document.getElementById("checkpoint-count")?.value || 5);
           const notesText = getEffectiveNotesText();
+
+          if (notesText.length < 40) {
+            if (planFileStatus) planFileStatus.textContent = "Add a few paragraphs of notes or several clear topic points before building a study plan.";
+            return;
+          }
 
           const today = new Date();
           today.setHours(0, 0, 0, 0);
