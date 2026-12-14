@@ -25,6 +25,59 @@
       </nav>
 
       <div class="sidebar-footer">
+<div id="account-panel" style="padding:12px 0">
+  <p id="account-status" role="status">Sign in to your Estudioso account.</p>
+  <button id="account-login" type="button">Sign in</button>
+  <button id="account-logout" type="button" class="secondary-btn" hidden>Sign out</button>
+</div>
+<script type="module">
+const domain = "https://us-east-2cdv52773x.auth.us-east-2.amazoncognito.com";
+const client = "3rnfhleib6217ns4gdoit1edb1";
+const redirect = location.origin + "/";
+const encode = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const status = document.getElementById("account-status");
+const login = document.getElementById("account-login");
+const logout = document.getElementById("account-logout");
+const key = "estudioso.session";
+function showSession() {
+  let session;
+  try { session = JSON.parse(sessionStorage.getItem(key)); } catch {}
+  const active = !!session && session.expires > Date.now();
+  if (!active) sessionStorage.removeItem(key);
+  status.textContent = active ? "Signed in to Estudioso" : "Sign in to your Estudioso account.";
+  login.hidden = active;
+  logout.hidden = !active;
+}
+login.onclick = async () => {
+  try {
+    const verifier = encode(crypto.getRandomValues(new Uint8Array(48)));
+    const state = encode(crypto.getRandomValues(new Uint8Array(24)));
+    const challenge = encode(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))));
+    sessionStorage.setItem("estudioso.pkce",JSON.stringify({verifier,state}));
+    location.assign(domain+"/oauth2/authorize?"+new URLSearchParams({client_id:client,response_type:"code",scope:"openid email",redirect_uri:redirect,state,code_challenge:challenge,code_challenge_method:"S256"}));
+  } catch { status.textContent = "Unable to start sign-in."; }
+};
+logout.onclick = () => {
+  sessionStorage.removeItem(key);
+  location.assign(domain+"/logout?"+new URLSearchParams({client_id:client,logout_uri:redirect}));
+};
+const params = new URLSearchParams(location.search);
+showSession();
+if (params.has("code") || params.has("error")) {
+  try {
+    const pending = JSON.parse(sessionStorage.getItem("estudioso.pkce"));
+    sessionStorage.removeItem("estudioso.pkce");
+    if (!pending || pending.state !== params.get("state") || !params.get("code")) throw Error("Invalid sign-in response");
+    const response = await fetch(domain+"/oauth2/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",client_id:client,code:params.get("code"),redirect_uri:redirect,code_verifier:pending.verifier})});
+    if (!response.ok) throw Error("Token exchange failed");
+    const tokens = await response.json();
+    if (!tokens.id_token || !tokens.expires_in) throw Error("Missing session");
+    sessionStorage.setItem(key,JSON.stringify({idToken:tokens.id_token,expires:Date.now()+Number(tokens.expires_in)*1000}));
+    showSession();
+  } catch { status.textContent = "Sign-in failed. Please try again."; }
+  finally { history.replaceState(null,"",redirect); }
+}
+</script>
         <button id="toggle-sidebar-btn" class="secondary-btn small-btn" type="button">
           Collapse Sidebar
         </button>
