@@ -2,7 +2,8 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  const STORAGE_KEY = "studyPlatform.savedQuizzes.v1";
+  const STORAGE_KEY = window.estudiosoStorageKey("studyPlatform.savedQuizzes.v1");
+  const ownsStorage = () => STORAGE_KEY && STORAGE_KEY === window.estudiosoStorageKey("studyPlatform.savedQuizzes.v1");
   const state = { notes: "", questions: [], index: 0, score: 0, missed: [], answered: false };
 
   const els = {
@@ -27,12 +28,13 @@
   };
   const safeRead = () => {
     try {
+      if (!ownsStorage()) return [];
       const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
       return Array.isArray(value) ? value : [];
     } catch (_) { return []; }
   };
   const safeWrite = (items) => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, 30))); }
+    try { if (ownsStorage()) localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, 30))); }
     catch (_) { setStatus("Quiz created, but browser storage is full. You can still finish this quiz.", "warning"); }
   };
   const cleanQuestion = (item) => {
@@ -328,6 +330,7 @@
     setStatus("Building questions from your notes…", "info");
     try {
       const questions = await requestQuestions(notes, count, type, difficulty);
+      if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
       if (questions.length < count) {
         setStatus("Created " + questions.length + " grounded questions. Your notes did not support " + count + " distinct questions without guessing.", "warning");
       } else {
