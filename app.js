@@ -107,7 +107,7 @@
     if (els.fileBadge) els.fileBadge.classList.add("hidden");
   });
 
-  async function signedQuizRequest(payload) {
+  async function signedAwsRequest(payload, service = "lambda", action = "") {
     let session;
     try { session = JSON.parse(sessionStorage.getItem("estudioso.session")); } catch {}
     if (!session?.idToken || session.expires <= Date.now()) throw new Error("Sign in to Estudioso before generating a quiz.");
@@ -125,8 +125,9 @@
     const result = await identityCall("GetCredentialsForIdentity",{IdentityId:identity.IdentityId,Logins:logins});
     const credentials = result.Credentials;
     if (!credentials?.AccessKeyId || !credentials.SecretKey || !credentials.SessionToken) throw new Error("AWS credentials unavailable.");
-    const url = new URL("https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
-    const body = JSON.stringify(payload);
+    if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
+    const url = new URL(service === "dynamodb" ? "https://dynamodb.us-east-2.amazonaws.com/" : "https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
+    const body = JSON.stringify(service === "dynamodb" ? payload(identity.IdentityId) : payload);
     const enc = new TextEncoder();
     const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,"0")).join("");
     const hash = async value => hex(await crypto.subtle.digest("SHA-256",enc.encode(value)));
@@ -135,18 +136,45 @@
     const date = timestamp.slice(0,8);
     const bodyHash = await hash(body);
     const headers = {"content-type":"application/json","host":url.host,"x-amz-content-sha256":bodyHash,"x-amz-date":timestamp,"x-amz-security-token":credentials.SessionToken};
+    if (service === "dynamodb") { headers["content-type"] = "application/x-amz-json-1.0"; headers["x-amz-target"] = "DynamoDB_20120810."+action; }
     const names = Object.keys(headers).sort();
     const signed = names.join(";");
     const canonical = ["POST","/","",names.map(n=>n+":"+headers[n]+"\n").join(""),signed,bodyHash].join("\n");
-    const scope = date+"/"+region+"/lambda/aws4_request";
+    const scope = date+"/"+region+"/"+service+"/aws4_request";
     const stringToSign = ["AWS4-HMAC-SHA256",timestamp,scope,await hash(canonical)].join("\n");
     let signingKey = await hmac(enc.encode("AWS4"+credentials.SecretKey),date);
-    for (const part of [region,"lambda","aws4_request"]) signingKey = await hmac(signingKey,part);
+    for (const part of [region,service,"aws4_request"]) signingKey = await hmac(signingKey,part);
     const signature = hex(await hmac(signingKey,stringToSign));
     delete headers.host;
     headers.authorization = "AWS4-HMAC-SHA256 Credential="+credentials.AccessKeyId+"/"+scope+", SignedHeaders="+signed+", Signature="+signature;
-    return fetch(url,{method:"POST",headers,body,credentials:"omit"});
+    if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
+    const response = await fetch(url,{method:"POST",headers,body,credentials:"omit"});
+    if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
+    return response;
   }
+
+  const signedQuizRequest = payload => signedAwsRequest(payload);
+  async function db(action, params) {
+    const response = await signedAwsRequest(id => ({TableName:"EstudiosoUserData", ...params(id)}), "dynamodb", action);
+    if (!response.ok) throw new Error("Cloud storage request failed (" + response.status + "). Check DynamoDB permissions.");
+    return response.json();
+  }
+  const cloudKey = (id,item) => ({userId:{S:id},itemId:{S:item}});
+  const cloudPut = (item,value) => db("PutItem", id => ({Item:{...cloudKey(id,item),data:{S:JSON.stringify(value)}}}));
+  const cloudDelete = item => db("DeleteItem", id => ({Key:cloudKey(id,item)}));
+  let cloudQuizzes = [];
+  let cloudReady = false;
+  async function loadCloudQuizzes() {
+    const items = []; let cursor;
+    do {
+      const page = await db("Query", id => ({KeyConditionExpression:"userId = :u AND begins_with(itemId, :q)",ExpressionAttributeValues:{":u":{S:id},":q":{S:"quiz#"}},ConsistentRead:true,...(cursor?{ExclusiveStartKey:cursor}:{})}));
+      for (const entry of page.Items || []) { try { const q = JSON.parse(entry.data.S); if (Array.isArray(q.questions) && typeof q.id === "string" && entry.itemId.S === "quiz#"+q.id) items.push(q); } catch (_) {} }
+      cursor = page.LastEvaluatedKey;
+    } while (cursor && Object.keys(cursor).length);
+    cloudQuizzes = items.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+    cloudReady = true;
+  }
+  window.estudiosoCloud = { getPlan: async () => { const response = await db("GetItem",id=>({Key:cloudKey(id,"plan#current"),ConsistentRead:true})); return response.Item ? JSON.parse(response.Item.data.S) : null; }, savePlan: value => cloudPut("plan#current",value) };
 
   async function requestQuestions(notes, count, type, difficulty) {
     const typeRules = type === "True / False"
@@ -184,20 +212,21 @@
     return valid.slice(0, count);
   }
 
-  function saveQuiz(title, questions, difficulty) {
-    const quizzes = safeRead();
-    quizzes.unshift({
+  async function saveQuiz(title, questions, difficulty) {
+    const quiz = {
       id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()),
       title, difficulty, createdAt: new Date().toISOString(), questions
-    });
-    safeWrite(quizzes);
+    };
+    await cloudPut("quiz#"+quiz.id,quiz);
+    cloudQuizzes.unshift(quiz);
     renderSaved();
   }
 
   function renderSaved() {
     if (!els.saved) return;
-    const quizzes = safeRead();
+    const quizzes = ownsStorage() && cloudReady ? cloudQuizzes : [];
     els.saved.innerHTML = "";
+    if (ownsStorage() && !cloudReady) { els.saved.textContent = "Cloud quizzes unavailable. Refresh to retry."; return; }
     if (!quizzes.length) {
       const empty = document.createElement("p");
       empty.className = "empty-state";
@@ -220,9 +249,10 @@
       play.addEventListener("click", () => startQuiz(quiz.questions));
       const remove = document.createElement("button");
       remove.type = "button"; remove.className = "secondary-btn small-btn"; remove.textContent = "Delete";
-      remove.addEventListener("click", () => {
-        safeWrite(safeRead().filter((item) => item.id !== quiz.id));
-        renderSaved();
+      remove.addEventListener("click", async () => {
+        remove.disabled = true;
+        try { await cloudDelete("quiz#"+quiz.id); cloudQuizzes = cloudQuizzes.filter(item=>item.id!==quiz.id); renderSaved(); }
+        catch (error) { setStatus(error.message,"error"); remove.disabled = false; }
       });
       actions.append(play, remove);
       row.append(details, actions);
@@ -336,8 +366,9 @@
       } else {
         setStatus("Your practice quiz is ready.", "success");
       }
-      saveQuiz(els.topic.value.trim() || "Study session", questions, difficulty);
-      startQuiz(questions);
+      try { await saveQuiz(els.topic.value.trim() || "Study session", questions, difficulty); }
+      catch (error) { setStatus("Quiz generated but not saved to cloud: "+error.message,"warning"); }
+      if (ownsStorage()) startQuiz(questions);
     } catch (error) {
       setStatus(error.message || "Could not generate the quiz. Please try again.", "error");
     } finally {
@@ -356,4 +387,9 @@
 
   renderSaved();
   showView(els.setup);
+  if (ownsStorage()) {
+    els.generate.disabled = true;
+    if (els.saved) els.saved.textContent = "Loading saved quizzes…";
+    loadCloudQuizzes().then(renderSaved).catch(error=>{ renderSaved(); setStatus(error.message,"error"); }).finally(()=>{ els.generate.disabled = false; });
+  }
 })();
