@@ -260,10 +260,21 @@ if (params.has("code") || params.has("error")) {
         savedProgress = STORAGE_KEY ? JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") : {};
       } catch (_) {}
 
+      let planLoaded = false;
+      let planQueue = Promise.resolve();
+      let planTimer;
       function persistProgress() {
-        try {
-          if (STORAGE_KEY && STORAGE_KEY === window.estudiosoStorageKey("noteToQuizPlanProgressV6")) localStorage.setItem(STORAGE_KEY, JSON.stringify(savedProgress));
-        } catch (_) {}
+        if (!STORAGE_KEY || STORAGE_KEY !== window.estudiosoStorageKey("noteToQuizPlanProgressV6") || !planLoaded) return;
+        const snapshot = JSON.parse(JSON.stringify(savedProgress));
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot)); } catch (_) {}
+        clearTimeout(planTimer);
+        planTimer = setTimeout(() => {
+          planQueue = planQueue.catch(() => {}).then(async () => {
+            if (STORAGE_KEY !== window.estudiosoStorageKey("noteToQuizPlanProgressV6")) return;
+            await window.estudiosoCloud.savePlan(snapshot);
+            if (planFileStatus) planFileStatus.textContent = "Study progress saved to cloud.";
+          }).catch(error => { if (planFileStatus) planFileStatus.textContent = "Study progress not synced: " + error.message; });
+        }, 350);
       }
 
       function escapeHtml(str) {
@@ -703,7 +714,7 @@ if (params.has("code") || params.has("error")) {
       }
 
       if (buildPlanBtn) {
-        buildPlanBtn.addEventListener("click", () => {
+        buildPlanBtn.addEventListener("click", async () => {
           const examDateVal = document.getElementById("exam-date")?.value;
           const minutes = Number(document.getElementById("daily-minutes")?.value || 30);
           const qCount = Number(document.getElementById("checkpoint-count")?.value || 5);
@@ -714,6 +725,18 @@ if (params.has("code") || params.has("error")) {
             return;
           }
 
+          if (!planLoaded) {
+            buildPlanBtn.disabled = true;
+            try {
+              const cloud = await window.estudiosoCloud.getPlan();
+              if (STORAGE_KEY !== window.estudiosoStorageKey("noteToQuizPlanProgressV6")) return;
+              if (cloud && typeof cloud === "object" && !Array.isArray(cloud)) savedProgress = cloud;
+              planLoaded = true;
+            } catch (error) {
+              if (planFileStatus) planFileStatus.textContent = "Could not load cloud progress: " + error.message;
+              return;
+            } finally { buildPlanBtn.disabled = false; }
+          }
           const planKey = (examDateVal || "unscheduled") + ":" + notesText.slice(0, 300);
           if (savedProgress._planKey !== planKey) {
             savedProgress = { _planKey: planKey };
@@ -912,6 +935,7 @@ if (params.has("code") || params.has("error")) {
 
           selectDay(activeDay);
           updateProgressBar(daysLeft);
+          persistProgress();
         });
       }
     })();
