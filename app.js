@@ -101,7 +101,8 @@
       question: item.question.trim(),
       options: [...new Set(options)],
       answer,
-      explanation: String(item.explanation || "Review the related idea in your notes.").trim()
+      explanation: String(item.explanation || "Review the related idea in your notes.").trim(),
+      ...(typeof item.topic === "string" && item.topic.trim() && item.topic.trim().length <= 100 ? {topic:item.topic.trim()} : {})
     };
   };
 
@@ -230,6 +231,137 @@
     cloudReady = true;
   }
   window.estudiosoCloud = { getPlan: async () => { const response = await db("GetItem",id=>({Key:cloudKey(id,"plan#current"),ConsistentRead:true})); return response.Item ? JSON.parse(response.Item.data.S) : null; }, savePlan: value => cloudPut("plan#current",value) };
+
+  // Performance records contain aggregate results only, never notes or individual answers.
+  const performanceRecords = new Map(), pendingPerformance = new Map(), savingPerformance = new Set();
+  let performanceLoaded=false, performanceTruncated=false, performanceLoad=0, performanceVisible=15;
+  let performanceMessage="Complete a quiz or exam to start tracking results.";
+  function cleanPerformance(r) {
+    if(!r||typeof r.id!=="string"||!/^([0-9a-f-]{36})$/.test(r.id)||
+      typeof r.setId!=="string"||!r.setId||r.setId.length>120||
+      !["quiz","exam"].includes(r.kind)||typeof r.title!=="string"||!r.title.trim()||r.title.length>100||
+      !["Easy","Medium","Hard","Unknown"].includes(r.difficulty)||
+      typeof r.completedAt!=="string"||!Number.isFinite(Date.parse(r.completedAt))||
+      new Date(r.completedAt).toISOString()!==r.completedAt||
+      !Number.isInteger(r.total)||r.total<1||r.total>30||
+      !Number.isInteger(r.correct)||r.correct<0||r.correct>r.total||
+      !Number.isInteger(r.unanswered)||r.unanswered<0||r.unanswered>r.total-r.correct||
+      !Array.isArray(r.topics)||r.topics.length>30)return null;
+    const topics=[],seen=new Set();let total=0,correct=0;
+    for(const t of r.topics){
+      if(typeof t?.topic!=="string"||!t.topic.trim()||t.topic.length>100||!Number.isInteger(t.total)||t.total<1||!Number.isInteger(t.correct)||t.correct<0||t.correct>t.total)return null;
+      const key=t.topic.trim().replace(/\s+/g," ").toLowerCase();if(seen.has(key))return null;seen.add(key);
+      total+=t.total;correct+=t.correct;topics.push({topic:t.topic.trim(),total:t.total,correct:t.correct});
+    }
+    if(total>r.total||correct>r.correct||total-correct>r.total-r.correct)return null;
+    return {id:r.id,setId:r.setId,kind:r.kind,title:r.title.trim(),difficulty:r.difficulty,completedAt:r.completedAt,total:r.total,correct:r.correct,unanswered:r.unanswered,topics};
+  }
+  const performanceKey=r=>"result#"+r.completedAt+"#"+r.id;
+  function summarizePerformance(records,{days="all",kind="all",repeat="first",now=Date.now()}={}){
+    const ordered=records.map(cleanPerformance).filter(Boolean).sort((a,b)=>a.completedAt.localeCompare(b.completedAt)||a.id.localeCompare(b.id));
+    const seen=new Set(),selected=[];
+    for(const r of ordered){
+      const key=r.kind+"#"+r.setId,isRepeat=seen.has(key);seen.add(key);
+      if(kind!=="all"&&r.kind!==kind||repeat==="first"&&isRepeat||repeat==="repeat"&&!isRepeat)continue;
+      if(days!=="all"&&Date.parse(r.completedAt)<now-Number(days)*86400000)continue;
+      if(Date.parse(r.completedAt)>now)continue;
+      selected.push({...r,isRepeat,percent:Math.round(r.correct/r.total*100)});
+    }
+    let total=0,correct=0;const groups=new Map();
+    for(const r of selected){
+      total+=r.total;correct+=r.correct;
+      for(const t of r.topics){
+        const key=t.topic.toLowerCase().replace(/\s+/g," ").trim();
+        const g=groups.get(key)||{topic:t.topic,total:0,correct:0,attempts:0};
+        g.total+=t.total;g.correct+=t.correct;g.attempts++;groups.set(key,g);
+      }
+    }
+    const topics=[...groups.values()].map(g=>({...g,percent:Math.round(g.correct/g.total*100),eligible:g.total>=5&&g.attempts>=2})).sort((a,b)=>a.correct/a.total-b.correct/b.total||b.total-a.total||a.topic.localeCompare(b.topic));
+    return {selected,total,correct,accuracy:total?Math.round(correct/total*100):null,topics};
+  }
+  function performanceTopics(questions,answers){
+    const groups=new Map();
+    questions.forEach((q,i)=>{
+      if(typeof q.topic!=="string"||!q.topic.trim()||q.topic.length>100)return;
+      const key=q.topic.trim().toLowerCase().replace(/\s+/g," "),g=groups.get(key)||{topic:q.topic.trim(),total:0,correct:0};
+      g.total++;if(answers[i]===q.answer)g.correct++;groups.set(key,g);
+    });return [...groups.values()];
+  }
+  function perfEl(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;}
+  function renderPerformance(){
+    if(!ownsStorage())return;
+    const status=$("analytics-status"),kpis=$("analytics-kpis"),chart=$("analytics-chart"),topics=$("analytics-topics"),history=$("analytics-history");
+    status.textContent=performanceMessage+(performanceTruncated?" Showing the newest 500 saved results; first-attempt labels refer to loaded history.":"")+(pendingPerformance.size?" "+pendingPerformance.size+" result(s) awaiting cloud save.":"");
+    $("analytics-retry").hidden=!pendingPerformance.size;
+    const all=new Map(performanceRecords);for(const [id,r] of pendingPerformance)all.set(id,r);
+    const data=summarizePerformance([...all.values()],{days:$("analytics-range").value,kind:$("analytics-kind").value,repeat:$("analytics-repeat").value});
+    kpis.replaceChildren();chart.replaceChildren();topics.replaceChildren();history.replaceChildren();
+    for(const [label,value] of [["Completed attempts",data.selected.length],["Questions assessed",data.total],["Weighted accuracy",data.accuracy===null?"—":data.accuracy+"%"],["Correct answers",data.correct]]){
+      const box=perfEl("div");box.className="analytics-kpi";box.append(perfEl("span",label),perfEl("strong",String(value)));kpis.append(box);
+    }
+    if(!data.selected.length){chart.textContent=performanceLoaded?"No matching completed attempts. Try changing the filters.":"History not loaded yet.";topics.textContent="No topic results to show.";history.textContent="No matching results."; $("analytics-more").hidden=true;return;}
+    const points=data.selected.slice(-30),ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
+    svg.setAttribute("viewBox","0 0 400 180");svg.setAttribute("role","img");svg.setAttribute("aria-label","Scores of the latest "+points.length+" selected attempts in chronological order");
+    const make=(tag,attrs,txt)=>{const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(txt!==undefined)n.textContent=txt;svg.append(n);return n;};
+    for(const p of [0,25,50,75,100]){const y=145-p*1.15;make("line",{x1:38,x2:390,y1:y,y2:y,stroke:"currentColor",opacity:.15});make("text",{x:32,y:y+4,"text-anchor":"end","font-size":10,fill:"currentColor"},p+"%");}
+    const coords=points.map((r,i)=>[points.length===1?214:42+i*344/(points.length-1),145-r.percent*1.15]);
+    if(coords.length>1)make("polyline",{points:coords.map(p=>p.join(",")).join(" "),fill:"none",stroke:"#388b72","stroke-width":2});
+    coords.forEach(([x,y],i)=>{const dot=make("circle",{cx:x,cy:y,r:3.5,fill:"#388b72"});const title=document.createElementNS(ns,"title");title.textContent=points[i].title+": "+points[i].percent+"%";dot.append(title);});
+    make("text",{x:42,y:166,"font-size":10,fill:"currentColor"},new Date(points[0].completedAt).toLocaleDateString());
+    if(points.length>1)make("text",{x:386,y:166,"text-anchor":"end","font-size":10,fill:"currentColor"},new Date(points.at(-1).completedAt).toLocaleDateString());
+    chart.append(svg,perfEl("p","Latest "+points.length+" selected attempts, ordered by completion. Each point is one attempt."));
+    if(!data.topics.length)topics.textContent="No topic-tagged questions in these results. New generated quizzes and exams include topic labels.";
+    for(const t of data.topics.slice(0,12)){
+      const box=perfEl("div");box.className="analytics-row";const bar=perfEl("progress");bar.max=t.total;bar.value=t.correct;bar.setAttribute("aria-label",t.topic+" accuracy");
+      const advice=!t.eligible?"More practice data needed":t.percent<70?"Review first: revisit notes, then try fresh questions":t.percent<90?"Review errors and practice again":"Maintain with occasional recall";
+      box.append(perfEl("strong",t.topic+" — "+t.percent+"%"),bar,perfEl("p",t.correct+"/"+t.total+" correct · "+t.attempts+" attempts · "+advice));topics.append(box);
+    }
+    for(const r of data.selected.slice().reverse().slice(0,performanceVisible)){
+      const row=perfEl("div");row.className="analytics-row";const del=perfEl("button","Delete result");del.type="button";del.className="secondary-btn small-btn";
+      row.append(perfEl("strong",r.title+" — "+r.percent+"%"),perfEl("p",new Date(r.completedAt).toLocaleString()+" · "+(r.kind==="exam"?"Exam":"Quiz")+" · "+r.difficulty+" · "+(r.isRepeat?"Retake":"First recorded attempt")+" · "+r.correct+"/"+r.total),del);
+      del.disabled=savingPerformance.has(r.id);
+      del.onclick=async()=>{if(!ownsStorage()||savingPerformance.has(r.id)||!confirm("Delete this performance result?"))return;del.disabled=true;
+        savingPerformance.add(r.id);
+        try{await cloudDelete(performanceKey(r));pendingPerformance.delete(r.id);performanceRecords.delete(r.id);++performanceLoad;performanceMessage="Result deleted.";}
+        catch{performanceMessage="Could not confirm deletion. Refresh and retry.";}
+        finally{savingPerformance.delete(r.id);renderPerformance();}
+      };history.append(row);
+    }
+    $("analytics-more").hidden=data.selected.length<=performanceVisible;
+  }
+  async function loadPerformance(){
+    if(!ownsStorage())return;
+    const request=++performanceLoad;performanceMessage="Loading performance history…";renderPerformance();
+    try{
+      const next=new Map();let cursor,scanned=0;
+      do{
+        const page=await db("Query",id=>({KeyConditionExpression:"userId = :u AND begins_with(itemId, :p)",ExpressionAttributeValues:{":u":{S:id},":p":{S:"result#"}},ScanIndexForward:false,Limit:100,ConsistentRead:true,...(cursor?{ExclusiveStartKey:cursor}:{})}));
+        for(const item of page.Items||[]){scanned++;try{const r=cleanPerformance(JSON.parse(item.data.S));if(r&&item.itemId.S===performanceKey(r))next.set(r.id,r);}catch(_){}}
+        cursor=page.LastEvaluatedKey;
+      }while(cursor&&Object.keys(cursor).length&&scanned<500);
+      if(request!==performanceLoad||!ownsStorage())return;
+      // Results saved while the query was running are retained.
+      for(const [id,r] of performanceRecords)if(savingPerformance.has(id))next.set(id,r);
+      performanceRecords.clear();for(const [id,r] of next)performanceRecords.set(id,r);
+      performanceLoaded=true;performanceTruncated=!!(cursor&&Object.keys(cursor).length);performanceMessage="Performance history loaded.";renderPerformance();
+    }catch{if(request===performanceLoad&&ownsStorage()){performanceMessage="Cloud history unavailable; showing results already loaded in this page.";renderPerformance();}}
+  }
+  async function persistPerformance(r){
+    if(!ownsStorage()||savingPerformance.has(r.id))return;
+    savingPerformance.add(r.id);
+    try{await cloudPut(performanceKey(r),r);if(!ownsStorage())return;performanceRecords.set(r.id,r);pendingPerformance.delete(r.id);++performanceLoad;performanceMessage="Result saved to your account.";}
+    catch{if(ownsStorage())performanceMessage="Result not synced. Retry saving before leaving this page.";}
+    finally{savingPerformance.delete(r.id);if(ownsStorage())renderPerformance();}
+  }
+  function recordPerformance(value){
+    const r=cleanPerformance(value);if(!r||!ownsStorage()||pendingPerformance.has(r.id)||performanceRecords.has(r.id))return;
+    pendingPerformance.set(r.id,r);renderPerformance();void persistPerformance(r);
+  }
+  for(const id of ["analytics-range","analytics-kind","analytics-repeat"])$(id).onchange=()=>{performanceVisible=15;renderPerformance();};
+  $("analytics-refresh").onclick=()=>void loadPerformance();
+  $("analytics-retry").onclick=()=>{for(const r of pendingPerformance.values())void persistPerformance(r);};
+  $("analytics-more").onclick=()=>{performanceVisible+=15;renderPerformance();};
+  document.querySelector('[data-tab="analytics-tab"]')?.addEventListener("click",()=>void loadPerformance());
 
   // Saved decks use the existing identity-scoped cloud storage, separate from quizzes.
   let deck = null, deckIndex = 0, flipped = false, mastered = new Set(), deckSaved = false;
@@ -616,12 +748,13 @@
       const p=examElement("progress");p.max=t.total;p.value=t.correct;p.setAttribute("aria-label",t.topic+" score");
       box.append(examElement("strong",t.topic+" — "+t.correct+"/"+t.total),p);topics.append(box);}
     $("exam-review-filter").value="missed";renderExamReview();examStatus("Exam graded. Review your lowest-scoring topics first. Retakes are free.");
+    recordPerformance({id:attempt.id,setId:exam.id,kind:"exam",title:exam.title.slice(0,100),difficulty:["Easy","Medium","Hard"].includes(exam.difficulty)?exam.difficulty:"Unknown",completedAt:new Date().toISOString(),total:result.total,correct:result.correct,unanswered:result.unanswered,topics:result.topics});
   }
   function startExam(){
     if(!exam||examBusy||attempt?.active||!ownsStorage())return;
     const duration=Number($("exam-duration").value);if(![0,20,30,45,60].includes(duration))return;
     const started=Date.now();
-    attempt={active:true,index:0,answers:exam.questions.map(()=>null),flags:new Set(),started,deadline:duration?started+duration*60000:null,result:null};
+    attempt={id:crypto.randomUUID(),active:true,index:0,answers:exam.questions.map(()=>null),flags:new Set(),started,deadline:duration?started+duration*60000:null,result:null};
     $("exam-setup").hidden=true;$("exam-ready").hidden=true;$("exam-results").hidden=true;$("exam-attempt").hidden=false;
     examStatus("Practice exam in progress. Answers are revealed after submission.");
     renderExamQuestion();tickExam();if(duration&&attempt.active)examTimer=setInterval(tickExam,500);
@@ -703,9 +836,9 @@
     return valid.slice(0, count);
   }
 
-  async function saveQuiz(title, questions, difficulty) {
+  async function saveQuiz(title, questions, difficulty, id) {
     const quiz = {
-      id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()),
+      id,
       title, difficulty, createdAt: new Date().toISOString(), questions
     };
     await cloudPut("quiz#"+quiz.id,quiz);
@@ -737,7 +870,7 @@
       const actions = document.createElement("div");
       const play = document.createElement("button");
       play.type = "button"; play.textContent = "Practice";
-      play.addEventListener("click", () => startQuiz(quiz.questions));
+      play.addEventListener("click", () => startQuiz(quiz.questions,{setId:quiz.id,title:quiz.title||"Untitled quiz",difficulty:quiz.difficulty}));
       const remove = document.createElement("button");
       remove.type = "button"; remove.className = "secondary-btn small-btn"; remove.textContent = "Delete";
       remove.addEventListener("click", async () => {
@@ -751,7 +884,10 @@
     });
   }
 
-  function startQuiz(questions) {
+  function startQuiz(questions, context=state.context) {
+    if(!ownsStorage())return;
+    state.context=context||{setId:crypto.randomUUID(),title:"Practice quiz",difficulty:"Unknown"};
+    state.attemptId=crypto.randomUUID();state.recorded=false;state.answers=[];
     state.questions = questions.map(cleanQuestion).filter(Boolean);
     state.index = 0; state.score = 0; state.missed = []; state.answered = false;
     if (!state.questions.length) { setStatus("This saved quiz has no valid questions.", "error"); return; }
@@ -781,6 +917,7 @@
   function answerQuestion(selectedButton, selected, question) {
     if (state.answered) return;
     state.answered = true;
+    state.answers[state.index]=selected;
     const correct = selected === question.answer;
     if (correct) state.score++;
     else state.missed.push({...question, selected});
@@ -801,6 +938,7 @@
     const total = state.questions.length;
     const percent = Math.round((state.score / total) * 100);
     els.final.textContent = state.score + " / " + total + " correct · " + percent + "%";
+    if(!state.recorded&&!state.context?.targeted&&state.answers.length===total){state.recorded=true;recordPerformance({id:state.attemptId,setId:state.context.setId,kind:"quiz",title:state.context.title.slice(0,100),difficulty:["Easy","Medium","Hard"].includes(state.context.difficulty)?state.context.difficulty:"Unknown",completedAt:new Date().toISOString(),total,correct:state.score,unanswered:0,topics:performanceTopics(state.questions,state.answers)}); }
     let review = $("missed-review");
     if (!review) {
       review = document.createElement("div");
@@ -830,7 +968,7 @@
       }
       missedButton.textContent = "Practice missed questions (" + state.missed.length + ")";
       missedButton.classList.remove("hidden");
-      missedButton.onclick = () => startQuiz(state.missed);
+      missedButton.onclick = () => startQuiz(state.missed,{...state.context,targeted:true});
     } else {
       const success = document.createElement("p");
       success.textContent = "Great work — you answered every question correctly.";
@@ -867,9 +1005,10 @@
       } else {
         setStatus("Your practice quiz is ready.", "success");
       }
-      try { await saveQuiz(title, questions, difficulty); }
+      const quizId=crypto.randomUUID();
+      try { await saveQuiz(title, questions, difficulty, quizId); }
       catch (error) { setStatus("Quiz generated but not saved to cloud: "+error.message,"warning"); }
-      if (ownsStorage()) startQuiz(questions);
+      if (ownsStorage()) startQuiz(questions,{setId:quizId,title,difficulty});
     } catch (error) {
       setStatus(error.message || "Could not generate the quiz. Please try again.", "error");
     } finally {
@@ -893,6 +1032,7 @@
     void refreshCredits();
     els.generate.disabled = true;
     if (els.saved) els.saved.textContent = "Loading saved quizzes…";
+    void loadPerformance();
     loadCloudQuizzes().then(renderSaved).catch(error=>{ renderSaved(); setStatus(error.message,"error"); }).finally(()=>{ els.generate.disabled = false; });
   }
 })();
