@@ -1,0 +1,9 @@
+{
+  "userPoolId": "us-east-2_ExampleStage",
+  "appClientId": "examplestagingclient123",
+  "identityPoolId": "us-east-2:00000000-0000-4000-8000-000000000001",
+  "authDomain": "https://example-stage-not-live.auth.us-east-2.amazoncognito.com",
+  "lambdaUrl": "https://examplestageonly.lambda-url.us-east-2.on.aws/",
+  "userTable": "StudyStageUserRecords",
+  "creditTable": "StudyStageCreditLedger"
+}
