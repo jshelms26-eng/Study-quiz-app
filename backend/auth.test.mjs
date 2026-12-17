@@ -62,6 +62,9 @@ async function fixture(t) {
       if((state.attempts||0)>=limit)throw Object.assign(new Error("rate cap"),{name:"TransactionCanceledException",CancellationReasons:[{},{},{},{Code:"ConditionalCheckFailed"}]});
       state.attempts=(state.attempts||0)+1;
       state.reservations.add(id); state.used += Number(values[":cost"].N);
+    } else if(parts.length===1){
+      if(state.completionError)throw new Error("completion unavailable");
+      state.completed=(state.completed||0)+1;
     } else {
       if (state.refundError) throw new Error("refund unavailable");
       state.used -= Number(parts[1].Update.ExpressionAttributeValues[":cost"].N); state.refunds++;
@@ -475,4 +478,14 @@ test("hourly generation cap blocks provider even when prior generations were ref
   const r=await handler(event(token()));
   assert.equal(r.statusCode,429);
   assert.equal(state.used,0);assert.equal(state.requests,0);
+});
+
+test("valid generation marks completion and is not refunded if completion marker fails",async t=>{
+  const {handler,state}=await fixture(t);
+  assert.equal((await handler(event(token()))).statusCode,200);
+  assert.equal(state.completed,1);
+  state.completionError=true;
+  assert.equal((await handler(event(token()))).statusCode,200);
+  assert.equal(state.used,4);
+  assert.equal(state.refunds,0);
 });
