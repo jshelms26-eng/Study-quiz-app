@@ -343,6 +343,7 @@
   function renderPerformance(){
     if(!ownsStorage())return;
     renderDashboardPerformance();
+    previewPriorities();
     const status=$("analytics-status"),kpis=$("analytics-kpis"),chart=$("analytics-chart"),topics=$("analytics-topics"),history=$("analytics-history");
     status.textContent=performanceMessage+(performanceTruncated?" Showing the newest 500 saved results; first-attempt labels refer to loaded history.":"")+(pendingPerformance.size?" "+pendingPerformance.size+" result(s) awaiting cloud save.":"");
     $("analytics-retry").hidden=!pendingPerformance.size;
@@ -1025,6 +1026,69 @@
     return data.topics.filter(t=>t.eligible&&t.percent<90&&(" "+normalized+" ").includes(" "+t.topic.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim()+" "))
       .slice(0,8).map(t=>({topic:t.topic,total:t.total,correct:t.correct,attempts:t.attempts}));
   }
+  function plannerMatches(notes) {
+    if (!ownsStorage()) return [];
+    const records = new Map([...performanceRecords, ...pendingPerformance]);
+    return apPriorityContext(notes, [...records.values()]);
+  }
+
+  function prioritySummary(matches) {
+    if (!matches.length) {
+      if (!performanceLoaded && !performanceRecords.size && !pendingPerformance.size)
+        return "No history loaded yet. You can still plan from notes alone.";
+      return "No matching review priorities. A topic needs at least 5 questions across 2 different sets, with accuracy below 90% on first attempts in the last 30 days.";
+    }
+    return "First attempts · Last 30 days · Lowest accuracy first — " +
+      matches.map(t => t.topic + " (" + t.correct + "/" + t.total + " correct)").join(" · ");
+  }
+
+  // First cover each priority, then revisit the lowest scores between other topics.
+  function recallSchedule(matches, days, progress) {
+    const slots = Array(days).fill(null);
+    if (!matches.length) return slots;
+    const used = matches.map(() => 0);
+    let previous = -1;
+    for (let day = 1; day <= days; day++) {
+      if (progress[day]?.done) continue;
+      let best = -1, weight = -1;
+      matches.forEach((t, i) => {
+        if (matches.length > 2 && previous === i) return;
+        const score = used[i] ? (1 - t.correct / t.total) / used[i] : 2;
+        if (score > weight) { best = i; weight = score; }
+      });
+      const t = matches[best];
+      const prompts = [
+        "Explain " + t.topic + " from memory. Check your notes and correct one gap.",
+        "Give an example of " + t.topic + " and explain why it fits. Verify it in your notes.",
+        "Write a question about " + t.topic + ". Answer it without notes, then check your reasoning."
+      ];
+      slots[day - 1] = {topic:t.topic, prompt:prompts[used[best]++ % prompts.length]};
+      previous = best;
+    }
+    return slots;
+  }
+
+  window.estudiosoRecallSchedule = (notes, days, progress) => {
+    const matches = plannerMatches(notes);
+    const slots = recallSchedule(matches, days, progress);
+    $("plan-focus-status").textContent = slots.some(Boolean)
+      ? "Recall time adjusted. " + prioritySummary(matches)
+      : matches.length ? "All days complete." : prioritySummary(matches);
+    return slots;
+  };
+
+  function previewPriorities() {
+    const context = $("ap-context");
+    if (!context) return;
+    const notes = $("ap-notes").value.trim();
+    context.textContent = $("ap-personalize").checked
+      ? (notes ? prioritySummary(plannerMatches(notes)) : "Add notes to preview matching topics.") +
+        " Only matching topic totals are shared with your notes when you generate a plan."
+      : "Optional. Only relevant aggregate topic scores are sent with your notes when enabled.";
+  }
+  $("ap-personalize").addEventListener("change", previewPriorities);
+  $("ap-notes").addEventListener("input", previewPriorities);
+
   function updatePlanProgress(){
     if(!advancedPlan)return;
     const tasks=advancedPlan.days.flatMap(d=>d.tasks),done=tasks.filter(t=>t.done).length;
@@ -1100,7 +1164,7 @@
     }catch{if(request===apLoad)list.textContent="Saved plans unavailable. Refresh to retry.";}
   }
   $("ap-date").onchange=updatePlanDates;$("ap-minutes").onchange=updatePlanDates;updatePlanDates();
-  $("ap-import").onclick=()=>{if(apBusy)return;$("ap-notes").value=els.notes.value.slice(0,24000);apStatus(els.notes.value.length>24000?"Imported the first 24,000 characters. Check coverage.":"Copied notes from Quiz Generator.");};
+  $("ap-import").onclick=()=>{if(apBusy)return;$("ap-notes").value=els.notes.value.slice(0,24000);previewPriorities();apStatus(els.notes.value.length>24000?"Imported the first 24,000 characters. Check coverage.":"Copied notes from Quiz Generator.");};
   $("ap-refresh").onclick=()=>void refreshCredits();$("ap-reload").onclick=()=>void loadAdvancedPlans();
   $("ap-save").onclick=()=>{if(!apBusy)void queuePlanSave();};
   $("ap-copy").onclick=async()=>{
@@ -1115,7 +1179,7 @@
     $("planner-standard").hidden=mode!=="standard";$("planner-ai").hidden=mode!=="ai";
     $("planner-mode-standard").setAttribute("aria-pressed",String(mode==="standard"));
     $("planner-mode-ai").setAttribute("aria-pressed",String(mode==="ai"));
-    if(mode==="ai"){updatePlanDates();void loadAdvancedPlans();if(!creditStatus)void refreshCredits();}
+    if(mode==="ai"){previewPriorities();updatePlanDates();void loadAdvancedPlans();if(!creditStatus)void refreshCredits();}
   }
   $("planner-mode-standard").onclick=()=>selectPlannerMode("standard");
   $("planner-mode-ai").onclick=()=>selectPlannerMode("ai");
@@ -1125,7 +1189,7 @@
     const source=$("plan-notes-input").value.trim();
     if(source.length>24000){apStatus("Standard notes exceed 24,000 characters. Select a focused subset before importing.");return;}
     if($("ap-notes").value.trim()&&$("ap-notes").value.trim()!==source&&!confirm("Replace your AI planner draft with the standard planner inputs?"))return;
-    $("ap-notes").value=source;$("ap-date").value=$("exam-date").value;$("ap-minutes").value=$("daily-minutes").value;
+    $("ap-notes").value=source;previewPriorities();$("ap-date").value=$("exam-date").value;$("ap-minutes").value=$("daily-minutes").value;
     updatePlanDates();apStatus("Copied standard planner inputs. Review them before generating.");
   };
   $("ap-attach").onclick=()=>{
@@ -1147,9 +1211,7 @@
       if(!creditStatus)throw new Error("Credit balance unavailable. Refresh and try again.");
       if(creditStatus.remaining<creditStatus.planCost)throw new Error("Not enough credits for this plan.");
       if(personalize&&!performanceLoaded)await loadPerformance();
-      const records=new Map(performanceRecords);for(const [id,r] of pendingPerformance)records.set(id,r);
-      const priorities=personalize?apPriorityContext(notes,[...records.values()]):[];
-      $("ap-context").textContent=personalize?(priorities.length?"Using "+priorities.length+" matching recent topic score(s).":"No sufficiently supported matching topics found. Planning from notes only."):"Performance personalization off.";
+      const priorities=personalize?plannerMatches(notes):[];
       apStatus("Generating your study schedule…");
       const response=await signedQuizRequest({action:"study_plan",notes,startDate,examDate,minutes,priorities,requestId:crypto.randomUUID()});
       const result=await response.json();if(!response.ok)throw new Error(typeof result?.error==="string"?result.error:"Planner service unavailable.");
