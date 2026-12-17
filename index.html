@@ -340,6 +340,7 @@ if (params.has("code") || params.has("error")) {
               <button id="fc-prev" type="button" class="secondary-btn">Previous</button>
               <button id="fc-next" type="button" class="secondary-btn">Next</button>
               <button id="fc-shuffle" type="button" class="secondary-btn">Shuffle</button>
+              <button id="fc-unmastered" type="button" class="secondary-btn">Find unmastered card</button>
             </div>
             <div class="fc-controls">
               <button id="fc-review" type="button" class="secondary-btn">Review again</button>
@@ -462,7 +463,7 @@ if (params.has("code") || params.has("error")) {
       function isNoiseLine(line) {
         const t = line.trim();
         return (
-          /^(---|©|copyright|all rights reserved|page\s*\d+|practice set\s*\d+|name\b|date\b|period\b)/i.test(t) ||
+          /^(---|©|copyright|all rights reserved|page\s*\d+\s*$|practice set\s*\d+\s*$|(?:name|date|period)\s*:\s*[_\s]*$)/i.test(t) ||
           /flamingo\s*math/i.test(t)
         );
       }
@@ -706,7 +707,7 @@ if (params.has("code") || params.has("error")) {
           return fromPdfs;
         }
 
-        return document.getElementById("topic-input")?.value.trim() || "";
+        return "";
       }
 
       if (pullNotesBtn && planNotesInput) {
@@ -805,7 +806,7 @@ if (params.has("code") || params.has("error")) {
           const start = (dayIndex - 1) * chunkSize;
           selected = sentences.slice(start, start + chunkSize);
         } else {
-          const sampleCount = Math.min(8, sentences.length);
+          const sampleCount = Math.min(totalDays === 1 ? sentences.length : 12, sentences.length);
           for (let i = 0; i < sampleCount; i++) {
             const index = sampleCount === 1 ? 0 : Math.round(i * (sentences.length - 1) / (sampleCount - 1));
             selected.push(sentences[index]);
@@ -909,10 +910,7 @@ if (params.has("code") || params.has("error")) {
             persistProgress();
           }
 
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
-
-          let daysLeft = 5;
+                    let daysLeft = 5;
           if (examDateVal) {
             const diff = Math.round((Date.parse(examDateVal+"T00:00:00Z") - Date.parse(todayISO+"T00:00:00Z")) / 86400000);
             daysLeft = Math.max(1, Math.min(21, diff));
