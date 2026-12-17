@@ -75,6 +75,8 @@ async function fixture(t) {
     state.requests++;
     if (state.providerError) return new Response("", {status: 502});
     if (state.invalidOutput) return Response.json({choices: []});
+    state.lastPayload=JSON.parse(options.body);
+    if (state.customOutput) return Response.json({choices:[{message:{content:JSON.stringify(state.customOutput)}}]});
     if (state.tutor) {
       const payload=JSON.parse(options.body);
       assert.equal(payload.messages[0].role,"system");
@@ -351,4 +353,24 @@ test("invalid tutor output refunds the reservation", async t => {
   assert.equal((await handler(event(token(),tutorRequest))).statusCode,502);
   assert.equal(state.used,0);
   assert.equal(state.refunds,1);
+});
+
+test("quiz filters repeated questions, ambiguous options and empty explanations", async t => {
+  const {handler,state}=await fixture(t);
+  const question={question:"What is a cell?",options:["Basic unit","Organ","Tissue","System"],answer:"basic unit ",explanation:"Cells are the basic units of life."};
+  state.customOutput={questions:[question,{...question,question:" WHAT IS A CELL? "},{...question,question:"Duplicate options",options:["A","a","C","D"],answer:"A"},{...question,question:"Missing rationale",explanation:" "}]};
+  const result=await handler(event(token(),{difficulty:"Hard"}));
+  assert.equal(result.statusCode,200);
+  assert.deepEqual(JSON.parse(result.body).questions,[{...question,answer:"Basic unit"}]);
+  assert.equal(state.lastPayload.messages[0].role,"system");
+  assert.match(state.lastPayload.messages[1].content,/multi-step reasoning/);
+});
+test("detailed guides receive a larger generation budget than concise guides", async t => {
+  const {handler,state}=await fixture(t);
+  state.summary=true;
+  assert.equal((await handler(event(token(),{action:"summary",detail:"concise"}))).statusCode,200);
+  const concise=state.lastPayload.max_completion_tokens;
+  assert.equal((await handler(event(token(),{action:"summary",detail:"detailed"}))).statusCode,200);
+  assert.ok(state.lastPayload.max_completion_tokens>concise);
+  assert.match(state.lastPayload.messages[1].content,/cause and effect/);
 });
