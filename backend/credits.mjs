@@ -1,7 +1,7 @@
-// Proposed server-side policy. Not wired into the live Lambda yet.
+// Server-side credit policy. Deployment requires schema and IAM verification.
 export const ALLOWANCES = Object.freeze({free: 50, plus: 500, pro: 2000});
 export const COSTS = Object.freeze({flashcards: 4, summary: 4, studyPlan: 6, tutor: 2, practiceExam: 10});
-const QUIZ = Object.freeze({5: 2, 8: 4, 10: 5, 20: 8});
+export const QUIZ = Object.freeze({5: 2, 8: 4, 10: 5, 20: 8});
 export function quoteQuiz(count) {
   if (!Number.isInteger(count) || !Object.hasOwn(QUIZ, count)) throw new RangeError('Unsupported quiz size');
   return QUIZ[count];
@@ -34,5 +34,37 @@ export function quizDebit({userId, accountTier, count, now = new Date()}) {
       ConditionExpression: 'attribute_not_exists(userId) OR (attribute_type(#used, :number) AND #used >= :zero AND #used <= :max)',
       ExpressionAttributeNames: {'#used': 'used'},
       ExpressionAttributeValues: {':zero': {N: '0'}, ':cost': {N: String(cost)}, ':max': {N: String(allowance - cost)}, ':number': {S: 'N'}}}}
+  ]};
+}
+
+export function creditKey(userId, recordType) {
+  return {userId: {S: userId}, recordType: {S: recordType}};
+}
+
+export function reserveQuiz({userId, accountTier, count, requestId, now = new Date()}) {
+  if (typeof requestId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(requestId)) throw new RangeError('Invalid request ID');
+  const cost = quoteQuiz(count);
+  const month = monthKey(now);
+  const reservation = 'REQUEST#' + requestId;
+  const input = quizDebit({userId, accountTier, count, now});
+  input.TransactItems.push({Put: {TableName: 'estudioso-credits',
+    Item: {...creditKey(userId, reservation), month: {S: month}, cost: {N: String(cost)}, state: {S: 'RESERVED'}},
+    ConditionExpression: 'attribute_not_exists(userId)'}});
+  return {input, reservation, month, cost};
+}
+
+// Refund exactly once, to the original month, even if the month or tier has changed.
+export function refundQuiz({userId, reservation, month, cost}) {
+  return {TransactItems: [
+    {Update: {TableName: 'estudioso-credits', Key: creditKey(userId, reservation),
+      UpdateExpression: 'SET #state = :refunded',
+      ConditionExpression: '#state = :reserved AND #month = :month AND #cost = :cost',
+      ExpressionAttributeNames: {'#state': 'state', '#month': 'month', '#cost': 'cost'},
+      ExpressionAttributeValues: {':reserved': {S: 'RESERVED'}, ':refunded': {S: 'REFUNDED'}, ':month': {S: month}, ':cost': {N: String(cost)}}}},
+    {Update: {TableName: 'estudioso-credits', Key: creditKey(userId, month),
+      UpdateExpression: 'SET #used = #used - :cost',
+      ConditionExpression: '#used >= :cost',
+      ExpressionAttributeNames: {'#used': 'used'},
+      ExpressionAttributeValues: {':cost': {N: String(cost)}}}}
   ]};
 }
