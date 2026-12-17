@@ -1,22 +1,34 @@
-# AI credits — phase 1 (not active)
+# AI credits — implementation candidate (not live)
 
-The working frontend and Lambda handler are intentionally unchanged. The new pure policy module is a candidate for integration, not a deployed credit system. Run `node --test backend/credits.test.mjs` offline.
+The credit feature branch contains the authenticated balance endpoint, structured quiz requests, atomic reservations and conditional refunds, dashboard and test changes. Do not merge or deploy this branch until the gates below are satisfied. The current live quiz generator uses the old request protocol.
 
 ## Policy
+
 - Free 50, Plus 500, Pro 2000 per UTC calendar month; no rollover.
-- Quizzes: 5 questions = 2 credits, 8 = 4, 10 = 5, 20 = 8.
-- Future costs: flashcards 4, summary 4, AI study plan 6, tutor message 2, exam 10. Saved-material access and retakes are free.
-- Tier comes from the server, never from client input. An absent account defaults to Free; an unknown/malformed tier fails closed. No self-service paid tier assignment or billing integration is included.
+- Quizzes: 5 questions = 2 credits, 8 = 4, 10 = 5, 20 = 8. The UI currently offers 5, 8 and 10.
+- Future features: flashcards 4, summary 4, AI study plan 6, tutor message 2, exam 10. Saved quizzes and retakes are free.
+- Charge for the requested quiz size, even if the notes only support fewer questions. A generation with no valid questions is refunded. Future feature prices are reference only.
+- Tier is server-controlled; an absent ACCOUNT defaults to Free. A malformed tier or balance fails closed. There is no paid subscription or billing integration.
 
-## Integration gates
-1. Inspect existing estudioso-credits key schema and account/balance attributes without dumping user records. Candidate schema is userId/recordType, ACCOUNT.tier and BALANCE#YYYY-MM.used. Confirm any existing data and migration requirements. Keep usage records and account data intact.
-2. Add strict structured quiz requests and construct prompts server-side; enforce count, allowed question types, input/output limits and authentication. Old arbitrary prompt requests must not become an unmetered bypass. Coordinate client compatibility and rollout.
-3. Use the conditional transaction from credits.mjs to reserve credits before provider calls. Test live DynamoDB semantics in an isolated environment, including concurrent requests, tier changes, exhausted balances and unavailable database. Never call the AI provider when a debit fails. Distinguish conditional failures from transient errors; do not expose raw AWS errors.
-4. Establish a bounded retry/idempotency and failure/refund policy before enabling charging. A replay of a successful debit must not allow an additional provider call without a new reservation. No refund logic exists yet.
-5. Review and obtain approval for narrow runtime permissions on the credit table, including the operations needed by the transaction. Do not widen the runtime role globally. Do not let browser Cognito roles modify credits or tiers.
-6. Extend ops/prepare.py to package credits.mjs and run both authentication and credit tests. The current packaging script intentionally still packages only the existing live handler.
-7. Add authenticated read-only credit status and accurate cost preview to the frontend. Never display guessed balances as authoritative. Test monthly boundaries, errors, and signed-in quiz generation.
-8. Review the pending deployment pipeline and runtime-role migration before rollout; retain rollback protection. No AWS changes are authorized by this document.
+## Protocol and candidate DynamoDB schema
 
-## Verification
-The six offline policy tests check calculations and transaction request structure only; they do not execute DynamoDB transactions or establish production compatibility. Rerun after pricing changes before integration.
+POST action=credit_status returns authenticated tier, monthly allowance, used, remaining, resetAt and quizCosts. It does not call Groq or charge credits.
+POST action=quiz requires notes, count, type, difficulty and a UUIDv4 requestId. The Lambda constructs its own prompt. Arbitrary legacy messages are rejected rather than becoming an unmetered bypass.
+
+Verify the existing estudioso-credits table uses userId (Cognito subject) and recordType as its key. Expected records are ACCOUNT.tier, BALANCE#YYYY-MM.used (integer), and REQUEST#<UUID> with month, cost and state. Do not overwrite or expose existing records. Verify existing account attributes and migration needs before activating this schema. No raw notes or tokens are stored in credit records.
+
+The debit transaction checks the account tier, conditionally increments the current month's usage within the allowance, and inserts a unique request record. A duplicate request ID cannot reach Groq twice. No automatic client retry is performed. A new user-initiated generation has a new ID. Refunds for observed provider failures or invalid output are atomic and conditional on the original reservation, and return credits to the original month.
+
+Limits: A hard Lambda timeout, ambiguous database write or client disconnect can leave a reservation outstanding. Successful generation with a lost response is not automatically refunded. There is no durable result replay or automated reconciliation yet. Establish an audited reconciliation/support procedure, bounded retry/rate limits and request-record retention before a public launch. Do not delete request records while their replay protection is needed.
+
+## Deployment gates
+
+1. Inspect the existing table schema and account/balance metadata with authorized AWS read-only access. Do not dump users' private records. Confirm any migration separately.
+2. Review Lambda timeout relative to provider timeout, and test actual DynamoDB transaction conditions (including concurrent debits, tier changes, duplicates and repeated refunds) in isolated test data. The offline mocks do not establish AWS transaction behavior.
+3. Request approval for narrowly scoped runtime permissions for the required operations on the exact credit table (GetItem, ConditionCheckItem, PutItem, UpdateItem as applicable to transactions). Browser Cognito roles must not be able to change credit or tier records. Keep all other AWS permissions restricted.
+4. Run `python3 ops/prepare.py --node node` using Node 26. This now runs both test suites and packages index.mjs and credits.mjs. Update any pipeline package allowlist from one file to these exact two files before deployment.
+5. Verify the frontend preview origin is authorized in Cognito and Lambda CORS. Verify production routing and any alternative Vercel /api/quiz route: no live unmetered generation endpoint may bypass limits. Preserve the working production app until an approved coordinated rollout.
+6. Deploy and test the matching frontend/backend in an isolated or otherwise explicitly approved staging environment first. The old frontend and new backend are intentionally incompatible. Do not deploy one independently to the shared live Lambda. Plan coordinated release and rollback of both components, including schema compatibility.
+7. Verify live balance, quiz debit, failed-generation refund, out-of-credit rejection, saved quiz retakes, cross-account isolation, monthly rollover and safe logs before enabling charging for users.
+
+No AWS changes or rollout are authorized by this file. Automated tests are authored but have not been rerun in this chat after the integration changes. Live behavior remains unverified.
