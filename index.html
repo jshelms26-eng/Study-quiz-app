@@ -66,6 +66,16 @@
 #sum-content dt { font-weight:700; margin-top:12px; }
 #sum-content dd { margin:4px 0 0; line-height:1.5; }
 </style>
+<style>
+.tutor-chat { min-height:180px; max-height:480px; overflow-y:auto; display:flex; flex-direction:column; gap:12px; border:1px solid rgba(128,128,128,.3); border-radius:14px; padding:16px; margin:16px 0; }
+.tutor-turn { border:1px solid rgba(128,128,128,.22); border-radius:12px; padding:12px 14px; max-width:90%; overflow-wrap:anywhere; }
+.tutor-turn.student { align-self:flex-end; background:#174a73; color:#fff; }
+.tutor-turn.assistant { align-self:flex-start; }
+.tutor-turn strong { display:block; font-size:.78rem; margin-bottom:6px; }
+.tutor-turn p { white-space:pre-wrap; margin:0; line-height:1.6; }
+#tutor-notes { min-height:100px; }
+#tutor-question { min-height:80px; }
+</style>
 </head>
 <body>
   <div class="app-shell">
@@ -87,6 +97,9 @@
         </button>
         <button class="nav-btn" type="button" data-tab="summary-tab" role="tab" aria-selected="false">
           <span class="nav-label">Note Summarizer</span>
+        </button>
+        <button class="nav-btn" type="button" data-tab="tutor-tab" role="tab" aria-selected="false">
+          <span class="nav-label">AI Tutor</span>
         </button>
       </nav>
 
@@ -366,6 +379,41 @@ if (params.has("code") || params.has("error")) {
           <h3>Saved study guides</h3>
           <button id="sum-reload" type="button" class="secondary-btn small-btn">Refresh saved guides</button>
           <div id="sum-saved" aria-live="polite"></div>
+        </div>
+      </section>
+      <section id="tutor-tab" class="tab-panel">
+        <div class="container">
+          <h1>AI Tutor</h1>
+          <p class="subtitle">Understand difficult concepts, practice with examples, and work through problems.</p>
+          <p class="credit-muted">AI can make mistakes. Check important answers against your class materials. Avoid sharing personal or sensitive information.</p>
+          <details>
+            <summary>Optional class notes</summary>
+            <label for="tutor-notes">Study context (up to 12,000 characters)</label>
+            <textarea id="tutor-notes" maxlength="12000" placeholder="Paste notes relevant to your question…"></textarea>
+            <button id="tutor-import" type="button" class="secondary-btn">Use notes from Quiz Generator</button>
+          </details>
+          <label for="tutor-mode">How would you like to learn?</label>
+          <select id="tutor-mode">
+            <option value="explain">Explain a concept</option>
+            <option value="guide">Guide me with hints</option>
+            <option value="example">Show a worked example</option>
+          </select>
+          <div id="tutor-chat" class="tutor-chat" role="log" aria-label="Tutor conversation" aria-live="polite">
+            <p class="credit-muted">Ask a question about a school subject to get started.</p>
+          </div>
+          <form id="tutor-form">
+            <label for="tutor-question">Your question</label>
+            <textarea id="tutor-question" maxlength="1500" rows="3" required placeholder="What are you trying to understand?"></textarea>
+            <p id="tutor-cost" class="credit-muted" aria-live="polite">Checking credit balance…</p>
+            <button id="tutor-send" type="submit" disabled>Ask tutor</button>
+          </form>
+          <p id="tutor-status" role="status"></p>
+          <div class="fc-controls">
+            <button id="tutor-refresh" type="button" class="secondary-btn">Refresh balance</button>
+            <button id="tutor-copy" type="button" class="secondary-btn">Copy conversation</button>
+            <button id="tutor-clear" type="button" class="secondary-btn">New conversation</button>
+          </div>
+          <p class="credit-muted">Conversation stays in this page session and is not saved to your account. The tutor receives your question, optional notes, and up to three recent exchanges to answer follow-ups.</p>
         </div>
       </section>
     </main>
