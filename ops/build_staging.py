@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import zipfile
 
@@ -114,7 +115,7 @@ def main():
         # Test the rendered staging source, including its distinct Cognito issuer
         # and client ID. No live service requests are made by the tests.
         subprocess.run([args.node,"--check",str(root/"app.js")],check=True)
-        subprocess.run(["python3",str(root/"ops/prepare.py"),"--node",args.node],check=True)
+        subprocess.run([sys.executable,str(root/"ops/prepare.py"),"--node",args.node],check=True)
         dest.mkdir(parents=True)
         write_zip(dest/"frontend.zip",root,FRONT)
         write_zip(dest/"backend.zip",root/"backend",("index.mjs","credits.mjs"))
