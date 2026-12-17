@@ -262,6 +262,14 @@
   $("fc-card").addEventListener("click", () => { if (deck && ownsStorage()) { flipped = !flipped; renderCard(); } });
   $("fc-prev").addEventListener("click", () => moveCard(-1));
   $("fc-next").addEventListener("click", () => moveCard(1));
+  $("fc-unmastered").addEventListener("click", () => {
+    if (!deck || !ownsStorage()) return;
+    for(let offset=1;offset<=deck.cards.length;offset++){
+      const i=(deckIndex+offset)%deck.cards.length;
+      if(!mastered.has(deck.cards[i])){deckIndex=i;flipped=false;renderCard();return;}
+    }
+    fcStatus("All cards marked as known. Shuffle to review again.");
+  });
   $("fc-shuffle").addEventListener("click", () => {
     if (!deck || !ownsStorage()) return;
     for (let i=deck.cards.length-1;i>0;i--) {
