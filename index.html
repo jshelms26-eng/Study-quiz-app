@@ -182,7 +182,7 @@ if (params.has("code") || params.has("error")) {
             <div class="credit-plans"><span>Free <strong>50</strong></span><span>Plus <strong>500</strong></span><span>Pro <strong>2,000</strong></span></div>
             <p class="credit-muted">Monthly plan allowances · Resets on the first of each month (UTC).</p>
             <details><summary>AI feature costs (including planned features)</summary>
-              <dl class="credit-prices"><dt>5-question quiz</dt><dd>2</dd><dt>8-question quiz</dt><dd>4</dd><dt>10-question quiz</dt><dd>5</dd><dt>20-question quiz (planned)</dt><dd>8</dd><dt>Flashcards (10–20 cards)</dt><dd>4</dd><dt>Note summary</dt><dd>4</dd><dt>AI study plan</dt><dd>6</dd><dt>AI tutor message</dt><dd>2</dd><dt>Practice exam</dt><dd>10</dd><dt>Saved quiz retakes</dt><dd>Free</dd></dl>
+              <dl class="credit-prices"><dt>5-question quiz</dt><dd>2</dd><dt>8-question quiz</dt><dd>4</dd><dt>10-question quiz</dt><dd>5</dd><dt>20-question quiz</dt><dd>8</dd><dt>Flashcards (10–20 cards)</dt><dd>4</dd><dt>Note summary</dt><dd>4</dd><dt>Basic study plan</dt><dd>Free</dd><dt>AI study plan (planned)</dt><dd>6</dd><dt>AI tutor message</dt><dd>2</dd><dt>Practice exam</dt><dd>10</dd><dt>Saved quiz retakes</dt><dd>Free</dd></dl>
             </details>
           </section>
 
@@ -196,6 +196,7 @@ if (params.has("code") || params.has("error")) {
                 <option value="5" selected>5</option>
                 <option value="8">8</option>
                 <option value="10">10</option>
+                <option value="20">20</option>
               </select>
             </div>
             <div>
@@ -203,6 +204,7 @@ if (params.has("code") || params.has("error")) {
               <select id="question-type">
                 <option value="Multiple Choice" selected>Multiple Choice</option>
                 <option value="True / False">True / False</option>
+                <option value="Mixed">Mixed</option>
               </select>
             </div>
             <div>
@@ -259,7 +261,7 @@ if (params.has("code") || params.has("error")) {
       <section id="plan-tab" class="tab-panel">
         <div class="container">
           <h1>Exam Study Plan</h1>
-          <p class="subtitle">Pick a day, compile organized review notes with matched lesson images, write 3 takeaways, and run a checkpoint quiz.</p>
+          <p class="subtitle">Build a free study schedule from your notes, practice active recall, and prepare focused AI checkpoint quizzes (credits apply only when you generate them).</p>
 
           <div class="row-3col">
             <div>
@@ -741,31 +743,14 @@ if (params.has("code") || params.has("error")) {
       }
 
       function extractCleanSentences(text) {
-        const raw = text
-          .replace(/^---\s*.*?\s*---$/gm, " ")
-          .replace(/\s+/g, " ")
-          .trim();
-
-        const parts = raw
-          .split(/(?<=[.?!])\s+/)
-          .map((s) => s.trim())
-          .filter((s) => {
-            if (s.length < 18 || s.length > 190) return false;
-            if (isNoiseLine(s)) return false;
-            // Skip mid-sentence fragments starting with lowercase or conjunctions
-            if (/^[a-z]/.test(s)) return false;
-            if (/^(if it is|if not|then determine|state maximum|problems?\s*\d)/i.test(s)) return false;
-            return true;
-          });
-
-        const unique = [];
-        const seen = new Set();
-        for (const p of parts) {
-          const key = p.toLowerCase();
-          if (!seen.has(key)) {
-            seen.add(key);
-            unique.push(p);
-          }
+        // Retain bullet notes, formulas, and lowercase fragments rather than requiring textbook prose.
+        const parts = text.split(/\n+/).flatMap(line => line.trim().split(/(?<=[.?!])\s+/))
+          .map(line => line.replace(/^\s*[-•*]\s+/,"").trim())
+          .filter(line => line.length >= 3 && !isNoiseLine(line));
+        const unique=[], seen=new Set();
+        for (const part of parts) {
+          const key=part.toLowerCase().replace(/\s+/g," ");
+          if(!seen.has(key)){seen.add(key);unique.push(part);}
         }
         return unique;
       }
@@ -790,7 +775,7 @@ if (params.has("code") || params.has("error")) {
         });
 
         scored.sort((a, b) => b.hits - a.hits);
-        const primary = scored[0] ? scored[0].rec : withImg[(dayIndex - 1) % withImg.length];
+        const primary = scored[0]?.hits > 0 ? scored[0].rec : null;
         return primary ? [primary] : [];
       }
 
@@ -838,16 +823,16 @@ if (params.has("code") || params.has("error")) {
         const inferredTopic = localKeywords.slice(0, 2).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" & ") ||
           keywords.slice(0, 2).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" & ") || "Core Concepts";
         const topic = dayIndex === totalDays ? "Cumulative Review" : headings[dayIndex - 1] || (customTopic ? customTopic + " · " + inferredTopic : inferredTopic);
-        const nextChunk = sentences.slice(dayIndex * chunkSize, (dayIndex + 1) * chunkSize);
-        const concepts = uniqueSelected.slice(0, 5);
-        const takeaways = dayIndex === totalDays ? uniqueSelected.slice(2, 6) : (nextChunk.length ? nextChunk.slice(0, 3) : uniqueSelected.slice(1, 4));
+        const concepts = uniqueSelected;
+        const takeaways = uniqueSelected.slice(0, 4).map(point => "Recall without notes: " + point);
         if (!concepts.length) concepts.push("Your notes do not contain enough complete text to extract review points. Add headings, definitions, or examples.");
         if (!takeaways.length) {
           takeaways.push("Use active recall: explain the main ideas without looking, then check your notes for gaps.");
           takeaways.push("Revisit any terms, examples, or steps that were difficult to explain.");
         }
         const secondary = dayIndex === totalDays ? "Mixed Practice" : headings[dayIndex] || (keywords[2] ? keywords[2].charAt(0).toUpperCase() + keywords[2].slice(1) : "Recall & Practice");
-        return { topic, secondary, concepts, takeaways, images: findRelevantPageImages(topic, dayIndex) };
+        const checkpointNotes = (dayIndex === totalDays ? fullText : uniqueSelected.join("\n")).trim();
+        return { topic, secondary, concepts, takeaways, checkpointNotes, images: findRelevantPageImages(topic, dayIndex) };
       }
 
       function renderCompiledHtml(sheet, dayTitle) {
@@ -909,7 +894,16 @@ if (params.has("code") || params.has("error")) {
               return;
             } finally { buildPlanBtn.disabled = false; }
           }
-          const planKey = (examDateVal || "unscheduled") + ":" + notesText.slice(0, 300);
+          const todayDate = new Date();
+          const todayISO = todayDate.getFullYear() + "-" + String(todayDate.getMonth()+1).padStart(2,"0") + "-" + String(todayDate.getDate()).padStart(2,"0");
+          if (examDateVal && examDateVal < todayISO) {
+            if (planFileStatus) planFileStatus.textContent = "Choose today or a future exam date.";
+            return;
+          }
+          const bytes = new TextEncoder().encode(notesText);
+          const digest = await crypto.subtle.digest("SHA-256",bytes);
+          if (STORAGE_KEY !== window.estudiosoStorageKey("noteToQuizPlanProgressV6")) return;
+          const planKey = (examDateVal || "unscheduled") + ":" + Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
           if (savedProgress._planKey !== planKey) {
             savedProgress = { _planKey: planKey };
             persistProgress();
@@ -920,9 +914,9 @@ if (params.has("code") || params.has("error")) {
 
           let daysLeft = 5;
           if (examDateVal) {
-            const target = new Date(examDateVal + "T00:00:00");
-            const diff = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+            const diff = Math.round((Date.parse(examDateVal+"T00:00:00Z") - Date.parse(todayISO+"T00:00:00Z")) / 86400000);
             daysLeft = Math.max(1, Math.min(21, diff));
+            if (diff > 21 && planFileStatus) planFileStatus.textContent = "This plan covers the first 21 days; rebuild closer to your exam for the remaining days.";
           }
 
           const headerBar = document.getElementById("plan-header-bar");
@@ -975,7 +969,7 @@ if (params.has("code") || params.has("error")) {
             dayBtn.type = "button";
             dayBtn.className = `day-tab-btn${d === 1 ? " active" : ""}${dayState.done ? " done-pill" : ""}`;
             dayBtn.dataset.day = String(d);
-            dayBtn.textContent = `Day ${d}${isLast ? " (Exam)" : ""}`;
+            dayBtn.textContent = `Day ${d}${isLast ? " (Review)" : ""}`;
             dayBtn.addEventListener("click", () => selectDay(d));
             dayButtonsBar.appendChild(dayBtn);
 
@@ -1011,7 +1005,7 @@ if (params.has("code") || params.has("error")) {
               <div class="day-toolbar">
                 <button type="button" class="small-btn compile-notes-btn">Compile Review Notes</button>
                 <button type="button" class="secondary-btn small-btn takeaways-btn">3 Takeaways Spot</button>
-                <button type="button" class="secondary-btn small-btn quiz-now-btn">Start ${qCount}-Q Quiz</button>
+                <button type="button" class="secondary-btn small-btn quiz-now-btn">Prepare ${qCount}-Q Quiz</button>
                 <button type="button" class="secondary-btn small-btn done-btn">${dayState.done ? "Completed" : "Mark Day Done"}</button>
               </div>
 
@@ -1088,9 +1082,13 @@ if (params.has("code") || params.has("error")) {
               const genBtn = document.getElementById("generate-btn");
               if (topicInput) topicInput.value = dayTitle;
               if (countSelect) countSelect.value = String(qCount);
-              if (quizNotesInput && notesText) quizNotesInput.value = notesText;
+              if (quizNotesInput && notesText) quizNotesInput.value = sheet.checkpointNotes;
+              if (countSelect) countSelect.dispatchEvent(new Event("change"));
               openTab("quiz-tab");
-              if (genBtn) genBtn.click();
+              document.getElementById("new-quiz-btn")?.click();
+              const status = document.getElementById("status-msg");
+              if (status) status.textContent = "Day " + d + " checkpoint prepared. Review the notes and credit cost, then click Generate Quiz.";
+              genBtn?.focus();
             });
 
             panel.querySelector(".done-btn").addEventListener("click", (e) => {
