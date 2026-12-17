@@ -1,6 +1,7 @@
 // Server-side credit policy. Deployment requires schema and IAM verification.
 export const ALLOWANCES = Object.freeze({free: 50, plus: 500, pro: 2000});
 export const COSTS = Object.freeze({flashcards: 4, summary: 4, studyPlan: 6, tutor: 2, practiceExam: 10});
+export const HOURLY_GENERATION_LIMIT = 30;
 export const QUIZ = Object.freeze({5: 2, 8: 4, 10: 5, 20: 8});
 export function quoteQuiz(count) {
   if (!Number.isInteger(count) || !Object.hasOwn(QUIZ, count)) throw new RangeError('Unsupported quiz size');
@@ -55,8 +56,15 @@ function reserveFeature({userId, accountTier, count, feature, requestId, now = n
   const reservation = 'REQUEST#' + requestId;
   const input = featureDebit({userId, accountTier, count, feature, now});
   input.TransactItems.push({Put: {TableName: 'estudioso-credits',
-    Item: {...creditKey(userId, reservation), feature: {S: feature}, month: {S: month}, cost: {N: String(cost)}, state: {S: 'RESERVED'}},
+    Item: {...creditKey(userId, reservation), feature: {S: feature}, month: {S: month}, cost: {N: String(cost)}, createdAt: {S: now.toISOString()}, state: {S: 'RESERVED'}},
     ConditionExpression: 'attribute_not_exists(userId)'}});
+  // Limit actual generation attempts even if their credit charges are refunded.
+  const hour = now.toISOString().slice(0,13);
+  input.TransactItems.push({Update:{TableName:'estudioso-credits',Key:creditKey(userId,'RATE#'+hour),
+    UpdateExpression:'SET #attempts = if_not_exists(#attempts, :zero) + :one, expiresAt = :expiry',
+    ConditionExpression:'attribute_not_exists(userId) OR (attribute_type(#attempts, :number) AND #attempts >= :zero AND #attempts < :limit)',
+    ExpressionAttributeNames:{'#attempts':'attempts'},
+    ExpressionAttributeValues:{':zero':{N:'0'},':one':{N:'1'},':limit':{N:String(HOURLY_GENERATION_LIMIT)},':number':{S:'N'},':expiry':{N:String(Math.floor(Date.parse(hour+':00:00Z')/1000)+86400)}}}});
   return {input, reservation, month, cost};
 }
 
