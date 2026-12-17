@@ -17,19 +17,51 @@
     newQuiz: $("new-quiz-btn"), saved: $("saved-quizzes-list")
   };
 
-  // Display-only quote until server-side metering is deployed.
-  const previewQuizCosts = Object.freeze({5: 2, 8: 4, 10: 5, 20: 8});
-  const updateCreditPreview = () => {
+  let creditStatus = null;
+  let creditRequest = 0;
+  function updateCreditPreview() {
     const node = $("quiz-credit-preview");
     if (!node) return;
-    const count = Number(els.count?.value);
-    const cost = previewQuizCosts[count];
+    const cost = creditStatus?.quizCosts?.[Number(els.count?.value)];
     node.textContent = Number.isInteger(cost)
-      ? "Planned cost: " + cost + " credits · Not charged yet"
-      : "Credit estimate unavailable · Not charged yet";
-  };
+      ? cost + " credits for the requested quiz size" + (creditStatus.remaining < cost ? " · Not enough credits" : "")
+      : "Credit cost unavailable — refresh balance before generating.";
+  }
   els.count?.addEventListener("change", updateCreditPreview);
   updateCreditPreview();
+
+  function renderCreditStatus(message) {
+    const balance = $("credit-balance"), tier = $("credit-tier"), reset = $("credit-reset"), bar = $("credit-progress");
+    if (!balance || !tier || !reset || !bar) return;
+    if (creditStatus) {
+      balance.textContent = creditStatus.remaining.toLocaleString() + " / " + creditStatus.allowance.toLocaleString() + " credits remaining";
+      tier.textContent = creditStatus.tier[0].toUpperCase() + creditStatus.tier.slice(1);
+      reset.textContent = "Resets " + new Date(creditStatus.resetAt).toLocaleDateString(undefined, {timeZone: "UTC", month: "long", day: "numeric", year: "numeric"}) + " (UTC)";
+      bar.max = creditStatus.allowance; bar.value = creditStatus.remaining; bar.hidden = false;
+    } else {
+      balance.textContent = "Balance unavailable"; tier.textContent = "Not verified"; reset.textContent = message || "Refresh balance to retry."; bar.hidden = true;
+    }
+    updateCreditPreview();
+  }
+  async function refreshCredits() {
+    const request = ++creditRequest;
+    creditStatus = null;
+    renderCreditStatus("Checking your balance…");
+    if (!ownsStorage()) { renderCreditStatus("Sign in to see your balance."); return; }
+    try {
+      const response = await signedQuizRequest({action: "credit_status"});
+      if (!response.ok) throw new Error("Unavailable");
+      const {credits: c} = await response.json();
+      if (!c || !["free","plus","pro"].includes(c.tier) || !Number.isSafeInteger(c.allowance) || c.allowance <= 0 ||
+          !Number.isSafeInteger(c.remaining) || c.remaining < 0 || c.remaining > c.allowance ||
+          !Number.isFinite(Date.parse(c.resetAt)) || ![5,8,10,20].every(n => Number.isSafeInteger(c.quizCosts?.[n]) && c.quizCosts[n] > 0)) throw new Error("Invalid balance");
+      if (request !== creditRequest || !ownsStorage()) return;
+      creditStatus = c; renderCreditStatus();
+    } catch {
+      if (request === creditRequest) renderCreditStatus("Credit service unavailable. Refresh to retry.");
+    }
+  }
+  $("credit-refresh")?.addEventListener("click", refreshCredits);
 
   const setStatus = (message, kind) => {
     if (!els.status) return;
@@ -191,35 +223,13 @@
   window.estudiosoCloud = { getPlan: async () => { const response = await db("GetItem",id=>({Key:cloudKey(id,"plan#current"),ConsistentRead:true})); return response.Item ? JSON.parse(response.Item.data.S) : null; }, savePlan: value => cloudPut("plan#current",value) };
 
   async function requestQuestions(notes, count, type, difficulty) {
-    const typeRules = type === "True / False"
-      ? 'Every question must have exactly two options: ["True", "False"].'
-      : type === "Mixed"
-        ? 'Use a balanced mix of four-option multiple choice and true/false questions.'
-        : "Every question must have four distinct multiple-choice options.";
-    const prompt = [
-      "You are an expert teacher writing a reliable practice assessment.",
-      "Create exactly " + count + " original " + difficulty.toLowerCase() + "-difficulty questions based ONLY on the supplied class notes.",
-      "Ground every correct answer in the notes. Do not invent facts, dates, formulas, or terminology that are not supported by the notes.",
-      "Test a spread of distinct concepts; avoid duplicate questions and trivia about wording.",
-      typeRules,
-      "Distractors must be plausible but clearly wrong according to the notes. Avoid 'all of the above' and trick wording.",
-      "Explanations should briefly explain the correct idea and correct a likely misconception.",
-      "If the notes do not support enough distinct questions, return fewer high-quality questions rather than making things up.",
-      'Return a JSON object only: {"questions":[{"question":"...","options":["..."],"answer":"...","explanation":"..."}]}.',
-      "NOTES:\n" + notes.slice(0, 24000)
-    ].join("\n\n");
-
-    const response = await signedQuizRequest({ messages: [{ role: "user", content: prompt }] });
-    if (!response.ok) {
-      const detail = await response.text();
-      throw new Error("Quiz service error (" + response.status + "). " + detail.slice(0, 240));
-    }
-    const payload = await response.json();
-    const content = payload.choices && payload.choices[0] && payload.choices[0].message && payload.choices[0].message.content;
-    if (!content) throw new Error("The quiz service returned an empty response.");
+    if (!creditStatus || Date.parse(creditStatus.resetAt) <= Date.now()) await refreshCredits();
+    if (!creditStatus) throw new Error("Credit balance is unavailable. Refresh and try again.");
+    if (creditStatus.remaining < creditStatus.quizCosts[count]) throw new Error("Not enough AI credits for this quiz.");
+    const response = await signedQuizRequest({action: "quiz", notes: notes.slice(0, 24000), count, type, difficulty, requestId: crypto.randomUUID()});
     let parsed;
-    try { parsed = typeof content === "string" ? JSON.parse(content) : content; }
-    catch (_) { throw new Error("The quiz service returned invalid question data. Please try again."); }
+    try { parsed = await response.json(); } catch (_) { throw new Error("Invalid quiz service response."); }
+    if (!response.ok) throw new Error(typeof parsed?.error === "string" ? parsed.error : "Quiz service error (" + response.status + ").");
     const questions = Array.isArray(parsed) ? parsed : parsed.questions;
     const valid = Array.isArray(questions) ? questions.map(cleanQuestion).filter(Boolean) : [];
     if (!valid.length) throw new Error("No usable questions were returned. Add more detailed notes and try again.");
@@ -387,6 +397,7 @@
       setStatus(error.message || "Could not generate the quiz. Please try again.", "error");
     } finally {
       els.generate.disabled = false;
+      if (ownsStorage()) void refreshCredits();
     }
   });
 
@@ -402,6 +413,7 @@
   renderSaved();
   showView(els.setup);
   if (ownsStorage()) {
+    void refreshCredits();
     els.generate.disabled = true;
     if (els.saved) els.saved.textContent = "Loading saved quizzes…";
     loadCloudQuizzes().then(renderSaved).catch(error=>{ renderSaved(); setStatus(error.message,"error"); }).finally(()=>{ els.generate.disabled = false; });
