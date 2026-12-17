@@ -21,6 +21,8 @@
   let creditRequest = 0;
   function updateCreditPreview() {
     const node = $("quiz-credit-preview");
+    const fc = $("fc-cost");
+    if (fc) fc.textContent = creditStatus ? creditStatus.flashcardCost + " credits per deck · " + creditStatus.remaining + " remaining" : "Credit balance unavailable. Refresh balance in Quiz Generator.";
     if (!node) return;
     const cost = creditStatus?.quizCosts?.[Number(els.count?.value)];
     node.textContent = Number.isInteger(cost)
@@ -54,7 +56,7 @@
       const {credits: c} = await response.json();
       if (!c || !["free","plus","pro"].includes(c.tier) || !Number.isSafeInteger(c.allowance) || c.allowance <= 0 ||
           !Number.isSafeInteger(c.remaining) || c.remaining < 0 || c.remaining > c.allowance ||
-          !Number.isFinite(Date.parse(c.resetAt)) || ![5,8,10,20].every(n => Number.isSafeInteger(c.quizCosts?.[n]) && c.quizCosts[n] > 0)) throw new Error("Invalid balance");
+          !Number.isSafeInteger(c.flashcardCost) || c.flashcardCost <= 0 || !Number.isFinite(Date.parse(c.resetAt)) || ![5,8,10,20].every(n => Number.isSafeInteger(c.quizCosts?.[n]) && c.quizCosts[n] > 0)) throw new Error("Invalid balance");
       if (request !== creditRequest || !ownsStorage()) return;
       creditStatus = c; renderCreditStatus();
     } catch {
@@ -221,6 +223,130 @@
     cloudReady = true;
   }
   window.estudiosoCloud = { getPlan: async () => { const response = await db("GetItem",id=>({Key:cloudKey(id,"plan#current"),ConsistentRead:true})); return response.Item ? JSON.parse(response.Item.data.S) : null; }, savePlan: value => cloudPut("plan#current",value) };
+
+  // Saved decks use the existing identity-scoped cloud storage, separate from quizzes.
+  let deck = null, deckIndex = 0, flipped = false, mastered = new Set(), deckSaved = false;
+  let deckBusy = false, deckLoad = 0;
+  const fcStatus = message => { $("fc-status").textContent = message; };
+  const cleanCards = cards => Array.isArray(cards) ? cards.slice(0,20).filter(c =>
+    typeof c?.front === "string" && c.front.trim() && c.front.length <= 300 &&
+    typeof c?.back === "string" && c.back.trim() && c.back.length <= 1000
+  ).map(c => ({front:c.front.trim(),back:c.back.trim()})) : [];
+  function renderCard() {
+    if (!deck || !ownsStorage()) { $("fc-study").hidden = true; return; }
+    $("fc-study").hidden = false;
+    $("fc-study-title").textContent = deck.title;
+    $("fc-progress").textContent = "Card " + (deckIndex+1) + " of " + deck.cards.length;
+    $("fc-side").textContent = flipped ? "Answer" : "Question";
+    $("fc-text").textContent = deck.cards[deckIndex][flipped ? "back" : "front"];
+    $("fc-card").setAttribute("aria-pressed", String(flipped));
+    $("fc-card").setAttribute("aria-label", flipped ? "Show question" : "Reveal answer");
+    $("fc-mastery").textContent = mastered.size + " of " + deck.cards.length + " marked as known this session";
+    $("fc-prev").disabled = deckIndex === 0;
+    $("fc-next").disabled = deckIndex === deck.cards.length-1;
+    $("fc-save").hidden = deckSaved;
+  }
+  function openDeck(value, saved) {
+    deck = value; deckIndex = 0; flipped = false; mastered = new Set(); deckSaved = saved;
+    renderCard();
+  }
+  function moveCard(delta) {
+    if (!deck || !ownsStorage()) return;
+    deckIndex = Math.max(0,Math.min(deck.cards.length-1,deckIndex+delta)); flipped = false; renderCard();
+  }
+  $("fc-card").addEventListener("click", () => { if (deck && ownsStorage()) { flipped = !flipped; renderCard(); } });
+  $("fc-prev").addEventListener("click", () => moveCard(-1));
+  $("fc-next").addEventListener("click", () => moveCard(1));
+  $("fc-shuffle").addEventListener("click", () => {
+    if (!deck || !ownsStorage()) return;
+    for (let i=deck.cards.length-1;i>0;i--) {
+      const j=Math.floor(Math.random()*(i+1));
+      [deck.cards[i],deck.cards[j]]=[deck.cards[j],deck.cards[i]];
+    }
+    deckIndex=0; flipped=false; renderCard();
+  });
+  for (const [id,known] of [["fc-review",false],["fc-known",true]]) {
+    $(id).addEventListener("click", () => {
+      if (!deck || !ownsStorage()) return;
+      const card=deck.cards[deckIndex];
+      if (known) mastered.add(card); else mastered.delete(card);
+      moveCard(1);
+    });
+  }
+  async function loadDecks() {
+    const request=++deckLoad, list=$("fc-saved");
+    list.textContent="Loading saved decks…";
+    if (!ownsStorage()) {list.textContent="Sign in to view your decks."; return;}
+    try {
+      const items=[]; let cursor;
+      do {
+        const page=await db("Query",id=>({KeyConditionExpression:"userId = :u AND begins_with(itemId, :p)",ExpressionAttributeValues:{":u":{S:id},":p":{S:"flashcards#"}},ConsistentRead:true,...(cursor?{ExclusiveStartKey:cursor}:{})}));
+        for (const item of page.Items||[]) {
+          try {
+            const d=JSON.parse(item.data.S), cards=cleanCards(d.cards);
+            if (typeof d.id==="string" && typeof d.title==="string" && cards.length && item.itemId.S==="flashcards#"+d.id) items.push({...d,cards});
+          } catch (_) {}
+        }
+        cursor=page.LastEvaluatedKey;
+      } while (cursor && Object.keys(cursor).length);
+      if (!ownsStorage() || request!==deckLoad) return;
+      list.replaceChildren();
+      if (!items.length) {list.textContent="No saved decks yet.";return;}
+      items.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+      for (const d of items) {
+        const row=document.createElement("div"), name=document.createElement("span"), study=document.createElement("button"), remove=document.createElement("button");
+        row.className="fc-deck"; name.textContent=d.title+" · "+d.cards.length+" cards";
+        study.type=remove.type="button"; study.textContent="Study"; remove.textContent="Delete"; remove.className="secondary-btn";
+        study.onclick=()=>{if (!deckBusy && ownsStorage()) {openDeck(d,true); fcStatus("Opened saved deck. No credits used.");}};
+        remove.onclick=async()=>{
+          if (deckBusy || !ownsStorage() || !confirm("Delete this saved deck?")) return;
+          remove.disabled=true;
+          try {await cloudDelete("flashcards#"+d.id); if (deck?.id===d.id) {deck=null;renderCard();} await loadDecks();}
+          catch {fcStatus("Could not delete deck. Try again.");remove.disabled=false;}
+        };
+        row.append(name,study,remove); list.append(row);
+      }
+    } catch { if (request===deckLoad) list.textContent="Saved decks unavailable. Refresh to retry."; }
+  }
+  async function saveCurrentDeck() {
+    if (!deck || !ownsStorage()) throw new Error("Sign in again.");
+    const current=deck;
+    await cloudPut("flashcards#"+current.id,current);
+    if (deck===current && ownsStorage()) {deckSaved=true;renderCard();}
+    await loadDecks();
+  }
+  $("fc-save").onclick=async()=>{
+    if (deckBusy) return;
+    deckBusy=true; $("fc-save").disabled=true;
+    try {await saveCurrentDeck();fcStatus("Deck saved.");}
+    catch {fcStatus("Deck not saved yet. Retry without generating again.");}
+    finally {deckBusy=false;$("fc-save").disabled=false;}
+  };
+  $("fc-copy-notes").onclick=()=>{$("fc-notes").value=els.notes.value.slice(0,24000);fcStatus("Copied notes from Quiz Generator.");};
+  $("fc-reload").onclick=()=>void loadDecks();
+  document.querySelector('[data-tab="flashcards-tab"]')?.addEventListener("click",()=>{void loadDecks(); if (!creditStatus) void refreshCredits();});
+  $("fc-generate").onclick=async()=>{
+    if (deckBusy || !ownsStorage()) return;
+    if (deck && !deckSaved && !confirm("Your current deck is not saved. Replace it?")) return;
+    const notes=$("fc-notes").value.trim(), count=Number($("fc-count").value), title=$("fc-title").value.trim()||"Untitled flashcards";
+    if (notes.length<80 || notes.length>24000 || ![10,15,20].includes(count)) {fcStatus("Add 80–24,000 characters of notes and select a valid deck size.");return;}
+    deckBusy=true;$("fc-generate").disabled=true;
+    try {
+      if (!creditStatus || Date.parse(creditStatus.resetAt)<=Date.now()) await refreshCredits();
+      if (!creditStatus) throw new Error("Credit balance unavailable. Refresh and try again.");
+      if (creditStatus.remaining<creditStatus.flashcardCost) throw new Error("Not enough credits for this deck.");
+      fcStatus("Generating flashcards…");
+      const response=await signedQuizRequest({action:"flashcards",notes,count,requestId:crypto.randomUUID()});
+      const result=await response.json();
+      if (!response.ok) throw new Error(typeof result?.error==="string"?result.error:"Flashcard service unavailable.");
+      const cards=cleanCards(result.cards).slice(0,count);
+      if (!ownsStorage() || !cards.length) throw new Error("No usable cards or session expired.");
+      openDeck({id:crypto.randomUUID(),title,createdAt:new Date().toISOString(),cards},false);
+      try {await saveCurrentDeck();fcStatus("Generated and saved "+cards.length+" cards.");}
+      catch {fcStatus("Cards generated, but cloud save failed. Retry saving without spending more credits.");}
+    } catch (error) {fcStatus(error.message||"Unable to generate flashcards.");}
+    finally {deckBusy=false;$("fc-generate").disabled=false;if (ownsStorage()) void refreshCredits();}
+  };
 
   async function requestQuestions(notes, count, type, difficulty) {
     if (!creditStatus || Date.parse(creditStatus.resetAt) <= Date.now()) await refreshCredits();
