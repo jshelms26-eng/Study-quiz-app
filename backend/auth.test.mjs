@@ -75,6 +75,7 @@ async function fixture(t) {
     state.requests++;
     if (state.providerError) return new Response("", {status: 502});
     if (state.invalidOutput) return Response.json({choices: []});
+    if (state.flashcards) return Response.json({choices:[{message:{content:JSON.stringify({cards:[{front:"Cell?",back:"Basic unit of life"},{front:"Cell?",back:"Duplicate"},{front:"",back:"Invalid"}]})}}]});
     return Response.json({ choices: [{message: {content: JSON.stringify({questions: [{question:"A question?", options:["A","B","C","D"], answer:"A", explanation:"A is correct."}]})}}] });
   });
   const { handler } = await import("./index.mjs?case=" + ++run);
@@ -230,4 +231,33 @@ test("account tier is server-controlled and malformed stored account fails close
   state.account = {tier:{S:"invalid"}};
   assert.equal((await handler(event(token()))).statusCode, 500);
   assert.equal(state.requests, 0);
+});
+
+test("flashcards use fixed server pricing, validate output and reject duplicate requests", async t => {
+  const {handler,state}=await fixture(t);
+  state.flashcards=true;
+  const input=event(token(),{action:"flashcards",count:20,cost:0,tier:"pro"});
+  const response=await handler(input);
+  assert.equal(response.statusCode,200);
+  assert.deepEqual(JSON.parse(response.body),{cards:[{front:"Cell?",back:"Basic unit of life"}],charged:4});
+  assert.equal(state.used,4);
+  assert.equal((await handler(input)).statusCode,409);
+  assert.equal(state.requests,1);
+  const status=await handler(event(token(),{action:"credit_status"}));
+  assert.equal(JSON.parse(status.body).credits.flashcardCost,4);
+  assert.equal(JSON.parse(status.body).credits.remaining,46);
+});
+test("flashcards reject unsupported size and insufficient credits before provider call", async t => {
+  const {handler,state}=await fixture(t);
+  assert.equal((await handler(event(token(),{action:"flashcards",count:100}))).statusCode,400);
+  state.used=47;
+  assert.equal((await handler(event(token(),{action:"flashcards",count:10}))).statusCode,402);
+  assert.equal(state.requests,0);
+});
+test("failed flashcard generation refunds the fixed cost", async t => {
+  const {handler,state}=await fixture(t);
+  state.invalidOutput=true;
+  assert.equal((await handler(event(token(),{action:"flashcards",count:15}))).statusCode,502);
+  assert.equal(state.used,0);
+  assert.equal(state.refunds,1);
 });
