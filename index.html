@@ -343,7 +343,7 @@ if (params.has("code") || params.has("error")) {
           <h1>Study Planner</h1>
           <p class="subtitle">Choose a free schedule or an AI-personalized plan. Switch modes anytime without losing your current work.</p>
           <div class="planner-mode-group" role="group" aria-label="Study planning mode">
-            <button id="planner-mode-standard" class="secondary-btn planner-mode" type="button" aria-pressed="true" aria-controls="planner-standard"><strong>Standard plan · Free</strong><small>Organize notes, review daily and prepare checkpoints.</small></button>
+            <button id="planner-mode-standard" class="secondary-btn planner-mode" type="button" aria-pressed="true" aria-controls="planner-standard"><strong>Standard plan · Free</strong><small>Organize notes and target topics from recent results.</small></button>
             <button id="planner-mode-ai" class="secondary-btn planner-mode" type="button" aria-pressed="false" aria-controls="planner-ai"><strong>Personalized AI plan · 6 credits</strong><small>Detailed tasks, spaced review and optional weak-topic personalization.</small></button>
           </div>
           <section id="planner-standard" aria-labelledby="planner-mode-standard">
@@ -384,6 +384,8 @@ if (params.has("code") || params.has("error")) {
           <label for="plan-notes-input">Notes or Topics (Paste Directly or Upload Above)</label>
           <textarea id="plan-notes-input" placeholder="Paste notes or headings here, upload multiple PDFs above, or pull notes from the Quiz tab..."></textarea>
 
+          <label class="ap-check"><input id="plan-focus" type="checkbox"> Focus recall time on topics I missed</label>
+          <p class="credit-muted" id="plan-focus-status" role="status" hidden></p>
           <div class="button-group">
             <button id="build-plan-btn" type="button">Build Study Plan</button>
             <button id="pull-notes-btn" class="secondary-btn" type="button">Pull Notes from Quiz Tab</button>
@@ -1099,6 +1101,14 @@ if (params.has("code") || params.has("error")) {
         }
       }
 
+      const focusToggle = document.getElementById("plan-focus");
+      const focusStatus = document.getElementById("plan-focus-status");
+      focusToggle.onchange = () => {
+        focusStatus.hidden = false;
+        focusStatus.textContent = focusToggle.checked
+          ? "Build your plan to match notes with recent results. Rebuild after new quizzes to update unfinished days. No extra time or credits."
+          : "Rebuild to use the standard recall activities.";
+      };
       if (buildPlanBtn) {
         buildPlanBtn.addEventListener("click", async () => {
           const examDateVal = document.getElementById("exam-date")?.value;
@@ -1164,6 +1174,9 @@ if (params.has("code") || params.has("error")) {
           const recallMin = Math.max(5, Math.round(minutes * 0.3));
           const quizMin = Math.max(5, minutes - readMin - recallMin);
 
+          focusStatus.hidden = !focusToggle.checked;
+          const recallDays = focusToggle.checked && window.estudiosoRecallSchedule
+            ? window.estudiosoRecallSchedule(notesText, daysLeft, savedProgress) : [];
           let activeDay = 1;
 
           function selectDay(dayNum) {
@@ -1185,6 +1198,7 @@ if (params.has("code") || params.has("error")) {
             };
             savedProgress[d] = dayState;
 
+            const focus = recallDays[d - 1];
             const sheet = buildStructuredReviewSheet(notesText, d, daysLeft);
             const isLast = d === daysLeft;
             const dayTitle = isLast
@@ -1220,7 +1234,7 @@ if (params.has("code") || params.has("error")) {
                 </div>
                 <div class="session-block">
                   <strong>2. Recall (${recallMin}m)</strong>
-                  <span>Write 3 takeaways</span>
+                  <span style="overflow-wrap:anywhere">${focus ? escapeHtml(focus.topic) : "Write 3 takeaways"}</span>
                 </div>
                 <div class="session-block">
                   <strong>3. Quiz (${quizMin}m)</strong>
@@ -1228,6 +1242,7 @@ if (params.has("code") || params.has("error")) {
                 </div>
               </div>
 
+              ${focus ? '<p class="ap-day" style="overflow-wrap:anywhere"><strong>Recall practice · ' + recallMin + ' min</strong><br>' + escapeHtml(focus.prompt) + '</p>' : ""}
               <div class="day-toolbar">
                 <button type="button" class="small-btn compile-notes-btn">Compile Review Notes</button>
                 <button type="button" class="secondary-btn small-btn takeaways-btn">3 Takeaways Spot</button>
