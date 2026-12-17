@@ -489,3 +489,23 @@ test("valid generation marks completion and is not refunded if completion marker
   assert.equal(state.used,4);
   assert.equal(state.refunds,0);
 });
+
+test("quiz keeps only valid misconception feedback and drops answer echoes", async t => {
+  const {handler,state}=await fixture(t);
+  const q={question:"Which value is even?",options:["2","3","5","7"],answer:"2",explanation:"Two divides evenly by two."};
+  const contrast={choice:"3",reason:"Dividing three by two leaves a remainder."};
+  state.customOutput={questions:[
+    {...q,contrast},
+    {...q,question:"Echo?",explanation:"2."},
+    {...q,question:"Unlisted choice?",contrast:{...contrast,choice:"9"}},
+    {...q,question:"Correct choice?",contrast:{...contrast,choice:"2"}},
+    {...q,question:"Too long?",contrast:{...contrast,reason:"x".repeat(301)}}
+  ]};
+  const result=await handler(event(token()));
+  assert.equal(result.statusCode,200);
+  const {questions}=JSON.parse(result.body);
+  assert.equal(questions.length,4);
+  assert.deepEqual(questions[0].contrast,contrast);
+  assert.ok(questions.slice(1).every(item=>!item.contrast));
+  assert.equal(state.used,2);
+});
