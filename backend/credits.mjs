@@ -17,10 +17,11 @@ export function creditSummary(tier, used, now = new Date()) {
 // Candidate schema: ACCOUNT.tier; BALANCE#YYYY-MM.used. Verify before integration.
 // The caller must supply the verified Cognito subject and a server-read account tier.
 // A fresh reservation must succeed before each provider call. Never take the tier or cost from the browser.
-export function quizDebit({userId, accountTier, count, now = new Date()}) {
+export function quizDebit(args) { return featureDebit({...args, feature: 'quiz'}); }
+function featureDebit({userId, accountTier, count, feature, now = new Date()}) {
   if (typeof userId !== 'string' || !userId.trim()) throw new TypeError('Missing verified subject');
   const tier = accountTier === null ? 'free' : accountTier;
-  const cost = quoteQuiz(count);
+  const cost = feature === 'quiz' ? quoteQuiz(count) : feature === 'flashcards' ? COSTS.flashcards : (() => { throw new RangeError('Unsupported feature'); })();
   const {allowance} = creditSummary(tier, 0, now);
   const TableName = 'estudioso-credits';
   const key = recordType => ({userId: {S: userId}, recordType: {S: recordType}});
@@ -41,14 +42,16 @@ export function creditKey(userId, recordType) {
   return {userId: {S: userId}, recordType: {S: recordType}};
 }
 
-export function reserveQuiz({userId, accountTier, count, requestId, now = new Date()}) {
+export function reserveQuiz(args) { return reserveFeature({...args, feature: 'quiz'}); }
+export function reserveFlashcards(args) { return reserveFeature({...args, feature: 'flashcards'}); }
+function reserveFeature({userId, accountTier, count, feature, requestId, now = new Date()}) {
   if (typeof requestId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(requestId)) throw new RangeError('Invalid request ID');
-  const cost = quoteQuiz(count);
+  const cost = feature === 'quiz' ? quoteQuiz(count) : COSTS.flashcards;
   const month = monthKey(now);
   const reservation = 'REQUEST#' + requestId;
-  const input = quizDebit({userId, accountTier, count, now});
+  const input = featureDebit({userId, accountTier, count, feature, now});
   input.TransactItems.push({Put: {TableName: 'estudioso-credits',
-    Item: {...creditKey(userId, reservation), month: {S: month}, cost: {N: String(cost)}, state: {S: 'RESERVED'}},
+    Item: {...creditKey(userId, reservation), feature: {S: feature}, month: {S: month}, cost: {N: String(cost)}, state: {S: 'RESERVED'}},
     ConditionExpression: 'attribute_not_exists(userId)'}});
   return {input, reservation, month, cost};
 }
