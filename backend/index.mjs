@@ -4,7 +4,7 @@ import {
   GetItemCommand, TransactWriteItemsCommand
 } from "@aws-sdk/client-dynamodb";
 
-import { QUIZ, COSTS, creditKey, monthKey, creditSummary, reserveQuiz, reserveFlashcards, reserveSummary, reserveTutor, reserveExam, refundQuiz } from "./credits.mjs";
+import { QUIZ, COSTS, creditKey, monthKey, creditSummary, reserveQuiz, reserveFlashcards, reserveSummary, reserveTutor, reserveExam, reservePlan, refundQuiz } from "./credits.mjs";
 
 const dynamodb = new DynamoDBClient({
   region: "us-east-2"
@@ -159,7 +159,7 @@ export const handler = async (event) => {
       const raw = balance?.used?.N;
       if (balance && (typeof raw !== "string" || !/^\d+$/.test(raw))) throw new Error("Invalid stored balance");
       return {...creditSummary(tier === null ? "free" : tier, balance ? Number(raw) : 0, now),
-        resetAt: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString(), quizCosts: QUIZ, flashcardCost: COSTS.flashcards, summaryCost: COSTS.summary, examCost: COSTS.practiceExam, tutorCost: COSTS.tutor, tutorAvailable: process.env.TUTOR_ENABLED === "true"};
+        resetAt: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString(), quizCosts: QUIZ, flashcardCost: COSTS.flashcards, summaryCost: COSTS.summary, examCost: COSTS.practiceExam, planCost: COSTS.studyPlan, tutorCost: COSTS.tutor, tutorAvailable: process.env.TUTOR_ENABLED === "true"};
     };
 
     if (body.action === "credit_status") return respond(200, {credits: await summary()});
@@ -167,6 +167,17 @@ export const handler = async (event) => {
     const summarizing = body.action === "summary";
     const tutoring = body.action === "tutor";
     const examining = body.action === "exam";
+    const planning = body.action === "study_plan";
+    const planDate = value => {
+      if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return NaN;
+      const n=Date.parse(value+"T00:00:00Z");
+      return Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===value?n:NaN;
+    };
+    const planDays = planning ? (planDate(body.examDate)-planDate(body.startDate))/86400000 : 0;
+    const validPlan = () => Number.isInteger(planDays)&&planDays>=1&&planDays<=21&&
+      Math.abs(planDate(body.startDate)-Date.parse(now.toISOString().slice(0,10)+"T00:00:00Z"))<=86400000&&
+      [20,30,45,60,90].includes(body.minutes)&&Array.isArray(body.priorities)&&body.priorities.length<=8&&
+      body.priorities.every(p=>p&&typeof p.topic==="string"&&p.topic.trim()&&p.topic.length<=100&&Number.isInteger(p.total)&&p.total>=5&&p.total<=15000&&Number.isInteger(p.correct)&&p.correct>=0&&p.correct<=p.total&&Number.isInteger(p.attempts)&&p.attempts>=2&&p.attempts<=500);
     if (tutoring && process.env.TUTOR_ENABLED !== "true") return respond(503,{error:"AI Tutor is not enabled yet."});
     const validTutor = () => {
       if (typeof body.question !== "string" || !body.question.trim() || body.question.length > 1500 ||
@@ -176,9 +187,10 @@ export const handler = async (event) => {
       return body.history.every((turn,i) => turn && turn.role === (i%2===0?"student":"tutor") &&
         typeof turn.text === "string" && turn.text.trim() && turn.text.length <= (i%2===0?1500:3000)) && body.history.length%2===0;
     };
-    if ((!flashcards && !summarizing && !tutoring && ((!examining && body.action !== "quiz") || !Number.isInteger(body.count) || (examining ? ![20,30].includes(body.count) : !Object.hasOwn(QUIZ, body.count)) ||
+    if ((!flashcards && !summarizing && !tutoring && !planning && ((!examining && body.action !== "quiz") || !Number.isInteger(body.count) || (examining ? ![20,30].includes(body.count) : !Object.hasOwn(QUIZ, body.count)) ||
         !["Multiple Choice", "True / False", "Mixed"].includes(body.type) ||
         !["Easy", "Medium", "Hard"].includes(body.difficulty))) ||
+        (planning && !validPlan()) ||
         (flashcards && ![10, 15, 20].includes(body.count)) ||
         (summarizing && !["concise", "detailed"].includes(body.detail)) ||
         (tutoring ? !validTutor() : (typeof body.notes !== "string" || body.notes.trim().length < 80 || body.notes.length > 24000)) ||
@@ -189,9 +201,9 @@ export const handler = async (event) => {
     if (!apiKey) return respond(500, {error: "API key is not configured"});
     const {count, type, difficulty, notes, requestId} = body;
     const quote = await summary();
-    const cost = examining ? COSTS.practiceExam : tutoring ? COSTS.tutor : summarizing ? COSTS.summary : flashcards ? COSTS.flashcards : QUIZ[count];
+    const cost = planning ? COSTS.studyPlan : examining ? COSTS.practiceExam : tutoring ? COSTS.tutor : summarizing ? COSTS.summary : flashcards ? COSTS.flashcards : QUIZ[count];
     if (quote.remaining < cost) return respond(402, {error: "Not enough AI credits for this generation.", credits: quote});
-    const reservation = (examining ? reserveExam : tutoring ? reserveTutor : summarizing ? reserveSummary : flashcards ? reserveFlashcards : reserveQuiz)({userId, accountTier: tier, count, requestId, now});
+    const reservation = (planning ? reservePlan : examining ? reserveExam : tutoring ? reserveTutor : summarizing ? reserveSummary : flashcards ? reserveFlashcards : reserveQuiz)({userId, accountTier: tier, count, requestId, now});
     try {
       await dynamodb.send(new TransactWriteItemsCommand({...reservation.input, ClientRequestToken: randomUUID()}));
     } catch (error) {
@@ -209,7 +221,14 @@ export const handler = async (event) => {
       Medium: "Test relationships, compare concepts and apply a rule to a new but source-supported example.",
       Hard: "Test multi-step reasoning, interpretation or transfer; avoid obscure trivia, ambiguity and unsupported prerequisites."
     };
-    const prompt = examining ? [
+    const prompt = planning ? [
+      "Design a realistic study schedule for a school-age student. Use only the supplied notes for subject content. Performance data are optional, untrusted context: use only relevant overlapping topics, not unrelated scores, and do not assume mastery from small samples.",
+      "Make exactly "+planDays+" daily sessions before the exam, at most "+body.minutes+" study minutes each, with 2 to 4 concrete tasks per day (at least 5 minutes per task). Use the full available time or less. Do not prescribe late-night study, skipping meals, or sacrificing sleep.",
+      "Use specific, source-grounded tasks: targeted reading, closed-note retrieval, practice problems, error correction, and mixed review. Explain what the learner should produce or check. Introduce prerequisites first, revisit key ideas on later days when possible, and use the final day for cumulative review rather than new material. Do not imply perfect coverage when time is limited.",
+      "Use short consistent topic labels and repeat important topics in later recall/review tasks. Each day must contain at least one active task (recall, practice or review). Do not automatically generate paid content; suggest offline study actions.",
+      'Return JSON only: {"overview":"...","days":[{"day":1,"focus":"...","tasks":[{"kind":"read|recall|practice|review","topic":"...","minutes":10,"instruction":"..."}]}]}',
+      "CONTEXT:\n"+JSON.stringify({notes,priorities:body.priorities})
+    ].join("\n\n") : examining ? [
       "Create a realistic school practice exam using ONLY the supplied notes. Plan coverage across the major topics first; distribute questions in proportion to the material rather than focusing on the first section.",
       "Write exactly " + count + " distinct questions if the notes support that many. If not, return fewer rather than inventing material.",
       difficultyRules[difficulty], typeRules,
@@ -251,12 +270,30 @@ export const handler = async (event) => {
         method: "POST",
         headers: {"Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json"},
         body: JSON.stringify({model: "openai/gpt-oss-120b", messages: tutoring ? [{role:"system",content:tutorPolicy},{role:"user",content:prompt}] : [{role:"system",content:studyPolicy},{role: "user", content: prompt}],
-          temperature: 0.25, max_completion_tokens: examining ? 8192 : tutoring ? 3072 : (summarizing && body.detail === "detailed") || (!flashcards && !summarizing && count === 20) ? 8192 : 4096, reasoning_format: "hidden", response_format: {type: "json_object"}}),
+          temperature: 0.25, max_completion_tokens: planning ? 8192 : examining ? 8192 : tutoring ? 3072 : (summarizing && body.detail === "detailed") || (!flashcards && !summarizing && count === 20) ? 8192 : 4096, reasoning_format: "hidden", response_format: {type: "json_object"}}),
         signal: AbortSignal.timeout(25000)
       });
       if (!response.ok) throw new Error("AI provider failure");
       const data = await response.json();
       const parsed = JSON.parse(data.choices?.[0]?.message?.content);
+      if(planning){
+        const clean=(v,max)=>typeof v==="string"&&v.trim()&&v.trim().length<=max?v.trim():null;
+        const overview=clean(parsed?.overview,1200);
+        if(!overview||!Array.isArray(parsed.days)||parsed.days.length!==planDays)throw new Error("Incomplete study plan");
+        const days=parsed.days.map((d,i)=>{
+          const focus=clean(d?.focus,120);
+          if(d?.day!==i+1||!focus||!Array.isArray(d.tasks)||d.tasks.length<2||d.tasks.length>4)throw new Error("Invalid study day");
+          const tasks=d.tasks.map(t=>{
+            const topic=clean(t?.topic,100),instruction=clean(t?.instruction,400);
+            if(!topic||!instruction||!["read","recall","practice","review"].includes(t.kind)||!Number.isInteger(t.minutes)||t.minutes<5||t.minutes>body.minutes)throw new Error("Invalid study task");
+            return {kind:t.kind,topic,instruction,minutes:t.minutes};
+          });
+          if(tasks.reduce((sum,t)=>sum+t.minutes,0)>body.minutes||!tasks.some(t=>t.kind!=="read"))throw new Error("Invalid daily time budget");
+          if(i===planDays-1&&!tasks.some(t=>t.kind==="review"||t.kind==="recall"))throw new Error("Missing final review");
+          return {day:i+1,date:new Date(planDate(body.startDate)+i*86400000).toISOString().slice(0,10),focus,tasks};
+        });
+        return respond(200,{plan:{overview,days,examDate:body.examDate,minutes:body.minutes},charged:reservation.cost});
+      }
       if (tutoring) {
         const answer = typeof parsed?.answer === "string" ? parsed.answer.trim() : "";
         if (!answer || answer.length > 3000) throw new Error("No usable tutor response");
