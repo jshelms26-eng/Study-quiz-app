@@ -795,3 +795,76 @@ hr {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Study platform polish and interaction states */
+#status-msg[data-state="success"] { color: var(--success-text); }
+#status-msg[data-state="warning"] { color: #fcd34d; }
+#status-msg[data-state="info"] { color: var(--accent-bright); }
+#status-msg[data-state="error"] { color: var(--danger-text); }
+
+.empty-state {
+  margin: 0;
+  padding: 16px;
+  color: var(--muted);
+  background: var(--surface-elevated);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+}
+
+.saved-item > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.saved-item small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.saved-item > div:last-child {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.saved-item button {
+  margin: 0;
+}
+#missed-review {
+  margin: 16px 0;
+  padding: 16px;
+  color: var(--text-secondary);
+  background: var(--surface-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+#missed-review ul {
+  padding-left: 20px;
+}
+#missed-review li {
+  margin: 7px 0;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 3px;
+}
+@media (max-width: 520px) {
+  .saved-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .saved-item > div:last-child {
+    width: 100%;
+  }
+  .saved-item button {
+    flex: 1;
+  }
+  .quiz-header {
+    gap: 12px;
+  }
+}
