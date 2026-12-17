@@ -1,5 +1,7 @@
 # AI credits — implementation candidate (not live)
 
+See [launch-readiness.md](launch-readiness.md) for the latest release gates, hourly rate limiting, completion markers, and security/privacy hardening. Do not deploy the current branch directly to the live Lambda.
+
 The credit feature branch contains the authenticated balance endpoint, structured quiz requests, atomic reservations and conditional refunds, dashboard and test changes. Do not merge or deploy this branch until the gates below are satisfied. The current live quiz generator uses the old request protocol.
 
 ## Policy
