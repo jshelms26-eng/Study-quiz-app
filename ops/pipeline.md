@@ -35,3 +35,17 @@ No deployment role trust, production approval, automated AWS write, or rollback 
 Open the repository on the original Windows computer where the AWS CLI was configured. Inspect the existing AWS setup read-only using the authorized short-lived session. Compare it with the launch checklist, and report the actual staging resources, runtime permissions, pipeline resources, and missing prerequisites. Do not display secrets or full GetFunction output. Propose a least-privilege staging and CodePipeline plan with estimated costs and rollback. Stop before mutations for the account owner's explicit approval. After approved setup, verify staging end to end and keep production deployment blocked until its own approval. Reuse approved resources rather than duplicating infrastructure. Do not change the existing live site, tier records or shared data.
 
 The GitHub portion works without the local Codex session. The AWS portion requires authorized AWS access and remains incomplete until verified.
+
+## Optional isolated staging deployment from an authorized workstation
+
+Use a clean checkout of the exact successful feature-branch commit, Python 3, Git, Node 26 and AWS CLI v2. The workflow above remains verification-only. Run from the repository root. Keep credentials, tokens and provider keys out of Git, terminal transcripts and chat.
+
+    python ops/deploy_stage.py --account ACCOUNT_ID --commit FULL_VERIFIED_SHA
+
+The default is read-only and uses the local estudioso profile and us-east-2. It checks identity, clean revision, existing ACTIVE estudioso-stage-credits table with string userId and recordType keys, and CloudFormation template validation. Supply --profile NAME if needed. Inspect ops/staging-stack.yaml with the account owner before applying. Review IAM grants and possible costs for Amplify hosting/builds, Cognito, DynamoDB, logging, Lambda and provider usage.
+
+    python ops/deploy_stage.py --account ACCOUNT_ID --commit FULL_VERIFIED_SHA --apply
+
+This builds a synthetic candidate, creates the dedicated estudioso-stage stack if absent, verifies outputs and destinations, rebuilds with the actual public identifiers, then publishes only to the staging function and isolated stage branch. The script never updates the stack template on subsequent releases. Review drift and stack changes separately. An interrupted release can leave a placeholder function or a newer staging backend than frontend. Inspect stack status and staging jobs before rerunning. The retained records table and separately managed credits table survive stack deletion. Review retained data and costs separately.
+
+Create two synthetic users in the new invite-only staging pool. Use the printed site URL, verify authentication and credit_status first, and check that saved data is isolated across users. AI generation requires the account owner to configure a dedicated staging GROQ_API_KEY securely on the staging Lambda. Keep TUTOR_ENABLED false. Test credit deductions, refund handling, feedback, targeted recall, retakes and sign-out using synthetic notes before considering production. This script does not promote a release or change production permissions.
