@@ -20,11 +20,14 @@
   let creditStatus = null;
   let creditRequest = 0;
   function updateCreditPreview() {
+    const globalCredit=$("workspace-credit"),tutorTile=$("dashboard-tutor-cost");
+    if(globalCredit)globalCredit.textContent=creditStatus?creditStatus.remaining.toLocaleString()+" credits remaining":"Credits unavailable";
+    if(tutorTile)tutorTile.textContent=creditStatus?.tutorAvailable?creditStatus.tutorCost+" credits per response":creditStatus?"Not yet enabled":"Availability unverified";
     const node = $("quiz-credit-preview");
     const fc = $("fc-cost");
-    if (fc) fc.textContent = creditStatus ? creditStatus.flashcardCost + " credits per deck · " + creditStatus.remaining + " remaining" : "Credit balance unavailable. Refresh balance in Quiz Generator.";
+    if (fc) fc.textContent = creditStatus ? creditStatus.flashcardCost + " credits per deck · " + creditStatus.remaining + " remaining" : "Credit balance unavailable. Refresh your balance on Overview.";
     const sum = $("sum-cost");
-    if (sum) sum.textContent = creditStatus ? creditStatus.summaryCost + " credits per guide · " + creditStatus.remaining + " remaining" : "Credit balance unavailable. Refresh balance in Quiz Generator.";
+    if (sum) sum.textContent = creditStatus ? creditStatus.summaryCost + " credits per guide · " + creditStatus.remaining + " remaining" : "Credit balance unavailable. Refresh your balance on Overview.";
     const tc = $("tutor-cost");
     if (tc) tc.textContent = !creditStatus ? "Credit balance unavailable — refresh to retry." : !creditStatus.tutorAvailable ? "AI Tutor is not enabled yet." : creditStatus.tutorCost + " credits per response · " + creditStatus.remaining + " remaining";
     if ($("tutor-send")) $("tutor-send").disabled = !creditStatus?.tutorAvailable || creditStatus.remaining < creditStatus.tutorCost || $("tutor-form")?.dataset.busy === "true";
@@ -303,8 +306,34 @@
     });return [...groups.values()];
   }
   function perfEl(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;}
+  function dashboardSummary(records,now=Date.now()){
+    const data=summarizePerformance(records,{days:"30",repeat:"first",now});
+    const latest=summarizePerformance(records,{days:"all",repeat:"all",now}).selected.slice(-3).reverse();
+    const priority=data.topics.find(t=>t.eligible&&t.correct/t.total<.7);
+    return {attempts:data.selected.length,questions:data.total-data.selected.reduce((n,r)=>n+r.unanswered,0),accuracy:data.accuracy,latest,priority:priority||null};
+  }
+  function renderDashboardPerformance(){
+    if(!ownsStorage())return;
+    const all=new Map(performanceRecords);for(const [id,r] of pendingPerformance)all.set(id,r);
+    const data=dashboardSummary([...all.values()]);
+    const known=performanceLoaded||all.size>0;
+    $("dashboard-attempts").textContent=known?String(data.attempts):"—";
+    $("dashboard-questions").textContent=known?String(data.questions):"—";
+    $("dashboard-accuracy").textContent=data.accuracy===null?"—":data.accuracy+"%";
+    $("dashboard-performance-status").textContent=performanceMessage+(performanceTruncated?" Based on the most recent 500 loaded results.":"")+(pendingPerformance.size?" Unsynced results included.":"")+(known&&!data.attempts?" No first recorded attempts in the last 30 days.":"");
+    const recent=$("dashboard-recent");recent.replaceChildren();
+    for(const r of data.latest){
+      const row=perfEl("div"),title=perfEl("strong",r.title),score=perfEl("strong",r.percent+"%");
+      row.className="dashboard-recent-row";
+      title.append(perfEl("small",(r.kind==="exam"?"Practice exam":"Quiz")+" · "+new Date(r.completedAt).toLocaleDateString()+(r.isRepeat?" · Retake":"")));
+      row.append(title,score);recent.append(row);
+    }
+    const priority=$("dashboard-priority");priority.hidden=!data.priority;
+    priority.textContent=data.priority?"Review next: "+data.priority.topic+" ("+data.priority.correct+"/"+data.priority.total+" correct across "+data.priority.attempts+" attempts).":"";
+  }
   function renderPerformance(){
     if(!ownsStorage())return;
+    renderDashboardPerformance();
     const status=$("analytics-status"),kpis=$("analytics-kpis"),chart=$("analytics-chart"),topics=$("analytics-topics"),history=$("analytics-history");
     status.textContent=performanceMessage+(performanceTruncated?" Showing the newest 500 saved results; first-attempt labels refer to loaded history.":"")+(pendingPerformance.size?" "+pendingPerformance.size+" result(s) awaiting cloud save.":"");
     $("analytics-retry").hidden=!pendingPerformance.size;
