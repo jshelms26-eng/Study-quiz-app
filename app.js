@@ -777,6 +777,96 @@
     $("exam-prev").disabled=i===0;$("exam-next").disabled=i===exam.questions.length-1;
     $("exam-flag").setAttribute("aria-pressed",String(attempt.flags.has(i)));$("exam-flag").textContent=attempt.flags.has(i)?"Remove flag":"Flag for review";
   }
+  // Keep self-assessment local to this result. It never changes a graded attempt.
+  function addRecall(root, questions, label) {
+    const el = examElement;
+    const panel = el("section");
+    panel.setAttribute("aria-label", "Recall practice");
+    panel.className = "exam-review-item";
+    const review = el("details");
+    const summary = el("summary", "View answers and explanations");
+    summary.style.cursor = "pointer";
+    const hasAnswers = root.childElementCount > 0;
+    review.append(summary, ...root.children);
+    review.hidden = !hasAnswers;
+    root.replaceChildren(panel, review);
+
+    let cards = questions, again = [], index = 0, round = 1;
+    function button(text, action, secondary = false) {
+      const b = el("button", text);
+      b.type = "button";
+      if (secondary) b.className = "secondary-btn";
+      b.onclick = () => {
+        if (ownsStorage() && panel.contains(b)) action();
+      };
+      return b;
+    }
+    function display(title, ...content) {
+      const heading = el("h3", title);
+      heading.tabIndex = -1;
+      panel.replaceChildren(heading, ...content);
+      heading.focus();
+    }
+    function start() {
+      cards = questions;
+      again = [];
+      index = 0;
+      round = 1;
+      showCard();
+    }
+    function showCard() {
+      review.open = false;
+      const q = cards[index];
+      const choices = el("details");
+      const hint = el("summary", "Show choices");
+      hint.style.cursor = "pointer";
+      const list = el("ul");
+      for (const option of q.options) list.append(el("li", option));
+      choices.append(hint, list);
+      const actions = el("div");
+      actions.className = "fc-controls";
+      const prompt = el("p", q.question);
+      prompt.className = "fc-text";
+      const progress = el("progress");
+      progress.max = questions.length;
+      progress.value = questions.length - cards.length + index - again.length;
+      progress.setAttribute("aria-label", "Cards marked “Got it”");
+      progress.style.width = "100%";
+      const status = el("p", progress.value + " of " + questions.length + " marked “Got it”");
+      const answer = el("div");
+      function rate(known) {
+        if (!known) again.push(q);
+        index++;
+        if (index < cards.length) return showCard();
+        const controls = el("div");
+        controls.className = "fc-controls";
+        if (again.length) {
+          controls.append(button("Practice remaining (" + again.length + ")", () => {
+            cards = again;
+            again = [];
+            index = 0;
+            round++;
+            showCard();
+          }));
+        }
+        controls.append(button("Start over", start, true));
+        display(again.length ? "Round " + round + " complete" : "Review complete",
+          el("p", "You marked " + (questions.length - again.length) + " of " + questions.length + " cards as “Got it”. Your original score is unchanged."), controls);
+      }
+      actions.append(button("Reveal answer", () => {
+        const correct = el("strong", q.answer);
+        correct.tabIndex = -1;
+        answer.append(el("p", "Correct answer"), correct, el("p", q.explanation));
+        actions.replaceChildren(button("Review again", () => rate(false), true), button("Got it", () => rate(true)));
+        correct.focus();
+      }));
+      display("Round " + round + " · Card " + (index + 1) + " of " + cards.length,
+        progress, status, prompt, choices, answer, actions);
+    }
+    panel.append(button(label + " (" + questions.length + ")", start),
+      el("p", "Try answering from memory, then check your answer. Free practice · Your score stays the same."));
+  }
+
   function renderExamReview(){
     if(!attempt?.result||!ownsStorage())return;
     const result=attempt.result,root=$("exam-review");root.replaceChildren();
@@ -789,6 +879,7 @@
         examElement("p","Your answer: "+(q.selected??"Not answered")),
         examElement("p","Correct answer: "+q.answer),examElement("p","Explanation: "+q.explanation));root.append(item);
     }
+    addRecall(root, rows, $("exam-review-filter").value === "all" ? "Flashcards for all questions" : "Flashcards for missed questions");
   }
   function finishExam(timedOut){
     if(!attempt?.active||!ownsStorage())return;
@@ -1208,6 +1299,7 @@
         list.appendChild(item);
       });
       review.append(heading, list);
+      addRecall(review, state.missed, "Flashcards for missed questions");
       let missedButton = $("missed-questions-btn");
       if (!missedButton) {
         missedButton = document.createElement("button");
@@ -1222,6 +1314,9 @@
       const success = document.createElement("p");
       success.textContent = "Great work — you answered every question correctly.";
       review.appendChild(success);
+      const cards = document.createElement("div");
+      review.append(cards);
+      addRecall(cards, state.questions, "Flashcards for all questions");
       const missedButton = $("missed-questions-btn");
       if (missedButton) missedButton.classList.add("hidden");
     }
