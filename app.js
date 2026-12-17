@@ -30,6 +30,8 @@
     if ($("tutor-send")) $("tutor-send").disabled = !creditStatus?.tutorAvailable || creditStatus.remaining < creditStatus.tutorCost || $("tutor-form")?.dataset.busy === "true";
     const ec = $("exam-cost");
     if (ec) ec.textContent = creditStatus ? creditStatus.examCost + " credits per exam · " + creditStatus.remaining + " remaining · Retakes free" : "Credit balance unavailable. Refresh to retry.";
+    const pc = $("ap-cost");
+    if (pc) pc.textContent = creditStatus ? creditStatus.planCost + " credits per AI plan · " + creditStatus.remaining + " remaining · Task tracking free" : "Credit balance unavailable. Refresh to retry.";
     if (!node) return;
     const cost = creditStatus?.quizCosts?.[Number(els.count?.value)];
     node.textContent = Number.isInteger(cost)
@@ -63,7 +65,7 @@
       const {credits: c} = await response.json();
       if (!c || !["free","plus","pro"].includes(c.tier) || !Number.isSafeInteger(c.allowance) || c.allowance <= 0 ||
           !Number.isSafeInteger(c.remaining) || c.remaining < 0 || c.remaining > c.allowance ||
-          !Number.isSafeInteger(c.examCost) || c.examCost <= 0 || typeof c.tutorAvailable !== "boolean" || !Number.isSafeInteger(c.tutorCost) || c.tutorCost <= 0 || !Number.isSafeInteger(c.summaryCost) || c.summaryCost <= 0 || !Number.isSafeInteger(c.flashcardCost) || c.flashcardCost <= 0 || !Number.isFinite(Date.parse(c.resetAt)) || ![5,8,10,20].every(n => Number.isSafeInteger(c.quizCosts?.[n]) && c.quizCosts[n] > 0)) throw new Error("Invalid balance");
+          !Number.isSafeInteger(c.planCost) || c.planCost <= 0 || !Number.isSafeInteger(c.examCost) || c.examCost <= 0 || typeof c.tutorAvailable !== "boolean" || !Number.isSafeInteger(c.tutorCost) || c.tutorCost <= 0 || !Number.isSafeInteger(c.summaryCost) || c.summaryCost <= 0 || !Number.isSafeInteger(c.flashcardCost) || c.flashcardCost <= 0 || !Number.isFinite(Date.parse(c.resetAt)) || ![5,8,10,20].every(n => Number.isSafeInteger(c.quizCosts?.[n]) && c.quizCosts[n] > 0)) throw new Error("Invalid balance");
       if (request !== creditRequest || !ownsStorage()) return;
       creditStatus = c; renderCreditStatus();
     } catch {
@@ -821,6 +823,146 @@
       try{await saveCurrentExam();examStatus("Exam generated and saved. Start when ready.");}catch{examStatus("Exam generated but not saved. Retry saving without additional credits.");}
     }catch(error){examStatus(error.message||"Unable to generate exam.");}
     finally{examBusy=false;$("exam-generate").disabled=false;if(ownsStorage())void refreshCredits();}
+  };
+
+  // Advanced planner: no automatic AI calls when opening plans or checking tasks.
+  let advancedPlan=null,apBusy=false,apSaved=false,apLoad=0,apWrite=Promise.resolve(),apRevision=0,apDirty=false;
+  const apStatus=message=>{$("ap-status").textContent=message;};
+  function localDate(now=new Date()){return now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");}
+  function planDateValue(value){
+    if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return NaN;
+    const n=Date.parse(value+"T00:00:00Z");return Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===value?n:NaN;
+  }
+  function planDayCount(start,end){return (planDateValue(end)-planDateValue(start))/86400000;}
+  function cleanAdvancedPlan(value){
+    if(!value||typeof value.id!=="string"||!/^[0-9a-f-]{36}$/.test(value.id)||typeof value.title!=="string"||!value.title.trim()||value.title.length>100||
+      ![20,30,45,60,90].includes(value.minutes)||typeof value.overview!=="string"||!value.overview.trim()||value.overview.length>1200||
+      !Array.isArray(value.days)||value.days.length<1||value.days.length>21)return null;
+    const start=value.days[0]?.date,n=planDayCount(start,value.examDate);
+    if(n!==value.days.length)return null;
+    const days=[];
+    for(let i=0;i<n;i++){
+      const d=value.days[i];
+      if(!d||d.day!==i+1||planDateValue(d.date)!==planDateValue(start)+i*86400000||typeof d.focus!=="string"||!d.focus.trim()||d.focus.length>120||!Array.isArray(d.tasks)||d.tasks.length<2||d.tasks.length>4)return null;
+      const tasks=[];
+      for(const t of d.tasks){
+        if(!t||!["read","recall","practice","review"].includes(t.kind)||typeof t.topic!=="string"||!t.topic.trim()||t.topic.length>100||
+          typeof t.instruction!=="string"||!t.instruction.trim()||t.instruction.length>400||!Number.isInteger(t.minutes)||t.minutes<5||t.minutes>value.minutes)return null;
+        tasks.push({kind:t.kind,topic:t.topic,instruction:t.instruction,minutes:t.minutes,done:t.done===true});
+      }
+      if(tasks.reduce((sum,t)=>sum+t.minutes,0)>value.minutes||!tasks.some(t=>t.kind!=="read")||
+        (i===n-1&&!tasks.some(t=>t.kind==="review"||t.kind==="recall")))return null;
+      days.push({day:i+1,date:d.date,focus:d.focus,tasks});
+    }
+    return {id:value.id,title:value.title.trim(),createdAt:typeof value.createdAt==="string"?value.createdAt:"",examDate:value.examDate,minutes:value.minutes,overview:value.overview,days};
+  }
+  function updatePlanDates(){
+    const today=localDate();$("ap-date").min=new Date(planDateValue(today)+86400000).toISOString().slice(0,10);
+    $("ap-date").max=new Date(planDateValue(today)+21*86400000).toISOString().slice(0,10);
+    const n=planDayCount(today,$("ap-date").value);
+    $("ap-days").textContent=!Number.isInteger(n)?"Select an exam date.":n<1||n>21?"Choose a date 1–21 days away.":n+" day(s) · "+n*Number($("ap-minutes").value)+" available minutes";
+  }
+  function apPriorityContext(notes,records,now=Date.now()){
+    // Only match topic labels actually present in the current notes, not scores from unrelated classes.
+    const normalized=notes.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ");
+    const data=summarizePerformance(records,{days:"30",repeat:"first",now});
+    return data.topics.filter(t=>t.eligible&&t.percent<90&&(" "+normalized+" ").includes(" "+t.topic.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim()+" "))
+      .slice(0,8).map(t=>({topic:t.topic,total:t.total,correct:t.correct,attempts:t.attempts}));
+  }
+  function updatePlanProgress(){
+    if(!advancedPlan)return;
+    const tasks=advancedPlan.days.flatMap(d=>d.tasks),done=tasks.filter(t=>t.done).length;
+    $("ap-progress").max=tasks.length;$("ap-progress").value=done;
+    $("ap-progress-text").textContent=done+" / "+tasks.length+" tasks complete";
+    $("ap-save").hidden=apSaved&&!apDirty;
+  }
+  function renderAdvancedPlan(){
+    $("ap-result").hidden=!advancedPlan||!ownsStorage();const root=$("ap-schedule");root.replaceChildren();
+    if(!advancedPlan||!ownsStorage())return;
+    $("ap-heading").textContent=advancedPlan.title;$("ap-overview").textContent=advancedPlan.overview;
+    const firstIncomplete=advancedPlan.days.find(d=>d.tasks.some(t=>!t.done))?.day;
+    for(const d of advancedPlan.days){
+      const day=perfEl("details"),header=perfEl("summary","Day "+d.day+" · "+d.date+" · "+d.focus+" · "+d.tasks.reduce((n,t)=>n+t.minutes,0)+" min");
+      day.className="ap-day";day.open=d.day===firstIncomplete;day.append(header);
+      for(const t of d.tasks){
+        const label=perfEl("label"),check=perfEl("input"),text=perfEl("span"),heading=perfEl("strong",t.kind.charAt(0).toUpperCase()+t.kind.slice(1)+" · "+t.topic+" · "+t.minutes+" min");
+        label.className="ap-task";check.type="checkbox";check.checked=t.done;check.disabled=apBusy;
+        text.append(heading,perfEl("small",t.instruction));label.append(check,text);day.append(label);
+        check.onchange=()=>{if(!ownsStorage()||apBusy)return;t.done=check.checked;apDirty=true;updatePlanProgress();void queuePlanSave();};
+      }
+      root.append(day);
+    }
+    updatePlanProgress();
+  }
+  function queuePlanSave(){
+    if(!advancedPlan||!ownsStorage())return Promise.resolve(false);
+    const current=advancedPlan,snapshot=JSON.parse(JSON.stringify(current)),revision=++apRevision;
+    apDirty=true;updatePlanProgress();
+    apWrite=apWrite.catch(()=>{}).then(async()=>{
+      if(!ownsStorage())return false;
+      try{await cloudPut("aiplan#"+snapshot.id,snapshot);
+        if(advancedPlan===current&&revision===apRevision&&ownsStorage()){apSaved=true;apDirty=false;updatePlanProgress();apStatus("Plan and progress saved.");}
+        return true;
+      }catch{if(advancedPlan===current&&revision===apRevision&&ownsStorage()){apDirty=true;updatePlanProgress();apStatus("Plan not synced. Retry saving without spending credits.");}return false;}
+    });
+    return apWrite;
+  }
+  async function loadAdvancedPlans(){
+    const request=++apLoad,list=$("ap-saved");list.textContent="Loading saved plans…";
+    if(!ownsStorage()){list.textContent="Sign in to view plans.";return;}
+    try{
+      const items=[];let cursor;
+      do{
+        const page=await db("Query",id=>({KeyConditionExpression:"userId = :u AND begins_with(itemId, :p)",ExpressionAttributeValues:{":u":{S:id},":p":{S:"aiplan#"}},ConsistentRead:true,...(cursor?{ExclusiveStartKey:cursor}:{})}));
+        for(const item of page.Items||[]){try{const p=cleanAdvancedPlan(JSON.parse(item.data.S));if(p&&item.itemId.S==="aiplan#"+p.id)items.push(p);}catch(_){}}
+        cursor=page.LastEvaluatedKey;
+      }while(cursor&&Object.keys(cursor).length);
+      if(!ownsStorage()||request!==apLoad)return;
+      list.replaceChildren();if(!items.length){list.textContent="No saved AI study plans yet.";return;}
+      items.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+      for(const p of items){
+        const row=perfEl("div"),name=perfEl("span",p.title+" · "+p.days.length+" days"),open=perfEl("button","Open"),del=perfEl("button","Delete");
+        row.className="fc-deck";open.type=del.type="button";del.className="secondary-btn";
+        open.onclick=async()=>{if(apBusy||!ownsStorage())return;apBusy=true;try{await apWrite;if(apDirty&&!confirm("Replace the current unsaved plan?"))return;if(!ownsStorage())return;const response=await db("GetItem",id=>({Key:cloudKey(id,"aiplan#"+p.id),ConsistentRead:true}));const fresh=cleanAdvancedPlan(JSON.parse(response.Item?.data?.S||"null"));if(!fresh||fresh.id!==p.id)throw new Error("Plan unavailable.");advancedPlan=fresh;apSaved=true;apDirty=false;apStatus("Opened saved plan. No credits used.");}catch{apStatus("Could not open plan. Refresh and retry.");}finally{apBusy=false;renderAdvancedPlan();}};
+        del.onclick=async()=>{if(apBusy||!ownsStorage()||!confirm("Delete this study plan?"))return;apBusy=true;del.disabled=true;try{await apWrite;await cloudDelete("aiplan#"+p.id);if(advancedPlan?.id===p.id){advancedPlan=null;apSaved=false;apDirty=false;}await loadAdvancedPlans();}catch{apStatus("Could not delete plan.");del.disabled=false;}finally{apBusy=false;renderAdvancedPlan();}};
+        row.append(name,open,del);list.append(row);
+      }
+    }catch{if(request===apLoad)list.textContent="Saved plans unavailable. Refresh to retry.";}
+  }
+  $("ap-date").onchange=updatePlanDates;$("ap-minutes").onchange=updatePlanDates;updatePlanDates();
+  $("ap-import").onclick=()=>{if(apBusy)return;$("ap-notes").value=els.notes.value.slice(0,24000);apStatus(els.notes.value.length>24000?"Imported the first 24,000 characters. Check coverage.":"Copied notes from Quiz Generator.");};
+  $("ap-refresh").onclick=()=>void refreshCredits();$("ap-reload").onclick=()=>void loadAdvancedPlans();
+  $("ap-save").onclick=()=>{if(!apBusy)void queuePlanSave();};
+  $("ap-copy").onclick=async()=>{
+    if(!advancedPlan||!ownsStorage())return;
+    const p=advancedPlan,text=[p.title,p.overview,...p.days.flatMap(d=>["Day "+d.day+" · "+d.date+" · "+d.focus,...d.tasks.map(t=>(t.done?"[x] ":"[ ] ")+t.minutes+" min · "+t.topic+" — "+t.instruction)])].join("\n\n");
+    try{await navigator.clipboard.writeText(text);apStatus("Plan copied.");}catch{apStatus("Clipboard unavailable.");}
+  };
+  document.querySelector('[data-tab="advanced-plan-tab"]')?.addEventListener("click",()=>{updatePlanDates();void loadAdvancedPlans();if(!creditStatus)void refreshCredits();});
+  $("ap-generate").onclick=async()=>{
+    if(apBusy||!ownsStorage())return;
+    const notes=$("ap-notes").value.trim(),examDate=$("ap-date").value,startDate=localDate(),minutes=Number($("ap-minutes").value),title=$("ap-title").value.trim().slice(0,100)||"AI study plan",personalize=$("ap-personalize").checked;
+    const days=planDayCount(startDate,examDate);
+    if(notes.length<80||notes.length>24000||!Number.isInteger(days)||days<1||days>21||![20,30,45,60,90].includes(minutes)){apStatus("Add detailed notes and choose an exam date 1–21 days away.");return;}
+    apBusy=true;$("ap-generate").disabled=true;renderAdvancedPlan();
+    try{
+      await apWrite;if(apDirty&&!confirm("Replace the current unsaved plan?"))return;
+      if(!creditStatus||Date.parse(creditStatus.resetAt)<=Date.now())await refreshCredits();
+      if(!creditStatus)throw new Error("Credit balance unavailable. Refresh and try again.");
+      if(creditStatus.remaining<creditStatus.planCost)throw new Error("Not enough credits for this plan.");
+      if(personalize&&!performanceLoaded)await loadPerformance();
+      const records=new Map(performanceRecords);for(const [id,r] of pendingPerformance)records.set(id,r);
+      const priorities=personalize?apPriorityContext(notes,[...records.values()]):[];
+      $("ap-context").textContent=personalize?(priorities.length?"Using "+priorities.length+" matching recent topic score(s).":"No sufficiently supported matching topics found. Planning from notes only."):"Performance personalization off.";
+      apStatus("Generating your study schedule…");
+      const response=await signedQuizRequest({action:"study_plan",notes,startDate,examDate,minutes,priorities,requestId:crypto.randomUUID()});
+      const result=await response.json();if(!response.ok)throw new Error(typeof result?.error==="string"?result.error:"Planner service unavailable.");
+      const plan=cleanAdvancedPlan({...result.plan,id:crypto.randomUUID(),title,createdAt:new Date().toISOString()});
+      if(!plan||plan.examDate!==examDate||plan.minutes!==minutes||plan.days[0].date!==startDate||!ownsStorage())throw new Error("Plan data invalid or session expired.");
+      advancedPlan=plan;apSaved=false;apDirty=true;renderAdvancedPlan();
+      await queuePlanSave();await loadAdvancedPlans();
+    }catch(error){apStatus(error.message||"Unable to generate plan.");}
+    finally{apBusy=false;$("ap-generate").disabled=false;renderAdvancedPlan();if(ownsStorage())void refreshCredits();}
   };
 
   async function requestQuestions(notes, count, type, difficulty) {
