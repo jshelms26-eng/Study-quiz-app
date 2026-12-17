@@ -30,6 +30,8 @@ jobs:
           node --check app.js
           python3 ops/stage_frontend.py "$RUNNER_TEMP/estudioso-frontend"
           python3 -c 'import os,pathlib; p=pathlib.Path(os.environ["RUNNER_TEMP"])/"estudioso-frontend"; assert sorted(x.name for x in p.iterdir())==["app.js","index.html","style.css","workspace.css"]'
+      - name: Verify isolated staging build with synthetic identifiers
+        run: python3 ops/build_staging.py --config ops/staging.example.json --output "$RUNNER_TEMP/estudioso-stage-test"
       - name: Report verification
         run: |
           echo "Offline checks and packaging passed for $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
