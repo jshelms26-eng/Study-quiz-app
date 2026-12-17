@@ -4,40 +4,310 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Knovi — AI Quiz Generator</title>
-  <meta name="description" content="Create personalized quizzes from your notes in seconds." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgYXJpYS1oaWRkZW49InRydWUiPjxyZWN0IHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgcng9IjE0IiBmaWxsPSIjMzczMGEzIi8+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTExIDEwaDd2MTNsMTEtMTJoOUwyNiAyNGwxMiAxNGgtOUwxOCAyNXYxM2gtN3oiLz48cGF0aCBmaWxsPSIjOTNmNWNjIiBkPSJtMzYgMTkgMiA1IDUgMi01IDItMiA1LTItNS01LTIgNS0yeiIvPjwvc3ZnPg==">
+  <meta name="description" content="Create personalized quizzes from your notes in seconds.">
   <link rel="stylesheet" href="style.css?v=10" />
+  <script>try { const t=localStorage.getItem("estudioso.theme"); if(["light","dark","system"].includes(t))document.documentElement.dataset.theme=t; }catch(_){} </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  // Account-scoped browser storage. Never adopt old unowned data.
+  window.estudiosoAccount = function () {
+    try {
+      const s = JSON.parse(sessionStorage.getItem("estudioso.session") || "null");
+      if (!s?.idToken || !(s.expires > Date.now())) return null;
+      const part = s.idToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      const claims = JSON.parse(atob(part.padEnd(Math.ceil(part.length / 4) * 4, "=")));
+      if (claims.iss !== "https://cognito-idp.us-east-2.amazonaws.com/us-east-2_cdV52773x" ||
+          claims.aud !== "3rnfhleib6217ns4gdoit1edb1" || claims.token_use !== "id" ||
+          !(claims.exp * 1000 > Date.now()) || typeof claims.sub !== "string" || !claims.sub) return null;
+      return claims.sub;
+    } catch (_) { return null; }
+  };
+  window.estudiosoStorageKey = function (base) {
+    const sub = window.estudiosoAccount();
+    return sub ? base + ":" + sub : null;
+  };
+  if (!window.estudiosoAccount()) document.documentElement.classList.add("estudioso-signed-out");
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted) location.reload();
+  });
+</script>
+<style>.estudioso-signed-out .main-content { display: none !important; }</style>
+<style>
+.credit-overview { margin: 1.25rem 0; padding: 1rem; border: 1px solid currentColor; border-radius: 14px; }
+.credit-top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.credit-top h2 { margin:0; font-size:1.1rem; }
+.credit-tag { font-size:.75rem; border:1px solid currentColor; border-radius:999px; padding:3px 9px; }
+.credit-balance { font-size:1.35rem; font-weight:700; margin:.65rem 0 .25rem; }
+.credit-muted { font-size:.85rem; margin:.5rem 0; }
+.credit-plans { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:1rem 0; }
+.credit-plans span { border:1px solid currentColor; border-radius:9px; padding:8px; font-size:.8rem; }
+.credit-plans strong { display:block; font-size:1.2rem; }
+.credit-prices { display:grid; grid-template-columns:1fr auto; gap:6px 12px; font-size:.85rem; }
+.credit-prices dd { margin:0; text-align:right; }
+.credit-overview summary { cursor:pointer; font-size:.9rem; }
+.credit-overview progress { width:100%; accent-color:#4b8be5; }
+</style>
+<style>
+.fc-card { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; width:100%; min-height:220px; padding:24px; border-radius:16px; white-space:normal; overflow-wrap:anywhere; }
+.fc-card[aria-pressed="true"] { background:#174a73; color:white; }
+.fc-side,.fc-hint { font-size:.8rem; font-weight:400; }
+.fc-text { font-size:1.2rem; line-height:1.5; }
+.fc-controls { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+.fc-controls button { flex:1 1 110px; }
+.fc-deck { display:flex; flex-wrap:wrap; align-items:center; gap:8px; border-bottom:1px solid currentColor; padding:10px 0; }
+.fc-deck span { flex:1 1 150px; overflow-wrap:anywhere; }
+.fc-deck button { width:auto; }
+#fc-study[hidden],#fc-save[hidden] { display:none !important; }
+</style>
+<style>
+#sum-result[hidden],#sum-save[hidden] { display:none !important; }
+#sum-result { margin-top:24px; border-top:1px solid currentColor; padding-top:18px; overflow-wrap:anywhere; }
+#sum-content section { margin:18px 0; padding:14px 18px; border:1px solid rgba(128,128,128,.25); border-radius:12px; }
+#sum-content h3 { margin-top:0; }
+#sum-content li { margin:8px 0; line-height:1.5; }
+#sum-content dt { font-weight:700; margin-top:12px; }
+#sum-content dd { margin:4px 0 0; line-height:1.5; }
+</style>
+<style>
+.tutor-chat { min-height:180px; max-height:480px; overflow-y:auto; display:flex; flex-direction:column; gap:12px; border:1px solid rgba(128,128,128,.3); border-radius:14px; padding:16px; margin:16px 0; }
+.tutor-turn { border:1px solid rgba(128,128,128,.22); border-radius:12px; padding:12px 14px; max-width:90%; overflow-wrap:anywhere; }
+.tutor-turn.student { align-self:flex-end; background:#174a73; color:#fff; }
+.tutor-turn.assistant { align-self:flex-start; }
+.tutor-turn strong { display:block; font-size:.78rem; margin-bottom:6px; }
+.tutor-turn p { white-space:pre-wrap; margin:0; line-height:1.6; }
+#tutor-notes { min-height:100px; }
+#tutor-question { min-height:80px; }
+</style>
+<style>
+#exam-tab [hidden] {display:none!important}
+.exam-top {display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:16px}
+.exam-nav {display:grid;grid-template-columns:repeat(auto-fit,minmax(40px,1fr));gap:6px;margin:14px 0}
+.exam-nav button {padding:7px 3px;margin:0;font-size:.8rem}
+.exam-nav button[aria-current="step"] {outline:2px solid currentColor;outline-offset:2px}
+.exam-nav button[data-answered="true"] {border:2px solid #388b72}
+#exam-options label {display:flex;align-items:flex-start;gap:10px;border:1px solid rgba(128,128,128,.35);border-radius:10px;padding:12px;margin:8px 0;cursor:pointer;overflow-wrap:anywhere}
+#exam-options input {width:auto;flex:none;margin:4px 0}
+.exam-score {font-size:2rem;font-weight:700;margin:8px 0}
+.exam-topic,.exam-review-item {padding:12px 0;border-bottom:1px solid rgba(128,128,128,.25);overflow-wrap:anywhere}
+.exam-topic progress {width:100%;accent-color:#388b72}
+.exam-review-item p {margin:6px 0;line-height:1.5}
+</style>
+<style>
+#analytics-tab [hidden]{display:none!important}
+.analytics-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:18px 0}
+.analytics-kpi{padding:14px;border:1px solid rgba(128,128,128,.3);border-radius:12px}
+.analytics-kpi strong{display:block;font-size:1.5rem;margin-top:6px}
+.analytics-chart{overflow-x:auto;min-height:90px}
+.analytics-chart svg{display:block;width:100%;min-width:280px;height:auto}
+.analytics-row{padding:12px 0;border-bottom:1px solid rgba(128,128,128,.3);overflow-wrap:anywhere}
+.analytics-row progress{width:100%;accent-color:#388b72}
+.analytics-row p{margin:5px 0}
+.analytics-row button{width:auto}
+</style>
+<style>
+#plan-tab [hidden]{display:none!important}
+.planner-mode-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:18px 0 24px}
+.planner-mode{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:6px;padding:15px!important;white-space:normal}
+.planner-mode[aria-pressed="true"]{outline:2px solid currentColor;outline-offset:2px}
+.planner-mode small{font-weight:400;line-height:1.5}
+.ap-checkpoint{margin-top:14px;padding-top:12px;border-top:1px solid rgba(128,128,128,.3)}
+.ap-checkpoint textarea{min-height:120px}
+.ap-checkpoint p{margin:8px 0}
+.ap-check{display:flex;align-items:center;gap:8px;margin:16px 0 6px}
+.ap-check input{width:auto;margin:0;flex:none}
+#ap-progress{width:100%;accent-color:#388b72}
+.ap-day{padding:14px;margin:12px 0;border:1px solid rgba(128,128,128,.3);border-radius:12px}
+.ap-day summary{cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+.ap-task{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid rgba(128,128,128,.2)}
+.ap-task input{width:auto;flex:none;margin-top:4px}
+.ap-task span{overflow-wrap:anywhere;line-height:1.5}
+.ap-task small{display:block}
+</style>
+  <link rel="stylesheet" href="workspace.css?v=1" />
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar" aria-label="Workspace Navigation">
-      <div>
-        <span class="brand-title">knovi.</span>
-        <span class="brand-sub">Learn more. Forget less.</span>
+      <div class="workspace-brand">
+        <span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#3730a3"/><path fill="#fff" d="M11 10h7v13l11-12h9L26 24l12 14h-9L18 25v13h-7z"/><path fill="#93f5cc" d="m36 19 2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg></span>
+        <div class="brand-copy"><span class="brand-title">Knovi</span><span class="brand-sub">Learn more. Forget less.</span></div>
       </div>
 
-      <nav class="nav-list" role="tablist">
-        <button class="nav-btn active" type="button" data-tab="quiz-tab" role="tab" aria-selected="true">
-          <span class="nav-label">Quiz Generator</span>
-        </button>
-        <button class="nav-btn" type="button" data-tab="plan-tab" role="tab" aria-selected="false">
-          <span class="nav-label">Study Plan</span>
-        </button>
+      <nav class="nav-list" role="tablist" aria-label="Study tools" aria-orientation="vertical">
+        <button id="nav-dashboard" class="nav-btn active" type="button" data-tab="dashboard-tab" role="tab" aria-selected="true" aria-controls="dashboard-tab" tabindex="0" title="Overview"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="nav-label">Overview</span></button>
+        <button id="nav-quiz" class="nav-btn" type="button" data-tab="quiz-tab" role="tab" aria-selected="false" aria-controls="quiz-tab" tabindex="-1" title="Quiz Generator"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h3"/></svg><span class="nav-label">Quiz Generator</span></button>
+        <button id="nav-plan" class="nav-btn" type="button" data-tab="plan-tab" role="tab" aria-selected="false" aria-controls="plan-tab" tabindex="-1" title="Study Planner"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 15h3m3 0h2"/></svg><span class="nav-label">Study Planner</span></button>
+        <button id="nav-flashcards" class="nav-btn" type="button" data-tab="flashcards-tab" role="tab" aria-selected="false" aria-controls="flashcards-tab" tabindex="-1" title="Flashcards"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="6" width="16" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12M7 11h8M7 15h5"/></svg><span class="nav-label">Flashcards</span></button>
+        <button id="nav-summary" class="nav-btn" type="button" data-tab="summary-tab" role="tab" aria-selected="false" aria-controls="summary-tab" tabindex="-1" title="Note Summarizer"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h9l5 5v13H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M14 3v6h6M8 13h8M8 17h6"/></svg><span class="nav-label">Note Summarizer</span></button>
+        <button id="nav-tutor" class="nav-btn" type="button" data-tab="tutor-tab" role="tab" aria-selected="false" aria-controls="tutor-tab" tabindex="-1" title="AI Tutor"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H9l-5 2 1.5-5A8.5 8.5 0 1 1 21 11.5Z M8 11h.01M12 11h.01M16 11h.01"/></svg><span class="nav-label">AI Tutor</span></button>
+        <button id="nav-exam" class="nav-btn" type="button" data-tab="exam-tab" role="tab" aria-selected="false" aria-controls="exam-tab" tabindex="-1" title="Practice Exams"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8"/><path d="M12 9v5l3 2M9 2h6M12 2v3M19 5l2 2"/></svg><span class="nav-label">Practice Exams</span></button>
+        <button id="nav-analytics" class="nav-btn" type="button" data-tab="analytics-tab" role="tab" aria-selected="false" aria-controls="analytics-tab" tabindex="-1" title="Performance"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3v18h18M7 17v-4M12 17V8M17 17V4"/></svg><span class="nav-label">Performance</span></button>
       </nav>
 
       <div class="sidebar-footer">
-        <button id="toggle-sidebar-btn" class="secondary-btn small-btn" type="button">
-          Collapse Sidebar
-        </button>
+<div id="account-panel" style="padding:12px 0">
+  <p id="account-status" role="status">Sign in to your Knovi account.</p>
+  <button id="account-login" type="button">Sign in</button>
+  <button id="account-logout" type="button" class="secondary-btn" hidden>Sign out</button>
+</div>
+<script type="module">
+const domain = "https://us-east-2cdv52773x.auth.us-east-2.amazoncognito.com";
+const client = "3rnfhleib6217ns4gdoit1edb1";
+const redirect = location.origin + "/";
+const encode = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const status = document.getElementById("account-status");
+const login = document.getElementById("account-login");
+const logout = document.getElementById("account-logout");
+const key = "estudioso.session";
+function showSession() {
+  let session;
+  try { session = JSON.parse(sessionStorage.getItem(key)); } catch {}
+  const active = !!window.estudiosoAccount();
+  document.documentElement.classList.toggle('estudioso-signed-out', !active);
+  if (!active) sessionStorage.removeItem(key);
+  status.textContent = active ? "Signed in to Knovi" : "Sign in to your Knovi account.";
+  login.hidden = active;
+  logout.hidden = !active;
+}
+login.onclick = async () => {
+  try {
+    const verifier = encode(crypto.getRandomValues(new Uint8Array(48)));
+    const state = encode(crypto.getRandomValues(new Uint8Array(24)));
+    const nonce = encode(crypto.getRandomValues(new Uint8Array(24)));
+    const challenge = encode(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))));
+    sessionStorage.setItem("estudioso.pkce",JSON.stringify({verifier,state,nonce,started:Date.now()}));
+    location.assign(domain+"/oauth2/authorize?"+new URLSearchParams({client_id:client,response_type:"code",scope:"openid email",redirect_uri:redirect,state,nonce,code_challenge:challenge,code_challenge_method:"S256"}));
+  } catch { status.textContent = "Unable to start sign-in."; }
+};
+logout.onclick = () => {
+  sessionStorage.removeItem(key);
+  sessionStorage.removeItem('estudioso.pkce');
+  showSession();
+  location.replace(domain+"/logout?"+new URLSearchParams({client_id:client,logout_uri:redirect}));
+};
+const params = new URLSearchParams(location.search);
+showSession();
+const initialAccount=window.estudiosoAccount();
+function checkSessionExpiry(){if(initialAccount&&window.estudiosoAccount()!==initialAccount){sessionStorage.removeItem(key);document.documentElement.classList.add("estudioso-signed-out");location.reload();}}
+setInterval(checkSessionExpiry,15000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkSessionExpiry();});
+if (params.has("code") || params.has("error")) {
+  try {
+    const pending = JSON.parse(sessionStorage.getItem("estudioso.pkce"));
+    sessionStorage.removeItem("estudioso.pkce");
+    if (!pending || typeof pending.nonce!=="string" || !Number.isFinite(pending.started) || Date.now()-pending.started>600000 || pending.started>Date.now() || pending.state !== params.get("state") || !params.get("code")) throw Error("Invalid sign-in response");
+    const response = await fetch(domain+"/oauth2/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",client_id:client,code:params.get("code"),redirect_uri:redirect,code_verifier:pending.verifier})});
+    if (!response.ok) throw Error("Token exchange failed");
+    const tokens = await response.json();
+    if (typeof tokens.id_token!=="string" || !Number.isFinite(Number(tokens.expires_in)) || Number(tokens.expires_in)<=0) throw Error("Missing session");
+    const part=tokens.id_token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");
+    const claims=JSON.parse(atob(part.padEnd(Math.ceil(part.length/4)*4,"=")));
+    if(claims.nonce!==pending.nonce)throw Error("Invalid sign-in response");
+    sessionStorage.setItem(key,JSON.stringify({idToken:tokens.id_token,expires:Date.now()+Number(tokens.expires_in)*1000}));
+    if(!window.estudiosoAccount()){sessionStorage.removeItem(key);throw Error("Invalid session");}
+    history.replaceState(null,"",redirect);
+    location.reload();
+  } catch { status.textContent = "Sign-in failed. Please try again."; }
+  finally { history.replaceState(null,"",redirect); }
+}
+</script>
+        <div class="workspace-preferences">
+          <label for="theme-select">Appearance</label>
+          <select id="theme-select" aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+        </div>
+        <button id="toggle-sidebar-btn" class="secondary-btn small-btn" type="button" aria-expanded="true" aria-label="Collapse sidebar">Collapse sidebar</button>
       </div>
     </aside>
 
+    <section class="workspace-welcome" aria-labelledby="welcome-heading">
+      <div class="knovi-entry">
+        <div class="knovi-intro">
+          <div class="workspace-brand"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#3730a3"/><path fill="#fff" d="M11 10h7v13l11-12h9L26 24l12 14h-9L18 25v13h-7z"/><path fill="#93f5cc" d="m36 19 2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg></span><span class="brand-title">Knovi</span></div>
+          <h1 id="welcome-heading">Turn your notes into practice.</h1>
+          <p>Build quizzes from class notes, revisit missed questions, and plan your next review.</p>
+          <button type="button" id="welcome-signin">Sign in to Knovi →</button>
+          <p class="credit-muted">AI tools send relevant notes to an external service. Leave out private information.</p>
+        </div>
+        <div class="knovi-demo">
+          <div class="knovi-paper">
+            <span class="knovi-subject">ALGEBRA · TRY A CARD</span>
+            <h2>What’s the slope of a line through (1, 3) and (4, 9)?</h2>
+            <div id="sample-solution" hidden><strong>2</strong><p>Divide the change in y by the change in x. That’s (9 − 3) ÷ (4 − 1) = 6 ÷ 3.</p></div>
+            <button class="secondary-btn" type="button" id="sample-reveal" aria-expanded="false" aria-controls="sample-solution">Reveal answer</button>
+          </div>
+        </div>
+      </div>
+    </section>
     <main class="main-content">
+      <header class="workspace-topbar"><div><span class="workspace-eyebrow">KNOVI</span><span id="workspace-current">Overview</span></div><button id="timer-link" type="button" data-open-tab="dashboard-tab" hidden></button><button id="workspace-credit-link" class="secondary-btn" type="button" data-open-tab="dashboard-tab" title="View credit balance and pricing"><span class="workspace-credit-dot" aria-hidden="true"></span><span id="workspace-credit">Credits unavailable</span></button></header>
+      <section id="dashboard-tab" class="tab-panel active" role="tabpanel" aria-labelledby="nav-dashboard">
+        <div class="workspace-dashboard">
+<section class="today-grid" aria-label="Today">
+  <div class="today-goal">
+    <span id="today-date" class="workspace-eyebrow"></span>
+    <h1>Today’s practice</h1>
+    <div class="today-line"><strong id="daily-count"></strong><span id="study-streak"></span></div>
+    <progress id="daily-meter" aria-label="Daily review goal"></progress>
+    <div id="study-week"></div>
+    <div class="today-line"><label>Daily goal <select id="daily-goal"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>30</option></select></label><button type="button" data-open-tab="flashcards-tab" id="today-review">Review cards →</button></div>
+    <small>Each rated card or answered quiz question counts once per day on this device.</small>
+  </div>
+  <div class="workspace-surface focus-box">
+    <div class="today-line"><strong id="clock-mode">Focus</strong><button id="clock-switch" class="secondary-btn small-btn">Take a break</button></div>
+    <output id="clock-face" role="timer" aria-live="off">25:00</output>
+    <div class="today-line"><button id="clock-start">Start focus</button><button id="clock-reset" class="secondary-btn">Reset</button></div>
+    <details><summary>Timer settings</summary><div class="today-line"><label>Focus (min)<input id="focus-min" type="number" value="25" min="1" max="90"></label><label>Break (min)<input id="break-min" type="number" value="5" min="1" max="30"></label></div></details>
+    <small role="status" id="clock-status"></small>
+  </div>
+</section>
+<section class="knovi-actions" aria-label="Quick practice">
+  <button type="button" data-open-tab="quiz-tab"><span aria-hidden="true">?</span>Practice quiz</button>
+  <button type="button" data-open-tab="flashcards-tab"><span aria-hidden="true">▤</span>Flashcards</button>
+  <button type="button" data-open-tab="plan-tab"><span aria-hidden="true">✓</span>Study planner</button>
+</section>
+<section class="workspace-surface" id="exam-diary"><div class="today-line"><h2>Upcoming exams</h2><button id="add-exam" class="secondary-btn">+ Add exam</button></div>
+<form id="exam-form" hidden><label>Subject<input id="exam-subject" maxlength="65" required></label><label>Exam date<input id="exam-when" type="date" required></label><button>Save exam</button></form>
+<div id="exam-entries"></div><small>Stored in this browser only.</small></section>
+<p id="device-warning" role="status" hidden></p>
+          <div class="workspace-overview-grid">
+            <section class="workspace-surface" aria-labelledby="dashboard-progress-heading"><div class="workspace-section-head"><div><span class="workspace-eyebrow">LAST 30 DAYS</span><h2 id="dashboard-progress-heading">Your progress</h2></div><button class="secondary-btn small-btn" type="button" data-open-tab="analytics-tab">View analytics</button></div>
+              <div class="dashboard-stats"><div><span>First recorded attempts</span><strong id="dashboard-attempts">—</strong></div><div><span>Questions answered</span><strong id="dashboard-questions">—</strong></div><div><span>Accuracy</span><strong id="dashboard-accuracy">—</strong></div></div>
+              <p class="credit-muted" id="dashboard-performance-status" role="status">Loading performance history…</p>
+              <div id="dashboard-recent" class="dashboard-recent"></div>
+              <p id="dashboard-priority" class="dashboard-priority" hidden></p>
+            </section>
+          <section class="credit-overview" aria-labelledby="credit-heading">
+            <div class="credit-top"><h2 id="credit-heading">AI credits</h2><span class="credit-tag" id="credit-tier">Checking balance</span></div>
+            <p class="credit-balance" id="credit-balance" aria-live="polite">Balance unavailable</p>
+            <progress id="credit-progress" max="1" value="0" hidden aria-label="Remaining monthly credits"></progress>
+            <p class="credit-muted" id="credit-reset">Sign in to check your credit balance.</p>
+            <button type="button" id="credit-refresh" class="secondary-btn small-btn">Refresh balance</button>
+            <div class="credit-plans"><span>Free <strong>50</strong></span><span>Plus <strong>500</strong></span><span>Pro <strong>2,000</strong></span></div>
+            <p class="credit-muted">Monthly plan allowances · Resets on the first of each month (UTC).</p>
+            <details><summary>AI feature pricing</summary>
+              <dl class="credit-prices"><dt>5-question quiz</dt><dd>2</dd><dt>8-question quiz</dt><dd>4</dd><dt>10-question quiz</dt><dd>5</dd><dt>20-question quiz</dt><dd>8</dd><dt>Flashcards (10–20 cards)</dt><dd>4</dd><dt>Note summary</dt><dd>4</dd><dt>Basic study plan</dt><dd>Free</dd><dt>AI study plan</dt><dd>6</dd><dt>AI tutor message (when enabled)</dt><dd>2</dd><dt>Practice exam</dt><dd>10</dd><dt>Saved quiz retakes</dt><dd>Free</dd></dl>
+            </details>
+          </section>
+          </div>
+          <div class="workspace-section-head"><div><h2>Study tools</h2><p class="credit-muted">Choose what you want to work on. AI-generated material can contain errors; verify important answers against class materials.</p></div></div>
+          <div class="workspace-tool-grid">
+                <button class="workspace-tool" type="button" data-open-tab="quiz-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h3"/></svg></span><strong>Quiz Generator</strong><span class="tool-description">Turn your notes into practice questions with detailed explanations.</span><span class="tool-cost">From 2 credits <span aria-hidden="true">↗</span></span></button>
+                <button class="workspace-tool" type="button" data-open-tab="plan-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 15h3m3 0h2"/></svg></span><strong>Study Planner</strong><span class="tool-description">Create a realistic schedule and prepare daily checkpoints.</span><span class="tool-cost">Free or 6 credits <span aria-hidden="true">↗</span></span></button>
+                <button class="workspace-tool" type="button" data-open-tab="flashcards-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="6" width="16" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12M7 11h8M7 15h5"/></svg></span><strong>Flashcards</strong><span class="tool-description">Practice active recall with saved study decks.</span><span class="tool-cost">4 credits <span aria-hidden="true">↗</span></span></button>
+                <button class="workspace-tool" type="button" data-open-tab="summary-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h9l5 5v13H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M14 3v6h6M8 13h8M8 17h6"/></svg></span><strong>Note Summarizer</strong><span class="tool-description">Organize class notes into clear study guides.</span><span class="tool-cost">4 credits <span aria-hidden="true">↗</span></span></button>
+                <button class="workspace-tool" type="button" data-open-tab="exam-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8"/><path d="M12 9v5l3 2M9 2h6M12 2v3M19 5l2 2"/></svg></span><strong>Practice Exams</strong><span class="tool-description">Simulate exam conditions and review performance by topic.</span><span class="tool-cost">10 credits <span aria-hidden="true">↗</span></span></button>
+                <button class="workspace-tool" type="button" data-open-tab="tutor-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H9l-5 2 1.5-5A8.5 8.5 0 1 1 21 11.5Z M8 11h.01M12 11h.01M16 11h.01"/></svg></span><strong>AI Tutor</strong><span class="tool-description">Explore difficult ideas with explanations and hints.</span><span class="tool-cost" id="dashboard-tutor-cost">Not yet enabled <span aria-hidden="true">↗</span></span></button>
+                <button class="workspace-tool" type="button" data-open-tab="analytics-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3v18h18M7 17v-4M12 17V8M17 17V4"/></svg></span><strong>Performance</strong><span class="tool-description">Track completed assessments and identify review priorities.</span><span class="tool-cost">Free <span aria-hidden="true">↗</span></span></button>
+          </div>
+        </div>
+      </section>
       <!-- Quiz Generator Tab -->
-      <section id="quiz-tab" class="tab-panel active">
+      <section id="quiz-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-quiz">
         <div id="setup-view" class="container">
           <h1>Turn your notes into knowledge.</h1>
           <p class="subtitle">Create personalized quizzes from your notes in seconds.</p>
+
 
           <label for="topic-input">Topic / Quiz Title</label>
           <input id="topic-input" type="text" placeholder="e.g., Periodic Functions & Graphs" />
@@ -49,6 +319,7 @@
                 <option value="5" selected>5</option>
                 <option value="8">8</option>
                 <option value="10">10</option>
+                <option value="20">20</option>
               </select>
             </div>
             <div>
@@ -56,6 +327,7 @@
               <select id="question-type">
                 <option value="Multiple Choice" selected>Multiple Choice</option>
                 <option value="True / False">True / False</option>
+                <option value="Mixed">Mixed</option>
               </select>
             </div>
             <div>
@@ -78,6 +350,7 @@
           <label for="notes-input">Class Notes</label>
           <textarea id="notes-input" placeholder="Paste your notes here or drop a file above..."></textarea>
 
+          <p id="quiz-credit-preview" class="credit-muted" aria-live="polite">Checking quiz credit cost…</p>
           <button id="generate-btn" type="button">Generate Quiz</button>
           <p id="status-msg" role="status"></p>
 
@@ -108,10 +381,17 @@
       </section>
 
       <!-- Study Plan Tab -->
-      <section id="plan-tab" class="tab-panel">
+      <section id="plan-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-plan">
         <div class="container">
-          <h1>Exam Study Plan</h1>
-          <p class="subtitle">Pick a day, compile organized review notes with matched lesson images, write 3 takeaways, and run a checkpoint quiz.</p>
+          <h1>Study Planner</h1>
+          <p class="subtitle">Choose a free schedule or an AI-personalized plan. Switch modes anytime without losing your current work.</p>
+          <div class="planner-mode-group" role="group" aria-label="Study planning mode">
+            <button id="planner-mode-standard" class="secondary-btn planner-mode" type="button" aria-pressed="true" aria-controls="planner-standard"><strong>Standard plan · Free</strong><small>Organize notes and target topics from recent results.</small></button>
+            <button id="planner-mode-ai" class="secondary-btn planner-mode" type="button" aria-pressed="false" aria-controls="planner-ai"><strong>Personalized AI plan · 6 credits</strong><small>Detailed tasks, spaced review and optional weak-topic personalization.</small></button>
+          </div>
+          <section id="planner-standard" aria-labelledby="planner-mode-standard">
+          <h2>Standard plan</h2>
+          <p class="subtitle">Build a free study schedule from your notes, practice active recall, and prepare focused AI checkpoint quizzes (credits apply only when you generate them).</p>
 
           <div class="row-3col">
             <div>
@@ -147,6 +427,8 @@
           <label for="plan-notes-input">Notes or Topics (Paste Directly or Upload Above)</label>
           <textarea id="plan-notes-input" placeholder="Paste notes or headings here, upload multiple PDFs above, or pull notes from the Quiz tab..."></textarea>
 
+          <label class="ap-check"><input id="plan-focus" type="checkbox"> Focus recall time on topics I missed</label>
+          <p class="credit-muted" id="plan-focus-status" role="status" hidden></p>
           <div class="button-group">
             <button id="build-plan-btn" type="button">Build Study Plan</button>
             <button id="pull-notes-btn" class="secondary-btn" type="button">Pull Notes from Quiz Tab</button>
@@ -162,6 +444,228 @@
 
           <div id="day-buttons-bar" class="day-tabs"></div>
           <div id="study-plan-timeline" class="plan-timeline"></div>
+          </section>
+          <section id="planner-ai" hidden aria-labelledby="planner-mode-ai">
+          <h2>Personalized AI plan</h2>
+          <p class="subtitle">Create a personalized study schedule with daily tasks, active recall, and spaced review. The basic study planner remains free.</p>
+          <label for="ap-title">Plan name</label><input id="ap-title" type="text" maxlength="100" placeholder="e.g. Chemistry final">
+          <div class="row-3col">
+            <div><label for="ap-date">Exam date</label><input id="ap-date" type="date"></div>
+            <div><label for="ap-minutes">Available study time per day</label><select id="ap-minutes"><option>20</option><option selected>30</option><option>45</option><option>60</option><option>90</option></select></div>
+            <div><label>Study days</label><p id="ap-days" aria-live="polite">Select an exam date.</p></div>
+          </div>
+          <label for="ap-notes">Class notes</label><textarea id="ap-notes" maxlength="24000" placeholder="Paste the material covered by your exam…"></textarea>
+          <div class="fc-controls"><button id="ap-import" type="button" class="secondary-btn">Use notes from Quiz Generator</button><button id="ap-from-standard" type="button" class="secondary-btn">Use standard planner inputs</button></div>
+          <label class="ap-check"><input id="ap-personalize" type="checkbox"> Use recent performance topic totals to personalize this plan</label>
+          <p id="ap-context" class="credit-muted">Optional. Only relevant aggregate topic scores are sent with your notes; no individual answers are sent.</p>
+          <p id="ap-cost" class="credit-muted" aria-live="polite">Checking credit balance…</p>
+          <button id="ap-generate" type="button">Generate AI study plan</button>
+          <button id="ap-refresh" type="button" class="secondary-btn small-btn">Refresh balance</button>
+          <p id="ap-status" role="status"></p>
+          <section id="ap-result" hidden>
+            <h2 id="ap-heading"></h2><p id="ap-overview"></p>
+            <p id="ap-progress-text" aria-live="polite"></p><progress id="ap-progress" max="1" value="0" aria-label="Completed study tasks"></progress>
+            <p class="credit-muted">Prepare optional daily checkpoint quizzes using the original class notes. Each quiz has its own cost, shown before generation. Source notes are not saved with plans.</p>
+            <button id="ap-attach" type="button" class="secondary-btn small-btn">Attach current class notes for checkpoints</button>
+            <p id="ap-source-status" class="credit-muted" role="status"></p>
+            <div id="ap-schedule"></div>
+            <div class="fc-controls"><button id="ap-copy" type="button" class="secondary-btn">Copy plan</button><button id="ap-save" type="button" class="secondary-btn" hidden>Retry saving plan</button></div>
+          </section>
+          <hr><h3>Saved AI study plans</h3>
+          <button id="ap-reload" type="button" class="secondary-btn small-btn">Refresh saved plans</button><div id="ap-saved" aria-live="polite"></div>
+          <p class="credit-muted">Plans cover 1–21 days before the exam, not the exam day itself. Use shorter planning windows for distant exams. Checking off tasks and reopening saved plans are free. Progress is self-reported, not a prediction of your exam grade.</p>
+          </section>
+        </div>
+      </section>
+      <section id="flashcards-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-flashcards">
+        <div class="container">
+          <h1>AI Flashcards</h1>
+          <p class="subtitle">Turn class notes into active-recall study cards.</p>
+          <label for="fc-title">Deck name</label>
+          <input id="fc-title" type="text" maxlength="100" placeholder="e.g. Biology — Cell Structure">
+          <label for="fc-count">Number of cards</label>
+          <select id="fc-count"><option>10</option><option selected>15</option><option>20</option></select>
+          <label for="fc-notes">Class notes</label>
+          <textarea id="fc-notes" maxlength="24000" placeholder="Paste your class notes here…"></textarea>
+          <button id="fc-copy-notes" type="button" class="secondary-btn">Use notes from Quiz Generator</button>
+          <p id="fc-cost" class="credit-muted" aria-live="polite">Checking credit balance…</p>
+          <button id="fc-generate" type="button">Generate flashcards</button>
+          <p id="fc-status" role="status"></p>
+          <section id="fc-study" hidden aria-labelledby="fc-study-title">
+            <h2 id="fc-study-title">Study deck</h2>
+            <p id="fc-progress" aria-live="polite"></p>
+            <button id="fc-card" class="fc-card" type="button" aria-label="Reveal answer">
+              <span id="fc-side" class="fc-side">Question</span>
+              <span id="fc-text" class="fc-text"></span>
+              <span class="fc-hint">Click to flip</span>
+            </button>
+            <div class="fc-controls">
+              <button id="fc-prev" type="button" class="secondary-btn">Previous</button>
+              <button id="fc-next" type="button" class="secondary-btn">Next</button>
+              <button id="fc-shuffle" type="button" class="secondary-btn">Shuffle</button>
+              <button id="fc-unmastered" type="button" class="secondary-btn">Find unmastered card</button>
+            </div>
+            <div class="fc-controls">
+              <button id="fc-review" type="button" class="secondary-btn">Review again</button>
+              <button id="fc-known" type="button">Got it</button>
+            </div>
+            <button type="button" class="secondary-btn" id="fc-due">Next due card</button>
+            <p id="fc-schedule" role="status"></p>
+            <small>Review again in 10 minutes or mark known to review after 1, 3, 7, 14, 30 and 60 days. Schedule saved on this device.</small>
+            <p id="fc-mastery" aria-live="polite"></p>
+            <button id="fc-save" type="button" class="secondary-btn" hidden>Retry saving deck</button>
+          </section>
+          <hr>
+          <h3>Saved decks</h3>
+          <button id="fc-reload" type="button" class="secondary-btn small-btn">Refresh saved decks</button>
+          <div id="fc-saved" aria-live="polite"></div>
+        </div>
+      </section>
+      <section id="summary-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-summary">
+        <div class="container">
+          <h1>AI Note Summarizer</h1>
+          <p class="subtitle">Turn your class notes into an organized study guide.</p>
+          <label for="sum-title">Study guide name</label>
+          <input id="sum-title" type="text" maxlength="100" placeholder="e.g. Chemistry — Chemical Reactions">
+          <label for="sum-detail">Level of detail</label>
+          <select id="sum-detail"><option value="concise">Concise review</option><option value="detailed" selected>Detailed study guide</option></select>
+          <label for="sum-notes">Class notes</label>
+          <textarea id="sum-notes" maxlength="24000" placeholder="Paste your class notes here…"></textarea>
+          <button id="sum-copy-notes" type="button" class="secondary-btn">Use notes from Quiz Generator</button>
+          <p id="sum-cost" class="credit-muted" aria-live="polite">Checking credit balance…</p>
+          <button id="sum-generate" type="button">Generate study guide</button>
+          <p id="sum-status" role="status"></p>
+          <article id="sum-result" hidden aria-labelledby="sum-heading">
+            <h2 id="sum-heading"></h2>
+            <div id="sum-content"></div>
+            <div class="fc-controls">
+              <button id="sum-copy" type="button" class="secondary-btn">Copy study guide</button>
+              <button id="sum-download" type="button" class="secondary-btn">Download text</button>
+              <button id="sum-save" type="button" hidden>Retry saving guide</button>
+            </div>
+          </article>
+          <hr>
+          <h3>Saved study guides</h3>
+          <button id="sum-reload" type="button" class="secondary-btn small-btn">Refresh saved guides</button>
+          <div id="sum-saved" aria-live="polite"></div>
+        </div>
+      </section>
+      <section id="tutor-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-tutor">
+        <div class="container">
+          <h1>AI Tutor</h1>
+          <p class="subtitle">Understand difficult concepts, practice with examples, and work through problems.</p>
+          <p class="credit-muted">AI can make mistakes. Check important answers against your class materials. Avoid sharing personal or sensitive information.</p>
+          <details>
+            <summary>Optional class notes</summary>
+            <label for="tutor-notes">Study context (up to 12,000 characters)</label>
+            <textarea id="tutor-notes" maxlength="12000" placeholder="Paste notes relevant to your question…"></textarea>
+            <button id="tutor-import" type="button" class="secondary-btn">Use notes from Quiz Generator</button>
+          </details>
+          <label for="tutor-mode">How would you like to learn?</label>
+          <select id="tutor-mode">
+            <option value="explain">Explain a concept</option>
+            <option value="guide">Guide me with hints</option>
+            <option value="example">Show a worked example</option>
+          </select>
+          <div id="tutor-chat" class="tutor-chat" role="log" aria-label="Tutor conversation" aria-live="polite">
+            <p class="credit-muted">Ask a question about a school subject to get started.</p>
+          </div>
+          <form id="tutor-form">
+            <label for="tutor-question">Your question</label>
+            <textarea id="tutor-question" maxlength="1500" rows="3" required placeholder="What are you trying to understand?"></textarea>
+            <p id="tutor-cost" class="credit-muted" aria-live="polite">Checking credit balance…</p>
+            <button id="tutor-send" type="submit" disabled>Ask tutor</button>
+          </form>
+          <p id="tutor-status" role="status"></p>
+          <div class="fc-controls">
+            <button id="tutor-refresh" type="button" class="secondary-btn">Refresh balance</button>
+            <button id="tutor-copy" type="button" class="secondary-btn">Copy conversation</button>
+            <button id="tutor-clear" type="button" class="secondary-btn">New conversation</button>
+          </div>
+          <p class="credit-muted">Conversation stays in this page session and is not saved to your account. The tutor receives your question, optional notes, and up to three recent exchanges to answer follow-ups.</p>
+        </div>
+      </section>
+      <section id="exam-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-exam">
+        <div class="container">
+          <h1>Practice Exams</h1>
+          <p class="subtitle">Simulate a test, review every answer, and identify topics that need more study.</p>
+          <div id="exam-setup">
+            <label for="exam-title">Exam name</label>
+            <input id="exam-title" type="text" maxlength="100" placeholder="e.g. Biology Unit 3">
+            <div class="row-3col">
+              <div><label for="exam-count">Questions</label><select id="exam-count"><option>20</option><option>30</option></select></div>
+              <div><label for="exam-format">Question format</label><select id="exam-format"><option selected>Mixed</option><option>Multiple Choice</option><option>True / False</option></select></div>
+              <div><label for="exam-difficulty">Difficulty</label><select id="exam-difficulty"><option>Easy</option><option selected>Medium</option><option>Hard</option></select></div>
+            </div>
+            <label for="exam-notes">Class notes</label>
+            <textarea id="exam-notes" maxlength="24000" placeholder="Include all major topics covered on your exam…"></textarea>
+            <button id="exam-import" type="button" class="secondary-btn">Use notes from Quiz Generator</button>
+            <p id="exam-cost" class="credit-muted" aria-live="polite">Checking credit balance…</p>
+            <button id="exam-generate" type="button">Generate practice exam</button>
+            <button id="exam-refresh" type="button" class="secondary-btn small-btn">Refresh balance</button>
+          </div>
+          <p id="exam-status" role="status"></p>
+          <section id="exam-ready" hidden>
+            <h2 id="exam-ready-title"></h2>
+            <p id="exam-ready-info"></p>
+            <label for="exam-duration">Time limit (optional)</label>
+            <select id="exam-duration"><option value="0">Untimed</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option></select>
+            <div class="fc-controls"><button id="exam-start" type="button">Start exam</button><button id="exam-save" type="button" class="secondary-btn" hidden>Retry saving exam</button></div>
+          </section>
+          <section id="exam-attempt" hidden>
+            <div class="exam-top"><strong id="exam-progress"></strong><span id="exam-clock" role="timer"></span></div>
+            <p id="exam-answered" aria-live="polite"></p>
+            <div id="exam-nav" class="exam-nav" aria-label="Question navigation"></div>
+            <h2 id="exam-question"></h2>
+            <div id="exam-options" role="radiogroup" aria-labelledby="exam-question"></div>
+            <div class="fc-controls">
+              <button id="exam-prev" type="button" class="secondary-btn">Previous</button>
+              <button id="exam-flag" type="button" class="secondary-btn" aria-pressed="false">Flag for review</button>
+              <button id="exam-next" type="button" class="secondary-btn">Next</button>
+            </div>
+            <button id="exam-submit" type="button">Submit exam</button>
+          </section>
+          <section id="exam-results" hidden>
+            <h2>Exam results</h2>
+            <p id="exam-score" class="exam-score"></p>
+            <p id="exam-result-info"></p>
+            <h3>Topic breakdown</h3>
+            <div id="exam-topics"></div>
+            <h3>Answer review</h3>
+            <label for="exam-review-filter">Show</label>
+            <select id="exam-review-filter"><option value="missed">Missed and unanswered</option><option value="all">All questions</option></select>
+            <div id="exam-review"></div>
+            <div class="fc-controls"><button id="exam-retake" type="button">Retake for free</button><button id="exam-review-copy" type="button" class="secondary-btn">Copy review</button></div>
+          </section>
+          <hr>
+          <h3>Saved practice exams</h3>
+          <button id="exam-reload" type="button" class="secondary-btn small-btn">Refresh saved exams</button>
+          <div id="exam-saved" aria-live="polite"></div>
+          <p class="credit-muted">Practice only. AI-generated questions can contain errors. Exam attempts and scores are held in this page session; the question set is saved separately. Leaving or reloading the page ends the attempt.</p>
+        </div>
+      </section>
+      <section id="analytics-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-analytics">
+        <div class="container">
+          <h1>Performance Analytics</h1>
+          <p class="subtitle">Understand your practice results and decide what to review next. Free to use.</p>
+          <div class="row-3col">
+            <div><label for="analytics-range">Time period</label><select id="analytics-range"><option value="30" selected>Last 30 days</option><option value="7">Last 7 days</option><option value="all">All loaded history</option></select></div>
+            <div><label for="analytics-kind">Activity</label><select id="analytics-kind"><option value="all">Quizzes and exams</option><option value="quiz">Quizzes</option><option value="exam">Practice exams</option></select></div>
+            <div><label for="analytics-repeat">Attempts</label><select id="analytics-repeat"><option value="first" selected>First recorded attempts only</option><option value="all">Include retakes</option><option value="repeat">Retakes only</option></select></div>
+          </div>
+          <p id="analytics-status" role="status">Complete a quiz or exam to start tracking results.</p>
+          <div class="fc-controls"><button id="analytics-refresh" type="button" class="secondary-btn">Refresh history</button><button id="analytics-retry" type="button" class="secondary-btn" hidden>Retry saving results</button></div>
+          <div id="analytics-kpis" class="analytics-kpis"></div>
+          <h3>Score history</h3>
+          <p class="credit-muted">Scores are not adjusted for difficulty. Different question sets may not be directly comparable.</p>
+          <div id="analytics-chart" class="analytics-chart"></div>
+          <h3>Review priorities</h3>
+          <div id="analytics-topics"></div>
+          <p class="credit-muted">Topic labels come from generated questions. At least 5 questions across 2 attempts are needed for a review-priority suggestion. Results are not a prediction of your school grades. Similar topic labels may be grouped; unrelated labels are not inferred.</p>
+          <h3>Recent attempts</h3>
+          <div id="analytics-history"></div>
+          <button id="analytics-more" type="button" class="secondary-btn" hidden>Show more results</button>
+          <p class="credit-muted">History starts with new completed attempts after this feature launches. First recorded attempts are determined from the loaded history; deleting an earlier result may change that classification. Unsynced results remain in this page only until successfully saved. Missed-question-only practice is excluded from analytics. Saved results contain dates, set names, scores and topic totals, not your notes or individual answers. Deleting a quiz or exam does not delete its performance history; delete a result here separately.</p>
         </div>
       </section>
     </main>
@@ -174,16 +678,27 @@
           "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
       }
 
-      const STORAGE_KEY = "noteToQuizPlanProgressV6";
+      const STORAGE_KEY = window.estudiosoStorageKey("noteToQuizPlanProgressV6");
       let savedProgress = {};
       try {
-        savedProgress = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        savedProgress = STORAGE_KEY ? JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") : {};
       } catch (_) {}
 
+      let planLoaded = false;
+      let planQueue = Promise.resolve();
+      let planTimer;
       function persistProgress() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(savedProgress));
-        } catch (_) {}
+        if (!STORAGE_KEY || STORAGE_KEY !== window.estudiosoStorageKey("noteToQuizPlanProgressV6") || !planLoaded) return;
+        const snapshot = JSON.parse(JSON.stringify(savedProgress));
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot)); } catch (_) {}
+        clearTimeout(planTimer);
+        planTimer = setTimeout(() => {
+          planQueue = planQueue.catch(() => {}).then(async () => {
+            if (STORAGE_KEY !== window.estudiosoStorageKey("noteToQuizPlanProgressV6")) return;
+            await window.estudiosoCloud.savePlan(snapshot);
+            if (planFileStatus) planFileStatus.textContent = "Study progress saved to cloud.";
+          }).catch(error => { if (planFileStatus) planFileStatus.textContent = "Study progress not synced: " + error.message; });
+        }, 350);
       }
 
       function escapeHtml(str) {
@@ -197,7 +712,7 @@
       function isNoiseLine(line) {
         const t = line.trim();
         return (
-          /^(---|©|copyright|all rights reserved|page\s*\d+|practice set\s*\d+|name\b|date\b|period\b)/i.test(t) ||
+          /^(---|©|copyright|all rights reserved|page\s*\d+\s*$|practice set\s*\d+\s*$|(?:name|date|period)\s*:\s*[_\s]*$)/i.test(t) ||
           /flamingo\s*math/i.test(t)
         );
       }
@@ -210,34 +725,63 @@
       const sidebar = document.querySelector(".sidebar");
       const toggleSidebarBtn = document.getElementById("toggle-sidebar-btn");
 
+      const reveal=document.getElementById("sample-reveal");
+      reveal.onclick=()=>{
+        const answer=document.getElementById("sample-solution");
+        answer.hidden=!answer.hidden;
+        reveal.setAttribute("aria-expanded",String(!answer.hidden));
+        reveal.textContent=answer.hidden?"Reveal answer":"Hide answer";
+      };
       function openTab(tabId) {
+        if (!window.estudiosoAccount() || !Array.from(panels).some(p=>p.id===tabId)) return;
         navButtons.forEach((btn) => {
           const isMatch = btn.dataset.tab === tabId;
           btn.classList.toggle("active", isMatch);
           btn.setAttribute("aria-selected", String(isMatch));
+          btn.tabIndex=isMatch?0:-1;
+          if(isMatch) document.getElementById("workspace-current").textContent=btn.querySelector(".nav-label").textContent;
         });
         panels.forEach((panel) => {
           panel.classList.toggle("active", panel.id === tabId);
         });
       }
-
-      navButtons.forEach((btn) => {
-        btn.addEventListener("click", () => openTab(btn.dataset.tab));
+      navButtons.forEach((btn) => btn.addEventListener("click", () => openTab(btn.dataset.tab)));
+      document.querySelectorAll("[data-open-tab]").forEach(btn=>btn.addEventListener("click",()=>{
+        const target=Array.from(navButtons).find(n=>n.dataset.tab===btn.dataset.openTab);
+        if(target){target.click();target.focus({preventScroll:true});window.scrollTo({top:0,behavior:"instant"});}
+      }));
+      document.querySelector(".nav-list")?.addEventListener("keydown",event=>{
+        const index=Array.from(navButtons).indexOf(event.target);
+        if(index<0)return;
+        let next=index;
+        if(["ArrowRight","ArrowDown"].includes(event.key))next=(index+1)%navButtons.length;
+        else if(["ArrowLeft","ArrowUp"].includes(event.key))next=(index+navButtons.length-1)%navButtons.length;
+        else if(event.key==="Home")next=0;else if(event.key==="End")next=navButtons.length-1;else return;
+        event.preventDefault();navButtons[next].click();navButtons[next].focus();
       });
-
+      document.getElementById("welcome-signin").onclick=()=>document.getElementById("account-login").click();
+      const themeSelect=document.getElementById("theme-select");
+      themeSelect.value=document.documentElement.dataset.theme||"system";
+      themeSelect.addEventListener("change",()=>{
+        const theme=themeSelect.value;if(!["light","dark","system"].includes(theme))return;
+        document.documentElement.dataset.theme=theme;
+        try{localStorage.setItem("estudioso.theme",theme);}catch(_){}
+      });
       if (toggleSidebarBtn && sidebar) {
         toggleSidebarBtn.addEventListener("click", () => {
-          sidebar.classList.toggle("collapsed");
-          toggleSidebarBtn.textContent = sidebar.classList.contains("collapsed")
-            ? "Expand"
-            : "Collapse Sidebar";
+          const collapsed=sidebar.classList.toggle("collapsed");
+          toggleSidebarBtn.textContent=collapsed?"Expand":"Collapse sidebar";
+          toggleSidebarBtn.setAttribute("aria-expanded",String(!collapsed));
+          toggleSidebarBtn.setAttribute("aria-label",collapsed?"Expand sidebar":"Collapse sidebar");
         });
       }
 
       async function parsePdfWithImages(file) {
         if (!window.pdfjsLib) throw new Error("PDF library unavailable");
+        if(file.size>10*1024*1024)throw new Error("Choose a file under 10 MB.");
         const buffer = await file.arrayBuffer();
-        const pdf = await window.pdfjsLib.getDocument({ data: buffer }).promise;
+        const pdf = await window.pdfjsLib.getDocument({ data: buffer, isEvalSupported:false }).promise;
+        if(pdf.numPages>60){await pdf.destroy();throw new Error("Choose a PDF with at most 60 pages.");}
         const textBlocks = [];
         const records = [];
 
@@ -252,7 +796,9 @@
 
           let imageUrl = "";
           try {
-            const viewport = page.getViewport({ scale: 0.9 });
+            if(p>12)throw new Error("Preview limit");
+            const base = page.getViewport({scale:1});
+            const viewport = page.getViewport({ scale:Math.min(.9,1200/Math.max(base.width,base.height)) });
             const canvas = document.createElement("canvas");
             canvas.width = Math.round(viewport.width);
             canvas.height = Math.round(viewport.height);
@@ -276,6 +822,7 @@
           }
         }
 
+        await pdf.destroy();
         return { text: textBlocks.join("\n\n"), records };
       }
 
@@ -352,7 +899,8 @@
 
       async function addPlanFiles(rawList) {
         const files = Array.from(rawList || []);
-        if (!files.length) return;
+        if (!window.estudiosoAccount()||!files.length) return;
+        if(files.some(f=>f.size>10*1024*1024||!(/\.(pdf|txt|md|csv)$/i.test(f.name)||f.type==="application/pdf"))||attachedFiles.length+files.length>5||attachedFiles.concat(files).reduce((n,f)=>n+f.size,0)>25*1024*1024){if(planFileStatus)planFileStatus.textContent="Choose up to five PDF or text files, at most 10 MB each and 25 MB total.";return;}
         attachedFiles = attachedFiles.concat(files);
         renderFileChips();
 
@@ -374,6 +922,7 @@
           }
         }
 
+        if (!window.estudiosoAccount()) return;
         if (loadedChunks.length && planNotesInput) {
           const joiner = planNotesInput.value.trim() ? "\n\n" : "";
           planNotesInput.value = planNotesInput.value.trim() + joiner + loadedChunks.join("\n\n");
@@ -441,7 +990,7 @@
           return fromPdfs;
         }
 
-        return document.getElementById("topic-input")?.value.trim() || "";
+        return "";
       }
 
       if (pullNotesBtn && planNotesInput) {
@@ -478,31 +1027,14 @@
       }
 
       function extractCleanSentences(text) {
-        const raw = text
-          .replace(/^---\s*.*?\s*---$/gm, " ")
-          .replace(/\s+/g, " ")
-          .trim();
-
-        const parts = raw
-          .split(/(?<=[.?!])\s+/)
-          .map((s) => s.trim())
-          .filter((s) => {
-            if (s.length < 18 || s.length > 190) return false;
-            if (isNoiseLine(s)) return false;
-            // Skip mid-sentence fragments starting with lowercase or conjunctions
-            if (/^[a-z]/.test(s)) return false;
-            if (/^(if it is|if not|then determine|state maximum|problems?\s*\d)/i.test(s)) return false;
-            return true;
-          });
-
-        const unique = [];
-        const seen = new Set();
-        for (const p of parts) {
-          const key = p.toLowerCase();
-          if (!seen.has(key)) {
-            seen.add(key);
-            unique.push(p);
-          }
+        // Retain bullet notes, formulas, and lowercase fragments rather than requiring textbook prose.
+        const parts = text.split(/\n+/).flatMap(line => line.trim().split(/(?<=[.?!])\s+/))
+          .map(line => line.replace(/^\s*[-•*]\s+/,"").trim())
+          .filter(line => line.length >= 3 && !isNoiseLine(line));
+        const unique=[], seen=new Set();
+        for (const part of parts) {
+          const key=part.toLowerCase().replace(/\s+/g," ");
+          if(!seen.has(key)){seen.add(key);unique.push(part);}
         }
         return unique;
       }
@@ -527,47 +1059,64 @@
         });
 
         scored.sort((a, b) => b.hits - a.hits);
-        const primary = scored[0] ? scored[0].rec : withImg[(dayIndex - 1) % withImg.length];
+        const primary = scored[0]?.hits > 0 ? scored[0].rec : null;
         return primary ? [primary] : [];
       }
 
       function buildStructuredReviewSheet(fullText, dayIndex, totalDays) {
-        const topic = getCleanTopicName(fullText, dayIndex);
-        const secondary =
-          totalDays > 1
-            ? getCleanTopicName(fullText, (dayIndex % Math.max(2, totalDays)) + 1)
-            : "Practice & Recall";
-
         const sentences = extractCleanSentences(fullText);
-        const concepts = [];
-        const takeaways = [];
-
-        if (sentences.length) {
-          const start = ((dayIndex - 1) * 2) % sentences.length;
-          for (let i = 0; i < Math.min(2, sentences.length); i++) {
-            concepts.push(sentences[(start + i) % sentences.length]);
-          }
-          for (let i = 2; i < Math.min(4, sentences.length); i++) {
-            const s = sentences[(start + i) % sentences.length];
-            if (!concepts.includes(s)) takeaways.push(s);
+        const cleanText = fullText.replace(/^---\s*.*?\s*---$/gm, "\n").replace(/\s+/g, " ");
+        const stopWords = new Set(("about after again also another because before being between both could does each from have into its more most other over same some than that their them then there these they this through under very what when where which while with would your will upon").split(" "));
+        const wordCounts = new Map();
+        cleanText.toLowerCase().match(/[a-z][a-z-]{3,}/g)?.forEach((word) => {
+          if (!stopWords.has(word)) wordCounts.set(word, (wordCounts.get(word) || 0) + 1);
+        });
+        const keywords = [...wordCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([word]) => word);
+        const headings = [...new Set(fullText.split(/\n/)
+          .map((rawLine) => {
+            const raw = rawLine.trim();
+            return { text: raw.replace(/^#+\s*/, "").replace(/:$/, ""), marked: /^#+\s/.test(raw), colon: /:$/.test(raw) };
+          })
+          .filter((item) => item.text.length >= 3 && item.text.length <= 68 &&
+            (item.marked || item.colon || (item.text === item.text.toUpperCase() && /[A-Z]/.test(item.text))) &&
+            !isNoiseLine(item.text))
+          .map((item) => item.text))];
+        const customTopic = document.getElementById("topic-input")?.value.trim();
+        const dayCount = Math.max(1, totalDays - 1);
+        const chunkSize = Math.max(1, Math.ceil(sentences.length / dayCount));
+        let selected = [];
+        if (dayIndex < totalDays) {
+          const start = (dayIndex - 1) * chunkSize;
+          selected = sentences.slice(start, start + chunkSize);
+        } else {
+          const sampleCount = Math.min(totalDays === 1 ? sentences.length : 12, sentences.length);
+          for (let i = 0; i < sampleCount; i++) {
+            const index = sampleCount === 1 ? 0 : Math.round(i * (sentences.length - 1) / (sampleCount - 1));
+            selected.push(sentences[index]);
           }
         }
-
-        if (!concepts.length) {
-          concepts.push(`Review how ${topic} behaves across repeating intervals or key cases.`);
+        if (!selected.length && sentences.length && dayIndex < totalDays) {
+          selected = [sentences[(dayIndex - 1) % sentences.length]];
         }
+        const uniqueSelected = [...new Set(selected)];
+        const localCounts = new Map();
+        (uniqueSelected.join(" ").toLowerCase().match(/[a-z][a-z-]{3,}/g) || []).forEach((word) => {
+          if (!stopWords.has(word)) localCounts.set(word, (localCounts.get(word) || 0) + 1);
+        });
+        const localKeywords = [...localCounts.entries()].sort((a, b) => b[1] - a[1]).map(([word]) => word);
+        const inferredTopic = localKeywords.slice(0, 2).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" & ") ||
+          keywords.slice(0, 2).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" & ") || "Core Concepts";
+        const topic = dayIndex === totalDays ? "Cumulative Review" : headings[dayIndex - 1] || (customTopic ? customTopic + " · " + inferredTopic : inferredTopic);
+        const concepts = uniqueSelected;
+        const takeaways = uniqueSelected.slice(0, 4).map(point => "Recall without notes: " + point);
+        if (!concepts.length) concepts.push("Your notes do not contain enough complete text to extract review points. Add headings, definitions, or examples.");
         if (!takeaways.length) {
-          takeaways.push(`Practice identifying key values, patterns, and units for ${topic}.`);
-          takeaways.push(`Double-check common mistakes before moving to the checkpoint quiz.`);
+          takeaways.push("Use active recall: explain the main ideas without looking, then check your notes for gaps.");
+          takeaways.push("Revisit any terms, examples, or steps that were difficult to explain.");
         }
-
-        return {
-          topic,
-          secondary,
-          concepts,
-          takeaways,
-          images: findRelevantPageImages(topic, dayIndex)
-        };
+        const secondary = dayIndex === totalDays ? "Mixed Practice" : headings[dayIndex] || (keywords[2] ? keywords[2].charAt(0).toUpperCase() + keywords[2].slice(1) : "Recall & Practice");
+        const checkpointNotes = (dayIndex === totalDays ? fullText : uniqueSelected.join("\n")).trim();
+        return { topic, secondary, concepts, takeaways, checkpointNotes, images: findRelevantPageImages(topic, dayIndex) };
       }
 
       function renderCompiledHtml(sheet, dayTitle) {
@@ -605,21 +1154,58 @@
         }
       }
 
+      const focusToggle = document.getElementById("plan-focus");
+      const focusStatus = document.getElementById("plan-focus-status");
+      focusToggle.onchange = () => {
+        focusStatus.hidden = false;
+        focusStatus.textContent = focusToggle.checked
+          ? "Build your plan to match notes with recent results. Rebuild after new quizzes to update unfinished days. No extra time or credits."
+          : "Rebuild to use the standard recall activities.";
+      };
       if (buildPlanBtn) {
-        buildPlanBtn.addEventListener("click", () => {
+        buildPlanBtn.addEventListener("click", async () => {
           const examDateVal = document.getElementById("exam-date")?.value;
           const minutes = Number(document.getElementById("daily-minutes")?.value || 30);
           const qCount = Number(document.getElementById("checkpoint-count")?.value || 5);
           const notesText = getEffectiveNotesText();
 
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
+          if (notesText.length < 40) {
+            if (planFileStatus) planFileStatus.textContent = "Add a few paragraphs of notes or several clear topic points before building a study plan.";
+            return;
+          }
 
-          let daysLeft = 5;
+          if (!planLoaded) {
+            buildPlanBtn.disabled = true;
+            try {
+              const cloud = await window.estudiosoCloud.getPlan();
+              if (STORAGE_KEY !== window.estudiosoStorageKey("noteToQuizPlanProgressV6")) return;
+              if (cloud && typeof cloud === "object" && !Array.isArray(cloud)) savedProgress = cloud;
+              planLoaded = true;
+            } catch (error) {
+              if (planFileStatus) planFileStatus.textContent = "Could not load cloud progress: " + error.message;
+              return;
+            } finally { buildPlanBtn.disabled = false; }
+          }
+          const todayDate = new Date();
+          const todayISO = todayDate.getFullYear() + "-" + String(todayDate.getMonth()+1).padStart(2,"0") + "-" + String(todayDate.getDate()).padStart(2,"0");
+          if (examDateVal && examDateVal < todayISO) {
+            if (planFileStatus) planFileStatus.textContent = "Choose today or a future exam date.";
+            return;
+          }
+          const bytes = new TextEncoder().encode(notesText);
+          const digest = await crypto.subtle.digest("SHA-256",bytes);
+          if (STORAGE_KEY !== window.estudiosoStorageKey("noteToQuizPlanProgressV6")) return;
+          const planKey = (examDateVal || "unscheduled") + ":" + Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+          if (savedProgress._planKey !== planKey) {
+            savedProgress = { _planKey: planKey };
+            persistProgress();
+          }
+
+                    let daysLeft = 5;
           if (examDateVal) {
-            const target = new Date(examDateVal + "T00:00:00");
-            const diff = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+            const diff = Math.round((Date.parse(examDateVal+"T00:00:00Z") - Date.parse(todayISO+"T00:00:00Z")) / 86400000);
             daysLeft = Math.max(1, Math.min(21, diff));
+            if (diff > 21 && planFileStatus) planFileStatus.textContent = "This plan covers the first 21 days; rebuild closer to your exam for the remaining days.";
           }
 
           const headerBar = document.getElementById("plan-header-bar");
@@ -641,6 +1227,9 @@
           const recallMin = Math.max(5, Math.round(minutes * 0.3));
           const quizMin = Math.max(5, minutes - readMin - recallMin);
 
+          focusStatus.hidden = !focusToggle.checked;
+          const recallDays = focusToggle.checked && window.estudiosoRecallSchedule
+            ? window.estudiosoRecallSchedule(notesText, daysLeft, savedProgress) : [];
           let activeDay = 1;
 
           function selectDay(dayNum) {
@@ -662,6 +1251,7 @@
             };
             savedProgress[d] = dayState;
 
+            const focus = recallDays[d - 1];
             const sheet = buildStructuredReviewSheet(notesText, d, daysLeft);
             const isLast = d === daysLeft;
             const dayTitle = isLast
@@ -672,7 +1262,7 @@
             dayBtn.type = "button";
             dayBtn.className = `day-tab-btn${d === 1 ? " active" : ""}${dayState.done ? " done-pill" : ""}`;
             dayBtn.dataset.day = String(d);
-            dayBtn.textContent = `Day ${d}${isLast ? " (Exam)" : ""}`;
+            dayBtn.textContent = `Day ${d}${isLast ? " (Review)" : ""}`;
             dayBtn.addEventListener("click", () => selectDay(d));
             dayButtonsBar.appendChild(dayBtn);
 
@@ -697,7 +1287,7 @@
                 </div>
                 <div class="session-block">
                   <strong>2. Recall (${recallMin}m)</strong>
-                  <span>Write 3 takeaways</span>
+                  <span style="overflow-wrap:anywhere">${focus ? escapeHtml(focus.topic) : "Write 3 takeaways"}</span>
                 </div>
                 <div class="session-block">
                   <strong>3. Quiz (${quizMin}m)</strong>
@@ -705,10 +1295,11 @@
                 </div>
               </div>
 
+              ${focus ? '<p class="ap-day" style="overflow-wrap:anywhere"><strong>Recall practice · ' + recallMin + ' min</strong><br>' + escapeHtml(focus.prompt) + '</p>' : ""}
               <div class="day-toolbar">
                 <button type="button" class="small-btn compile-notes-btn">Compile Review Notes</button>
                 <button type="button" class="secondary-btn small-btn takeaways-btn">3 Takeaways Spot</button>
-                <button type="button" class="secondary-btn small-btn quiz-now-btn">Start ${qCount}-Q Quiz</button>
+                <button type="button" class="secondary-btn small-btn quiz-now-btn">Prepare ${qCount}-Q Quiz</button>
                 <button type="button" class="secondary-btn small-btn done-btn">${dayState.done ? "Completed" : "Mark Day Done"}</button>
               </div>
 
@@ -780,14 +1371,11 @@
             });
 
             panel.querySelector(".quiz-now-btn").addEventListener("click", () => {
-              const topicInput = document.getElementById("topic-input");
-              const countSelect = document.getElementById("question-count");
-              const genBtn = document.getElementById("generate-btn");
-              if (topicInput) topicInput.value = dayTitle;
-              if (countSelect) countSelect.value = String(qCount);
-              if (quizNotesInput && notesText) quizNotesInput.value = notesText;
-              openTab("quiz-tab");
-              if (genBtn) genBtn.click();
+              if (typeof window.estudiosoPrepareCheckpoint !== "function") {
+                if(planFileStatus)planFileStatus.textContent="Quiz workspace unavailable. Refresh and try again.";
+                return;
+              }
+              window.estudiosoPrepareCheckpoint({title:dayTitle,notes:sheet.checkpointNotes,count:qCount});
             });
 
             panel.querySelector(".done-btn").addEventListener("click", (e) => {
@@ -804,10 +1392,11 @@
 
           selectDay(activeDay);
           updateProgressBar(daysLeft);
+          persistProgress();
         });
       }
     })();
   </script>
-  <script type="module" src="app.js"></script>
+  <script src="app.js" defer></script>
 </body>
 </html>
