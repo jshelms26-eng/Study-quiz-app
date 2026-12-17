@@ -25,6 +25,9 @@
     if (fc) fc.textContent = creditStatus ? creditStatus.flashcardCost + " credits per deck · " + creditStatus.remaining + " remaining" : "Credit balance unavailable. Refresh balance in Quiz Generator.";
     const sum = $("sum-cost");
     if (sum) sum.textContent = creditStatus ? creditStatus.summaryCost + " credits per guide · " + creditStatus.remaining + " remaining" : "Credit balance unavailable. Refresh balance in Quiz Generator.";
+    const tc = $("tutor-cost");
+    if (tc) tc.textContent = !creditStatus ? "Credit balance unavailable — refresh to retry." : !creditStatus.tutorAvailable ? "AI Tutor is not enabled yet." : creditStatus.tutorCost + " credits per response · " + creditStatus.remaining + " remaining";
+    if ($("tutor-send")) $("tutor-send").disabled = !creditStatus?.tutorAvailable || creditStatus.remaining < creditStatus.tutorCost || $("tutor-form")?.dataset.busy === "true";
     if (!node) return;
     const cost = creditStatus?.quizCosts?.[Number(els.count?.value)];
     node.textContent = Number.isInteger(cost)
@@ -58,7 +61,7 @@
       const {credits: c} = await response.json();
       if (!c || !["free","plus","pro"].includes(c.tier) || !Number.isSafeInteger(c.allowance) || c.allowance <= 0 ||
           !Number.isSafeInteger(c.remaining) || c.remaining < 0 || c.remaining > c.allowance ||
-          !Number.isSafeInteger(c.summaryCost) || c.summaryCost <= 0 || !Number.isSafeInteger(c.flashcardCost) || c.flashcardCost <= 0 || !Number.isFinite(Date.parse(c.resetAt)) || ![5,8,10,20].every(n => Number.isSafeInteger(c.quizCosts?.[n]) && c.quizCosts[n] > 0)) throw new Error("Invalid balance");
+          typeof c.tutorAvailable !== "boolean" || !Number.isSafeInteger(c.tutorCost) || c.tutorCost <= 0 || !Number.isSafeInteger(c.summaryCost) || c.summaryCost <= 0 || !Number.isSafeInteger(c.flashcardCost) || c.flashcardCost <= 0 || !Number.isFinite(Date.parse(c.resetAt)) || ![5,8,10,20].every(n => Number.isSafeInteger(c.quizCosts?.[n]) && c.quizCosts[n] > 0)) throw new Error("Invalid balance");
       if (request !== creditRequest || !ownsStorage()) return;
       creditStatus = c; renderCreditStatus();
     } catch {
@@ -438,6 +441,65 @@
     }catch(error){sumStatus(error.message||"Unable to generate study guide.");}
     finally{guideBusy=false;$("sum-generate").disabled=false;if(ownsStorage())void refreshCredits();}
   };
+
+  // Tutor history is intentionally held in memory only; no automatic cloud storage.
+  let tutorHistory=[],tutorBusy=false;
+  const tutorStatus=message=>{$("tutor-status").textContent=message;};
+  function renderTutor(){
+    const root=$("tutor-chat");root.replaceChildren();
+    if(!ownsStorage()||!tutorHistory.length){
+      const p=document.createElement("p");p.className="credit-muted";p.textContent="Ask a question about a school subject to get started.";root.append(p);return;
+    }
+    for(const turn of tutorHistory){
+      const box=document.createElement("div"),label=document.createElement("strong"),p=document.createElement("p");
+      box.className="tutor-turn "+(turn.role==="student"?"student":"assistant");
+      label.textContent=turn.role==="student"?"You":"AI Tutor";p.textContent=turn.text;
+      box.append(label,p);root.append(box);
+    }
+    root.scrollTop=root.scrollHeight;
+  }
+  $("tutor-import").onclick=()=>{
+    if(tutorBusy)return;
+    $("tutor-notes").value=els.notes.value.slice(0,12000);
+    tutorStatus(els.notes.value.length>12000?"Imported the first 12,000 characters. Review the selected notes.":"Copied notes from Quiz Generator.");
+  };
+  $("tutor-refresh").onclick=()=>void refreshCredits();
+  $("tutor-clear").onclick=()=>{
+    if(tutorBusy||!ownsStorage()||!confirm("Clear this conversation? It is not saved to your account."))return;
+    tutorHistory=[];$("tutor-question").value="";$("tutor-notes").value="";renderTutor();tutorStatus("Started a new conversation.");
+  };
+  $("tutor-copy").onclick=async()=>{
+    if(!ownsStorage()||!tutorHistory.length)return;
+    const text=tutorHistory.map(t=>(t.role==="student"?"You: ":"AI Tutor: ")+t.text).join("\n\n");
+    try{await navigator.clipboard.writeText(text);tutorStatus("Conversation copied.");}catch{tutorStatus("Clipboard unavailable.");}
+  };
+  document.querySelector('[data-tab="tutor-tab"]')?.addEventListener("click",()=>{if(!creditStatus)void refreshCredits();});
+  $("tutor-form").addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(tutorBusy||!ownsStorage())return;
+    const question=$("tutor-question").value.trim(),notes=$("tutor-notes").value.trim(),mode=$("tutor-mode").value;
+    if(!question||question.length>1500||notes.length>12000||!["explain","guide","example"].includes(mode)){tutorStatus("Enter a question up to 1,500 characters and valid study context.");return;}
+    tutorBusy=true;$("tutor-form").dataset.busy="true";$("tutor-question").disabled=true;$("tutor-notes").disabled=true;$("tutor-mode").disabled=true;$("tutor-send").disabled=true;$("tutor-clear").disabled=true;
+    try{
+      if(!creditStatus||Date.parse(creditStatus.resetAt)<=Date.now())await refreshCredits();
+      if(!creditStatus)throw new Error("Credit balance unavailable. Refresh and try again.");
+      if(!creditStatus.tutorAvailable)throw new Error("AI Tutor is not enabled yet.");
+      if(creditStatus.remaining<creditStatus.tutorCost)throw new Error("Not enough credits for a tutor response.");
+      tutorStatus("Preparing an explanation…");
+      const response=await signedQuizRequest({action:"tutor",question,notes,mode,history:tutorHistory.slice(-6),requestId:crypto.randomUUID()});
+      const result=await response.json();
+      if(!response.ok)throw new Error(typeof result?.error==="string"?result.error:"Tutor service unavailable.");
+      if(typeof result.answer!=="string"||!result.answer.trim()||result.answer.length>3000||!ownsStorage())throw new Error("No usable response or session expired.");
+      tutorHistory.push({role:"student",text:question},{role:"tutor",text:result.answer.trim()});
+      // Keep the visible session bounded as well as the provider context.
+      if(tutorHistory.length>100)tutorHistory=tutorHistory.slice(-100);
+      $("tutor-question").value="";renderTutor();tutorStatus("Response received.");
+    }catch(error){tutorStatus(error.message||"Unable to get a tutor response.");}
+    finally{
+      tutorBusy=false;$("tutor-form").dataset.busy="false";$("tutor-question").disabled=false;$("tutor-notes").disabled=false;$("tutor-mode").disabled=false;$("tutor-clear").disabled=false;
+      if(ownsStorage())void refreshCredits();else updateCreditPreview();
+    }
+  });
 
   async function requestQuestions(notes, count, type, difficulty) {
     if (!creditStatus || Date.parse(creditStatus.resetAt) <= Date.now()) await refreshCredits();
