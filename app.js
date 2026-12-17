@@ -275,7 +275,7 @@
       if (!deck || !ownsStorage()) return;
       const card=deck.cards[deckIndex];
       if (known) mastered.add(card); else mastered.delete(card);
-      moveCard(1);
+      if(deckIndex===deck.cards.length-1){flipped=false;renderCard();fcStatus(mastered.size===deck.cards.length?"All cards marked as known. Shuffle for another review.":"End of deck. Review the remaining cards or shuffle.");}else moveCard(1);
     });
   }
   async function loadDecks() {
@@ -302,7 +302,7 @@
         const row=document.createElement("div"), name=document.createElement("span"), study=document.createElement("button"), remove=document.createElement("button");
         row.className="fc-deck"; name.textContent=d.title+" · "+d.cards.length+" cards";
         study.type=remove.type="button"; study.textContent="Study"; remove.textContent="Delete"; remove.className="secondary-btn";
-        study.onclick=()=>{if (!deckBusy && ownsStorage()) {openDeck(d,true); fcStatus("Opened saved deck. No credits used.");}};
+        study.onclick=()=>{if (!deckBusy && ownsStorage()) {if(deck&&!deckSaved&&!confirm("Replace your unsaved deck?"))return;openDeck({...d,cards:d.cards.map(c=>({...c}))},true); fcStatus("Opened saved deck. No credits used.");}};
         remove.onclick=async()=>{
           if (deckBusy || !ownsStorage() || !confirm("Delete this saved deck?")) return;
           remove.disabled=true;
@@ -327,7 +327,7 @@
     catch {fcStatus("Deck not saved yet. Retry without generating again.");}
     finally {deckBusy=false;$("fc-save").disabled=false;}
   };
-  $("fc-copy-notes").onclick=()=>{$("fc-notes").value=els.notes.value.slice(0,24000);fcStatus("Copied notes from Quiz Generator.");};
+  $("fc-copy-notes").onclick=()=>{$("fc-notes").value=els.notes.value.slice(0,24000);fcStatus(els.notes.value.length>24000?"Copied the first 24,000 characters. Review the selected notes.":"Copied notes from Quiz Generator.");};
   $("fc-reload").onclick=()=>void loadDecks();
   document.querySelector('[data-tab="flashcards-tab"]')?.addEventListener("click",()=>{void loadDecks(); if (!creditStatus) void refreshCredits();});
   $("fc-generate").onclick=async()=>{
@@ -414,7 +414,7 @@
     if(guide===current&&ownsStorage()){guideSaved=true;renderGuide();}
     await loadGuides();
   }
-  $("sum-copy-notes").onclick=()=>{$("sum-notes").value=els.notes.value.slice(0,24000);sumStatus("Copied notes from Quiz Generator.");};
+  $("sum-copy-notes").onclick=()=>{$("sum-notes").value=els.notes.value.slice(0,24000);sumStatus(els.notes.value.length>24000?"Copied the first 24,000 characters. Review the selected notes.":"Copied notes from Quiz Generator.");};
   $("sum-reload").onclick=()=>void loadGuides();
   document.querySelector('[data-tab="summary-tab"]')?.addEventListener("click",()=>{void loadGuides();if(!creditStatus)void refreshCredits();});
   $("sum-copy").onclick=async()=>{const text=guideText();if(!text)return;try{await navigator.clipboard.writeText(text);sumStatus("Study guide copied.");}catch{sumStatus("Copy unavailable. Use Download text instead.");}};
@@ -505,7 +505,7 @@
     if (!creditStatus || Date.parse(creditStatus.resetAt) <= Date.now()) await refreshCredits();
     if (!creditStatus) throw new Error("Credit balance is unavailable. Refresh and try again.");
     if (creditStatus.remaining < creditStatus.quizCosts[count]) throw new Error("Not enough AI credits for this quiz.");
-    const response = await signedQuizRequest({action: "quiz", notes: notes.slice(0, 24000), count, type, difficulty, requestId: crypto.randomUUID()});
+    const response = await signedQuizRequest({action: "quiz", notes, count, type, difficulty, requestId: crypto.randomUUID()});
     let parsed;
     try { parsed = await response.json(); } catch (_) { throw new Error("Invalid quiz service response."); }
     if (!response.ok) throw new Error(typeof parsed?.error === "string" ? parsed.error : "Quiz service error (" + response.status + ").");
@@ -595,7 +595,7 @@
     state.answered = true;
     const correct = selected === question.answer;
     if (correct) state.score++;
-    else state.missed.push(question);
+    else state.missed.push({...question, selected});
     [...els.options.querySelectorAll("button")].forEach((button) => {
       button.disabled = true;
       if (button.textContent === question.answer) button.classList.add("correct");
@@ -626,7 +626,10 @@
       const list = document.createElement("ul");
       state.missed.forEach((q) => {
         const item = document.createElement("li");
-        item.textContent = q.question;
+        const prompt = document.createElement("strong"); prompt.textContent = q.question;
+        const answer = document.createElement("p"); answer.textContent = "Your answer: " + (q.selected || "—") + " · Correct answer: " + q.answer;
+        const explanation = document.createElement("p"); explanation.textContent = q.explanation;
+        item.append(prompt, answer, explanation);
         list.appendChild(item);
       });
       review.append(heading, list);
@@ -651,14 +654,21 @@
 
   if (els.generate) els.generate.addEventListener("click", async () => {
     const notes = (els.notes.value || "").trim();
+    if (notes.length > 24000) {
+      setStatus("Your notes exceed 24,000 characters. Split them into focused topics so no content is silently discarded.", "error");
+      els.notes.focus();
+      return;
+    }
     if (notes.length < 80) {
       setStatus("Add a little more detail first (at least a few complete notes or definitions).", "error");
       els.notes.focus();
       return;
     }
     const count = Number(els.count.value) || 5;
+    if (els.generate.disabled) return;
     const type = els.type.value;
     const difficulty = els.difficulty.value;
+    const title = els.topic.value.trim() || "Study session";
     els.generate.disabled = true;
     setStatus("Building questions from your notes…", "info");
     try {
@@ -669,7 +679,7 @@
       } else {
         setStatus("Your practice quiz is ready.", "success");
       }
-      try { await saveQuiz(els.topic.value.trim() || "Study session", questions, difficulty); }
+      try { await saveQuiz(title, questions, difficulty); }
       catch (error) { setStatus("Quiz generated but not saved to cloud: "+error.message,"warning"); }
       if (ownsStorage()) startQuiz(questions);
     } catch (error) {
