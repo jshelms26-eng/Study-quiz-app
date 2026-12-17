@@ -4,8 +4,8 @@ import {ALLOWANCES, COSTS, quoteQuiz, monthKey, creditSummary, quizDebit} from '
 const now = new Date('2026-12-31T23:59:59Z');
 test('monthly allowances and feature prices', () => {
   assert.deepEqual(ALLOWANCES, {free: 50, plus: 500, pro: 2000});
-  assert.deepEqual(COSTS, {flashcards: 6, summary: 6, studyPlan: 10, tutor: 3, practiceExam: 20});
-  assert.deepEqual([5, 8, 10, 20].map(quoteQuiz), [5, 8, 8, 15]);
+  assert.deepEqual(COSTS, {flashcards: 4, summary: 4, studyPlan: 6, tutor: 2, practiceExam: 10});
+  assert.deepEqual([5, 8, 10, 20].map(quoteQuiz), [2, 4, 5, 8]);
 });
 test('reject unsupported quiz sizes', () => {
   for (const value of [0, 1, 100, '5', 5.5, null]) assert.throws(() => quoteQuiz(value), RangeError);
@@ -26,14 +26,14 @@ test('atomic debit is capped and tied to the verified subject and month', () => 
   assert.equal(check.ConditionCheck.ExpressionAttributeValues[':tier'].S, 'plus');
   assert.equal(debit.Update.Key.recordType.S, 'BALANCE#2026-12');
   assert.equal(debit.Update.Key.userId.S, 'test-sub');
-  assert.equal(debit.Update.ExpressionAttributeValues[':cost'].N, '15');
-  assert.equal(debit.Update.ExpressionAttributeValues[':max'].N, '485');
+  assert.equal(debit.Update.ExpressionAttributeValues[':cost'].N, '8');
+  assert.equal(debit.Update.ExpressionAttributeValues[':max'].N, '492');
   assert.match(debit.Update.ConditionExpression, /#used <= :max/);
 });
 test('missing account receives free allowance only while account is absent', () => {
   const [check, debit] = quizDebit({userId: 'test-sub', accountTier: null, count: 5, now}).TransactItems;
   assert.equal(check.ConditionCheck.ConditionExpression, 'attribute_not_exists(userId)');
-  assert.equal(debit.Update.ExpressionAttributeValues[':max'].N, '45');
+  assert.equal(debit.Update.ExpressionAttributeValues[':max'].N, '48');
   assert.throws(() => quizDebit({userId: '', accountTier: null, count: 5}), TypeError);
   assert.throws(() => quizDebit({userId: 'test-sub', count: 5}), RangeError);
 });
