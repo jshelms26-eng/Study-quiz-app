@@ -15,7 +15,7 @@ def main():
     args = parser.parse_args()
     backend = Path(__file__).resolve().parents[1] / "backend"
     sources = {name: (backend / name).read_bytes() for name in ("index.mjs", "credits.mjs")}
-    subprocess.run([args.node, "--test", "--test-reporter=spec", "auth.test.mjs", "credits.test.mjs"],
+    subprocess.run([args.node, "--test", "--test-reporter=spec", "auth.test.mjs", "credits.test.mjs", "../ops/analytics.test.mjs"],
                    cwd=backend, check=True)
     if any((backend / name).read_bytes() != content for name, content in sources.items()):
         raise SystemExit("The source changed during testing. Run the checks again.")
