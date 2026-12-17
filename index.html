@@ -45,6 +45,18 @@
 .credit-overview summary { cursor:pointer; font-size:.9rem; }
 .credit-overview progress { width:100%; accent-color:#4b8be5; }
 </style>
+<style>
+.fc-card { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; width:100%; min-height:220px; padding:24px; border-radius:16px; white-space:normal; overflow-wrap:anywhere; }
+.fc-card[aria-pressed="true"] { background:#174a73; color:white; }
+.fc-side,.fc-hint { font-size:.8rem; font-weight:400; }
+.fc-text { font-size:1.2rem; line-height:1.5; }
+.fc-controls { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+.fc-controls button { flex:1 1 110px; }
+.fc-deck { display:flex; flex-wrap:wrap; align-items:center; gap:8px; border-bottom:1px solid currentColor; padding:10px 0; }
+.fc-deck span { flex:1 1 150px; overflow-wrap:anywhere; }
+.fc-deck button { width:auto; }
+#fc-study[hidden],#fc-save[hidden] { display:none !important; }
+</style>
 </head>
 <body>
   <div class="app-shell">
@@ -60,6 +72,9 @@
         </button>
         <button class="nav-btn" type="button" data-tab="plan-tab" role="tab" aria-selected="false">
           <span class="nav-label">Study Plan</span>
+        </button>
+        <button class="nav-btn" type="button" data-tab="flashcards-tab" role="tab" aria-selected="false">
+          <span class="nav-label">Flashcards</span>
         </button>
       </nav>
 
@@ -141,8 +156,8 @@ if (params.has("code") || params.has("error")) {
             <button type="button" id="credit-refresh" class="secondary-btn small-btn">Refresh balance</button>
             <div class="credit-plans"><span>Free <strong>50</strong></span><span>Plus <strong>500</strong></span><span>Pro <strong>2,000</strong></span></div>
             <p class="credit-muted">Monthly plan allowances · Resets on the first of each month (UTC).</p>
-            <details><summary>AI feature costs (future features shown for reference)</summary>
-              <dl class="credit-prices"><dt>5-question quiz</dt><dd>2</dd><dt>8-question quiz</dt><dd>4</dd><dt>10-question quiz</dt><dd>5</dd><dt>20-question quiz (planned)</dt><dd>8</dd><dt>Flashcards</dt><dd>4</dd><dt>Note summary</dt><dd>4</dd><dt>AI study plan</dt><dd>6</dd><dt>AI tutor message</dt><dd>2</dd><dt>Practice exam</dt><dd>10</dd><dt>Saved quiz retakes</dt><dd>Free</dd></dl>
+            <details><summary>AI feature costs (including planned features)</summary>
+              <dl class="credit-prices"><dt>5-question quiz</dt><dd>2</dd><dt>8-question quiz</dt><dd>4</dd><dt>10-question quiz</dt><dd>5</dd><dt>20-question quiz (planned)</dt><dd>8</dd><dt>Flashcards (10–20 cards)</dt><dd>4</dd><dt>Note summary</dt><dd>4</dd><dt>AI study plan</dt><dd>6</dd><dt>AI tutor message</dt><dd>2</dd><dt>Practice exam</dt><dd>10</dd><dt>Saved quiz retakes</dt><dd>Free</dd></dl>
             </details>
           </section>
 
@@ -270,6 +285,46 @@ if (params.has("code") || params.has("error")) {
 
           <div id="day-buttons-bar" class="day-tabs"></div>
           <div id="study-plan-timeline" class="plan-timeline"></div>
+        </div>
+      </section>
+      <section id="flashcards-tab" class="tab-panel">
+        <div class="container">
+          <h1>AI Flashcards</h1>
+          <p class="subtitle">Turn class notes into active-recall study cards.</p>
+          <label for="fc-title">Deck name</label>
+          <input id="fc-title" type="text" maxlength="100" placeholder="e.g. Biology — Cell Structure">
+          <label for="fc-count">Number of cards</label>
+          <select id="fc-count"><option>10</option><option selected>15</option><option>20</option></select>
+          <label for="fc-notes">Class notes</label>
+          <textarea id="fc-notes" maxlength="24000" placeholder="Paste your class notes here…"></textarea>
+          <button id="fc-copy-notes" type="button" class="secondary-btn">Use notes from Quiz Generator</button>
+          <p id="fc-cost" class="credit-muted" aria-live="polite">Checking credit balance…</p>
+          <button id="fc-generate" type="button">Generate flashcards</button>
+          <p id="fc-status" role="status"></p>
+          <section id="fc-study" hidden aria-labelledby="fc-study-title">
+            <h2 id="fc-study-title">Study deck</h2>
+            <p id="fc-progress" aria-live="polite"></p>
+            <button id="fc-card" class="fc-card" type="button" aria-label="Reveal answer">
+              <span id="fc-side" class="fc-side">Question</span>
+              <span id="fc-text" class="fc-text"></span>
+              <span class="fc-hint">Click to flip</span>
+            </button>
+            <div class="fc-controls">
+              <button id="fc-prev" type="button" class="secondary-btn">Previous</button>
+              <button id="fc-next" type="button" class="secondary-btn">Next</button>
+              <button id="fc-shuffle" type="button" class="secondary-btn">Shuffle</button>
+            </div>
+            <div class="fc-controls">
+              <button id="fc-review" type="button" class="secondary-btn">Review again</button>
+              <button id="fc-known" type="button">Got it</button>
+            </div>
+            <p id="fc-mastery" aria-live="polite"></p>
+            <button id="fc-save" type="button" class="secondary-btn" hidden>Retry saving deck</button>
+          </section>
+          <hr>
+          <h3>Saved decks</h3>
+          <button id="fc-reload" type="button" class="secondary-btn small-btn">Refresh saved decks</button>
+          <div id="fc-saved" aria-live="polite"></div>
         </div>
       </section>
     </main>
