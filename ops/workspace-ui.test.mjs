@@ -34,3 +34,28 @@ test("dashboard uses measured first attempts, weighted accuracy and sufficient r
   assert.equal(summary([],now).accuracy,null);
   assert.equal(summary([r[1]],now).priority,null);
 });
+test("review timing and streaks follow local calendar days",()=>{
+  const fns=a.slice(a.indexOf("  function nextReview("),a.indexOf("  const dailyKey="));
+  const date=a.slice(a.indexOf("  function localDate("),a.indexOf("\n",a.indexOf("  function localDate(")));
+  const {nextReview,localDay,dayRun}=new Function(fns+date+"\nreturn {nextReview,localDay,dayRun}")();
+  const now=new Date(2026,11,31,23,59).getTime();
+  let last=null;
+  for(const days of [1,3,7,14,30,60,60]){
+    last=nextReview(last,true,now);
+    assert.equal(localDay(0,last.due),localDay(days,now));
+  }
+  assert.deepEqual(nextReview(last,false,now),{step:0,due:now+600000});
+  const history={"2026-12-29":[1],"2026-12-30":[1]};
+  assert.equal(dayRun(history,now),2);
+  history["2026-12-31"]=[1,2];
+  assert.equal(dayRun(history,now),3);
+  assert.equal(dayRun(history,new Date(2027,0,2).getTime()),0);
+});
+test("Knovi sign-in card is reversible and needs no service",()=>{
+  assert.ok(h.includes("<title>Knovi | Study workspace</title>"));
+  const answer={hidden:true},button={setAttribute(k,v){this[k]=v;}};
+  const script=h.slice(h.indexOf('      const reveal=document.getElementById("sample-reveal")'),h.indexOf("      function openTab("));
+  new Function("document",script)({getElementById:id=>id==="sample-reveal"?button:answer});
+  button.onclick();assert.equal(answer.hidden,false);assert.equal(button["aria-expanded"],"true");
+  button.onclick();assert.equal(answer.hidden,true);assert.equal(button["aria-expanded"],"false");
+});

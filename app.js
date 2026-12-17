@@ -204,7 +204,7 @@
   async function signedAwsRequest(payload, service = "lambda", action = "") {
     let session;
     try { session = JSON.parse(sessionStorage.getItem("estudioso.session")); } catch {}
-    if (!session?.idToken || session.expires <= Date.now()) throw new Error("Sign in to Estudioso before generating a quiz.");
+    if (!session?.idToken || session.expires <= Date.now()) throw new Error("Sign in to Knovi before generating a quiz.");
     const region = "us-east-2";
     const logins = {"cognito-idp.us-east-2.amazonaws.com/us-east-2_cdV52773x": session.idToken};
     async function identityCall(action, data) {
@@ -432,6 +432,127 @@
   $("analytics-more").onclick=()=>{performanceVisible+=15;renderPerformance();};
   document.querySelector('[data-tab="analytics-tab"]')?.addEventListener("click",()=>void loadPerformance());
 
+  // Device-only practice state. Review records use stable deck positions across shuffles.
+  function nextReview(previous, known, now) {
+    if (!known) return {step:0, due:now+600000};
+    const step = Math.min(6, (previous?.step || 0) + 1);
+    const due = new Date(now);
+    due.setDate(due.getDate()+[0,1,3,7,14,30,60][step]);
+    due.setHours(0,0,0,0);
+    return {step,due:due.getTime()};
+  }
+  function localDay(offset=0, now=Date.now()) {
+    const d=new Date(now);
+    d.setDate(d.getDate()+offset);
+    return localDate(d);
+  }
+  function dayRun(days, now=Date.now()) {
+    const start=days[localDay(0,now)]?.length ? 0 : 1;
+    let count=0;
+    while(days[localDay(-start-count,now)]?.length) count++;
+    return count;
+  }
+  const dailyKey=STORAGE_KEY+".daily.v1";
+  let daily={days:{},schedule:{},exams:[],goal:10,focus:25,rest:5};
+  try {
+    const prior=ownsStorage() && JSON.parse(localStorage.getItem(dailyKey));
+    if (prior?.days && prior.schedule && Array.isArray(prior.exams)) daily={...daily,...prior};
+  } catch {}
+  function saveDaily(){
+    if (!ownsStorage()) return;
+    try {localStorage.setItem(dailyKey,JSON.stringify(daily));}
+    catch {$("device-warning").hidden=false;$("device-warning").textContent="Device storage unavailable. Changes will last for this page only.";}
+  }
+  function markReview(id) {
+    if(!ownsStorage())return;
+    const ids=daily.days[localDay()]??=[];
+    if(!ids.includes(id))ids.push(id);
+    for(const key of Object.keys(daily.days))if(key<localDay(-30))daily.days[key]=[1];
+    saveDaily();renderToday();
+  }
+  function dueCards(now=Date.now()){
+    return Object.values(daily.schedule).filter(x=>x.due<=now).length;
+  }
+  function renderToday(){
+    if(!ownsStorage())return;
+    $("today-date").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
+    const count=daily.days[localDay()]?.length||0;
+    $("daily-count").textContent=count+" / "+daily.goal+" reviews";
+    $("daily-meter").max=daily.goal;$("daily-meter").value=count;
+    $("study-streak").textContent=dayRun(daily.days)+" day streak";
+    $("daily-goal").value=String(daily.goal);
+    const week=$("study-week");week.replaceChildren();
+    for(let i=-6;i<=0;i++){
+      const date=localDay(i), n=daily.days[date]?.length||0;
+      const day=perfEl("span",new Date(date+"T12:00:00").toLocaleDateString(undefined,{weekday:"short"}));
+      day.append(perfEl("b",n||"–"));day.dataset.active=String(n>0);week.append(day);
+    }
+    for(const span of document.querySelectorAll("[data-deck-id]")){
+      let n=0;
+      for(let i=0;i<Number(span.dataset.deckSize);i++)if((daily.schedule[span.dataset.deckId+":"+i]?.due||0)<=Date.now())n++;
+      span.textContent=span.dataset.title+" · "+n+" new or due";
+    }
+    const due=dueCards();
+    $("today-review").textContent=due?due+" due · Review →":"Review cards →";
+    $("exam-when").min=localDay();
+    const entries=$("exam-entries");entries.replaceChildren();
+    for(const item of daily.exams.filter(e=>e.date>=localDay()).sort((a,b)=>a.date.localeCompare(b.date))){
+      const row=perfEl("div"),del=perfEl("button","Remove");
+      row.className="today-line";
+      const days=Math.round((Date.parse(item.date)-Date.parse(localDay()))/86400000);
+      row.append(perfEl("strong",item.name),perfEl("span",(days?days===1?"Tomorrow":days+" days":"Today")+" · "+new Date(item.date+"T12:00:00").toLocaleDateString()));
+      del.className="secondary-btn small-btn";del.setAttribute("aria-label","Remove "+item.name);
+      del.onclick=()=>{daily.exams=daily.exams.filter(e=>e!==item);saveDaily();renderToday();};
+      row.append(del);entries.append(row);
+    }
+    if(!entries.children.length) entries.textContent="No upcoming exams.";
+  }
+  $("daily-goal").onchange=e=>{daily.goal=Number(e.target.value);saveDaily();renderToday();};
+  $("add-exam").onclick=()=>{const f=$("exam-form");f.hidden=!f.hidden;if(!f.hidden)$("exam-subject").focus();};
+  $("exam-form").onsubmit=e=>{
+    e.preventDefault();
+    const name=$("exam-subject").value.trim(),date=$("exam-when").value;
+    if(!name||date<localDay()||!ownsStorage())return;
+    daily.exams.push({name,date});saveDaily();renderToday();e.target.reset();e.target.hidden=true;
+  };
+  let rest=false,deadline=0,left=0,paused=false;
+  function paintClock(){
+    if(deadline){
+      left=Math.max(0,deadline-Date.now());
+      if(!left){deadline=0;$("clock-status").textContent=rest?"Break complete.":"Focus complete. Time for a break.";}
+    }
+    const seconds=Math.ceil(left/1000);
+    const time=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,"0")).join(":");
+    $("clock-face").textContent=time;
+    $("clock-mode").textContent=rest?"Break":"Focus";
+    $("clock-switch").textContent=rest?"Switch to focus":"Take a break";
+    $("clock-start").textContent=deadline?"Pause":paused?"Resume":rest?"Start break":"Start focus";
+    $("timer-link").hidden=!deadline&&!paused&&left>0;
+    $("timer-link").textContent=(rest?"Break ":"Focus ")+(seconds?time:"complete");
+  }
+  function resetClock(){
+    deadline=0;paused=false;left=(rest?daily.rest:daily.focus)*60000;
+    $("clock-status").textContent="";paintClock();
+  }
+  $("clock-start").onclick=()=>{
+    if(deadline){left=Math.max(0,deadline-Date.now());deadline=0;paused=left>0;}
+    else {if(!left)resetClock();deadline=Date.now()+left;paused=false;}
+    paintClock();
+  };
+  $("clock-switch").onclick=()=>{rest=!rest;resetClock();};
+  $("clock-reset").onclick=resetClock;
+  for(const [id,key] of [["focus-min","focus"],["break-min","rest"]]){
+    const input=$(id);input.value=daily[key];
+    input.onchange=()=>{
+      daily[key]=Math.min(Number(input.max),Math.max(1,Math.round(Number(input.value)||daily[key])));
+      input.value=daily[key];saveDaily();
+      if(!deadline&&!paused)resetClock();else $("clock-status").textContent="New durations apply after reset.";
+    };
+  }
+  resetClock();renderToday();
+  setInterval(()=>{if(deadline)paintClock();},500);
+  $("nav-dashboard").addEventListener("click",renderToday);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden){paintClock();renderToday();}});
   // Saved decks use the existing identity-scoped cloud storage, separate from quizzes.
   let deck = null, deckIndex = 0, flipped = false, mastered = new Set(), deckSaved = false;
   let deckBusy = false, deckLoad = 0;
@@ -440,6 +561,30 @@
     typeof c?.front === "string" && c.front.trim() && c.front.length <= 300 &&
     typeof c?.back === "string" && c.back.trim() && c.back.length <= 1000
   ).map(c => ({front:c.front.trim(),back:c.back.trim()})) : [];
+  const cardKeys = new WeakMap();
+  const cardDue = card => (daily.schedule[cardKeys.get(card)]?.due || 0) <= Date.now();
+  function nextDue(){
+    for(let n=1;n<=deck.cards.length;n++){
+      const i=(deckIndex+n)%deck.cards.length;
+      if(cardDue(deck.cards[i]))return i;
+    }
+    return -1;
+  }
+  function renderSchedule(){
+    if(!deck||!ownsStorage())return;
+    const due=deck.cards.filter(cardDue).length;
+    const earliest=Math.min(...deck.cards.map(c=>daily.schedule[cardKeys.get(c)]?.due||0));
+    $("fc-due").disabled=!due;
+    $("fc-due").textContent=due?"Next due card ("+due+")":"All caught up";
+    $("fc-schedule").textContent=due?due+" new or due in this deck.":"Next review "+new Date(earliest).toLocaleString();
+    $("fc-review").disabled=$("fc-known").disabled=!flipped||!cardDue(deck.cards[deckIndex]);
+    $("fc-card").setAttribute("aria-label",$("fc-text").textContent+(flipped?". Show question":". Reveal answer"));
+  }
+  $("fc-due").onclick=()=>{
+    if(!deck||!ownsStorage())return;
+    const i=nextDue();if(i>=0){deckIndex=i;flipped=false;renderCard();$("fc-card").focus();}
+  };
+  setInterval(()=>{renderSchedule();renderToday();},30000);
   function renderCard() {
     if (!deck || !ownsStorage()) { $("fc-study").hidden = true; return; }
     $("fc-study").hidden = false;
@@ -452,10 +597,12 @@
     $("fc-mastery").textContent = mastered.size + " of " + deck.cards.length + " marked as known this session";
     $("fc-prev").disabled = deckIndex === 0;
     $("fc-next").disabled = deckIndex === deck.cards.length-1;
-    $("fc-save").hidden = deckSaved;
+    $("fc-save").hidden = deckSaved;renderSchedule();
   }
   function openDeck(value, saved) {
-    deck = value; deckIndex = 0; flipped = false; mastered = new Set(); deckSaved = saved;
+    deck = value;
+    deck.cards.forEach((card,i)=>cardKeys.set(card,deck.id+":"+i));
+    deckIndex = Math.max(0,deck.cards.findIndex(cardDue)); flipped = false; mastered = new Set(); deckSaved = saved;
     renderCard();
   }
   function moveCard(delta) {
@@ -485,8 +632,14 @@
     $(id).addEventListener("click", () => {
       if (!deck || !ownsStorage()) return;
       const card=deck.cards[deckIndex];
+      if(!flipped || !cardDue(card))return;
       if (known) mastered.add(card); else mastered.delete(card);
-      if(deckIndex===deck.cards.length-1){flipped=false;renderCard();fcStatus(mastered.size===deck.cards.length?"All cards marked as known. Shuffle for another review.":"End of deck. Review the remaining cards or shuffle.");}else moveCard(1);
+      const key=cardKeys.get(card);
+      const next=nextReview(daily.schedule[key],known,Date.now());
+      daily.schedule[key]=next;markReview("card:"+key);
+      fcStatus(known?"Next review "+new Date(next.due).toLocaleDateString():"Scheduled again in 10 minutes.");
+      const nextIndex=nextDue();if(nextIndex>=0)deckIndex=nextIndex;
+      flipped=false;renderCard();$("fc-card").focus();
     });
   }
   async function loadDecks() {
@@ -511,23 +664,26 @@
       items.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
       for (const d of items) {
         const row=document.createElement("div"), name=document.createElement("span"), study=document.createElement("button"), remove=document.createElement("button");
-        row.className="fc-deck"; name.textContent=d.title+" · "+d.cards.length+" cards";
+        row.className="fc-deck"; name.textContent=d.title+" · "+d.cards.length+" cards"; name.dataset.title=d.title;name.dataset.deckId=d.id; name.dataset.deckSize=d.cards.length;
         study.type=remove.type="button"; study.textContent="Study"; remove.textContent="Delete"; remove.className="secondary-btn";
         study.onclick=()=>{if (!deckBusy && ownsStorage()) {if(deck&&!deckSaved&&!confirm("Replace your unsaved deck?"))return;openDeck({...d,cards:d.cards.map(c=>({...c}))},true); fcStatus("Opened saved deck. No credits used.");}};
         remove.onclick=async()=>{
           if (deckBusy || !ownsStorage() || !confirm("Delete this saved deck?")) return;
           remove.disabled=true;
-          try {await cloudDelete("flashcards#"+d.id); if (deck?.id===d.id) {deck=null;renderCard();} await loadDecks();}
+          try {await cloudDelete("flashcards#"+d.id);
+            d.cards.forEach((_,i)=>delete daily.schedule[d.id+":"+i]);saveDaily();renderToday(); if (deck?.id===d.id) {deck=null;renderCard();} await loadDecks();}
           catch {fcStatus("Could not delete deck. Try again.");remove.disabled=false;}
         };
         row.append(name,study,remove); list.append(row);
       }
+      renderToday();
     } catch { if (request===deckLoad) list.textContent="Saved decks unavailable. Refresh to retry."; }
   }
   async function saveCurrentDeck() {
     if (!deck || !ownsStorage()) throw new Error("Sign in again.");
     const current=deck;
-    await cloudPut("flashcards#"+current.id,current);
+    const cards=[...current.cards].sort((a,b)=>Number(cardKeys.get(a).split(":").pop())-Number(cardKeys.get(b).split(":").pop()));
+    await cloudPut("flashcards#"+current.id,{...current,cards});
     if (deck===current && ownsStorage()) {deckSaved=true;renderCard();}
     await loadDecks();
   }
@@ -899,6 +1055,7 @@
   function finishExam(timedOut){
     if(!attempt?.active||!ownsStorage())return;
     attempt.active=false;stopExamClock();attempt.result=gradeExam(exam.questions,attempt.answers);
+    attempt.answers.forEach((value,i)=>{if(value!=null)markReview("exam:"+exam.id+":"+i);});
     const result=attempt.result,elapsed=Math.max(0,Math.floor((Math.min(Date.now(),attempt.deadline??Infinity)-attempt.started)/1000));
     $("exam-attempt").hidden=true;$("exam-results").hidden=false;$("exam-setup").hidden=false;$("exam-ready").hidden=false;
     $("exam-score").textContent=result.percent+"% · "+result.correct+" / "+result.total+" correct";
@@ -1285,7 +1442,7 @@
       const actions = document.createElement("div");
       const play = document.createElement("button");
       play.type = "button"; play.textContent = "Practice";
-      play.addEventListener("click", () => startQuiz(quiz.questions,{setId:quiz.id,title:quiz.title||"Untitled quiz",difficulty:quiz.difficulty}));
+      play.addEventListener("click", () => startQuiz(pick.value?quiz.questions.filter(q=>q?.topic===pick.value):quiz.questions,{targeted:!!pick.value,setId:quiz.id,title:quiz.title||"Untitled quiz",difficulty:quiz.difficulty}));
       const remove = document.createElement("button");
       remove.type = "button"; remove.className = "secondary-btn small-btn"; remove.textContent = "Delete";
       remove.addEventListener("click", async () => {
@@ -1293,6 +1450,15 @@
         try { await cloudDelete("quiz#"+quiz.id); cloudQuizzes = cloudQuizzes.filter(item=>item.id!==quiz.id); renderSaved(); }
         catch (error) { setStatus(error.message,"error"); remove.disabled = false; }
       });
+      const topics=[...new Set(quiz.questions.map(q=>q?.topic).filter(t=>typeof t==="string"&&t.trim()))];
+      const pick=perfEl("select");
+      if(topics.length>1){
+        pick.setAttribute("aria-label","Practice topic for "+quiz.title);
+        pick.add(new Option("All topics",""));
+        for(const topic of topics)pick.add(new Option(topic,topic));
+        pick.onchange=()=>{play.textContent=pick.value?"Practice topic":"Practice";};
+        actions.append(pick);
+      }
       actions.append(play, remove);
       row.append(details, actions);
       els.saved.appendChild(row);
@@ -1334,6 +1500,9 @@
     if (state.answered) return;
     state.answered = true;
     state.answers[state.index]=selected;
+    let hash=2166136261;
+    for(const ch of question.question)hash=Math.imul(hash^ch.codePointAt(0),16777619);
+    markReview("quiz:"+state.context.setId+":"+hash);
     const correct = selected === question.answer;
     if (correct) state.score++;
     else state.missed.push({...question, selected});
