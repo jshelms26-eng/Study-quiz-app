@@ -4,8 +4,8 @@ The working frontend and Lambda handler are intentionally unchanged. The new pur
 
 ## Policy
 - Free 50, Plus 500, Pro 2000 per UTC calendar month; no rollover.
-- Quizzes: 5 questions = 5 credits, 10 = 8, 20 = 15. The existing 8-question option provisionally costs 8; review before release.
-- Future costs: flashcards 6, summary 6, AI study plan 10, tutor message 3, exam 20. Saved-material access and retakes are free.
+- Quizzes: 5 questions = 2 credits, 8 = 4, 10 = 5, 20 = 8.
+- Future costs: flashcards 4, summary 4, AI study plan 6, tutor message 2, exam 10. Saved-material access and retakes are free.
 - Tier comes from the server, never from client input. An absent account defaults to Free; an unknown/malformed tier fails closed. No self-service paid tier assignment or billing integration is included.
 
 ## Integration gates
@@ -19,4 +19,4 @@ The working frontend and Lambda handler are intentionally unchanged. The new pur
 8. Review the pending deployment pipeline and runtime-role migration before rollout; retain rollback protection. No AWS changes are authorized by this document.
 
 ## Verification
-Six offline policy tests passed locally on Node 22.16.0. They check calculations and transaction request structure only; they do not execute DynamoDB transactions or establish production compatibility.
+The six offline policy tests check calculations and transaction request structure only; they do not execute DynamoDB transactions or establish production compatibility. Rerun after pricing changes before integration.
