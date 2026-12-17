@@ -40,3 +40,18 @@ Limits: A hard Lambda timeout, ambiguous database write or client disconnect can
 7. Verify live balance, quiz debit, failed-generation refund, out-of-credit rejection, saved quiz retakes, flashcard and summary generation, tutor gated availability and follow-ups, text export and cloud save/reopen/delete, cross-account isolation, monthly rollover and safe logs before enabling charging for users.
 
 No AWS changes or rollout are authorized by this file. Automated tests are authored but have not been rerun in this chat after the integration changes. Live behavior remains unverified.
+
+
+## Quality pass — pre-release
+
+- Quiz difficulty rules now distinguish recall, application, and multi-step reasoning. The backend filters duplicate questions, case/whitespace-equivalent answer choices, ambiguous all/none choices, and empty explanations. The UI offers 20 questions and mixed formats; missed-question review shows the selected answer, correct answer, and explanation. These checks do not prove factual correctness.
+- Detailed guides have a larger completion budget and prompts emphasizing relationships, processes, examples, formulas and qualifications. Flashcards emphasize one concept per card and include a jump to unmastered cards. The tutor has distinct teaching instructions for explain, guide, and example modes; its public release remains gated.
+- The basic study planner is free and extractive, not an AI-generated six-credit plan. It retains bullet notes and formulas, uses daily source chunks for checkpoints, prepares rather than automatically sends a charged request, and uses calendar-day differences. It covers at most 21 days at a time. The stronger full-notes plan identity may reset progress from a previous version of the planner. The final day prepares cumulative notes; if the source exceeds the quiz input limit, users must select a subset before generating.
+- Offline verification performed in a JavaScript isolate on fetched repository source: 18 credit assertions, 5 study planner assertions, 13 handler assertions with stubbed authentication/database/provider, followed by syntax, control-ID and plan regression checks. These are not the full Node test suite, live browser tests, model evaluations, or DynamoDB tests. Direct GitHub cloning from the execution container failed due to DNS/network restrictions.
+
+## Required quality acceptance before launch
+
+1. Run the full offline Node test suite and package verification. Test in desktop and mobile browsers with signed-in and expired sessions, slow network, empty notes, scanned PDFs, long inputs, credit exhaustion, failed save, and separate user accounts.
+2. Evaluate actual model outputs with synthetic or permissioned notes from math, chemistry, biology, history and language classes. Include bullet-only notes, formulas, conflicting claims and incomplete notes. A human reviewer should check correct answers, distractor plausibility, difficulty, source fidelity, distinct flashcards, complete summary coverage and usefulness of tutor hints. Record failures and revise before launch; schema validation alone does not guarantee factual accuracy.
+3. Confirm actual response sizes/latency, provider model limits, costs, and refund behavior. Test concurrent requests and staging database conditions; do not enable tutor publicly until the independent moderation and safety release gate is satisfied.
+4. Verify the basic planner never silently spends credits, daily quiz notes match the day, and all balances match the server. Test long schedules, past dates, progress persistence and legacy progress migration.
