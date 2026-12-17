@@ -21,7 +21,7 @@ export function quizDebit(args) { return featureDebit({...args, feature: 'quiz'}
 function featureDebit({userId, accountTier, count, feature, now = new Date()}) {
   if (typeof userId !== 'string' || !userId.trim()) throw new TypeError('Missing verified subject');
   const tier = accountTier === null ? 'free' : accountTier;
-  const cost = feature === 'quiz' ? quoteQuiz(count) : ['flashcards','summary','tutor','practiceExam'].includes(feature) ? COSTS[feature] : (() => { throw new RangeError('Unsupported feature'); })();
+  const cost = feature === 'quiz' ? quoteQuiz(count) : ['flashcards','summary','tutor','practiceExam','studyPlan'].includes(feature) ? COSTS[feature] : (() => { throw new RangeError('Unsupported feature'); })();
   const {allowance} = creditSummary(tier, 0, now);
   const TableName = 'estudioso-credits';
   const key = recordType => ({userId: {S: userId}, recordType: {S: recordType}});
@@ -47,6 +47,7 @@ export function reserveFlashcards(args) { return reserveFeature({...args, featur
 export function reserveSummary(args) { return reserveFeature({...args, feature: 'summary'}); }
 export function reserveTutor(args) { return reserveFeature({...args, feature: 'tutor'}); }
 export function reserveExam(args) { return reserveFeature({...args, feature: 'practiceExam'}); }
+export function reservePlan(args) { return reserveFeature({...args, feature: 'studyPlan'}); }
 function reserveFeature({userId, accountTier, count, feature, requestId, now = new Date()}) {
   if (typeof requestId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(requestId)) throw new RangeError('Invalid request ID');
   const cost = feature === 'quiz' ? quoteQuiz(count) : COSTS[feature];
