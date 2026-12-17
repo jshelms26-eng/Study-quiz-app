@@ -23,6 +23,8 @@
     const node = $("quiz-credit-preview");
     const fc = $("fc-cost");
     if (fc) fc.textContent = creditStatus ? creditStatus.flashcardCost + " credits per deck · " + creditStatus.remaining + " remaining" : "Credit balance unavailable. Refresh balance in Quiz Generator.";
+    const sum = $("sum-cost");
+    if (sum) sum.textContent = creditStatus ? creditStatus.summaryCost + " credits per guide · " + creditStatus.remaining + " remaining" : "Credit balance unavailable. Refresh balance in Quiz Generator.";
     if (!node) return;
     const cost = creditStatus?.quizCosts?.[Number(els.count?.value)];
     node.textContent = Number.isInteger(cost)
@@ -56,7 +58,7 @@
       const {credits: c} = await response.json();
       if (!c || !["free","plus","pro"].includes(c.tier) || !Number.isSafeInteger(c.allowance) || c.allowance <= 0 ||
           !Number.isSafeInteger(c.remaining) || c.remaining < 0 || c.remaining > c.allowance ||
-          !Number.isSafeInteger(c.flashcardCost) || c.flashcardCost <= 0 || !Number.isFinite(Date.parse(c.resetAt)) || ![5,8,10,20].every(n => Number.isSafeInteger(c.quizCosts?.[n]) && c.quizCosts[n] > 0)) throw new Error("Invalid balance");
+          !Number.isSafeInteger(c.summaryCost) || c.summaryCost <= 0 || !Number.isSafeInteger(c.flashcardCost) || c.flashcardCost <= 0 || !Number.isFinite(Date.parse(c.resetAt)) || ![5,8,10,20].every(n => Number.isSafeInteger(c.quizCosts?.[n]) && c.quizCosts[n] > 0)) throw new Error("Invalid balance");
       if (request !== creditRequest || !ownsStorage()) return;
       creditStatus = c; renderCreditStatus();
     } catch {
@@ -346,6 +348,95 @@
       catch {fcStatus("Cards generated, but cloud save failed. Retry saving without spending more credits.");}
     } catch (error) {fcStatus(error.message||"Unable to generate flashcards.");}
     finally {deckBusy=false;$("fc-generate").disabled=false;if (ownsStorage()) void refreshCredits();}
+  };
+
+  // Study guides: plain text rendering, separate identity-scoped saved items.
+  let guide=null, guideSaved=false, guideBusy=false, guideLoad=0;
+  const sumStatus=message=>{$("sum-status").textContent=message;};
+  function cleanGuide(value) {
+    const clean=(v,max)=>typeof v==="string" && v.trim().length<=max?v.trim():"";
+    const strings=(v,n,max)=>Array.isArray(v)?v.slice(0,n).map(x=>clean(x,max)).filter(Boolean):[];
+    const overview=clean(value?.overview,1800);
+    const sections=(Array.isArray(value?.sections)?value.sections:[]).slice(0,8).map(s=>({heading:clean(s?.heading,150),points:strings(s?.points,8,900)})).filter(s=>s.heading&&s.points.length);
+    const terms=(Array.isArray(value?.terms)?value.terms:[]).slice(0,20).map(t=>({term:clean(t?.term,150),definition:clean(t?.definition,600)})).filter(t=>t.term&&t.definition);
+    const takeaways=strings(value?.takeaways,10,500);
+    return overview&&sections.length?{overview,sections,terms,takeaways}:null;
+  }
+  function renderGuide() {
+    $("sum-result").hidden=!guide||!ownsStorage();
+    $("sum-save").hidden=guideSaved;
+    const root=$("sum-content");root.replaceChildren();
+    if (!guide||!ownsStorage()) return;
+    $("sum-heading").textContent=guide.title;
+    const g=guide.summary;
+    const element=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+    function section(title) {const n=element("section");n.append(element("h3",title));root.append(n);return n;}
+    function bullets(parent,items) {const ul=element("ul");for(const x of items)ul.append(element("li",x));parent.append(ul);}
+    section("Overview").append(element("p",g.overview));
+    for(const s of g.sections)bullets(section(s.heading),s.points);
+    if(g.terms.length){const dl=element("dl");for(const t of g.terms)dl.append(element("dt",t.term),element("dd",t.definition));section("Key terms").append(dl);}
+    if(g.takeaways.length)bullets(section("Important takeaways"),g.takeaways);
+  }
+  function guideText(){
+    if(!guide||!ownsStorage())return "";
+    const g=guide.summary;
+    return [guide.title,"Overview",g.overview,...g.sections.flatMap(s=>[s.heading,...s.points.map(p=>"- "+p)]),...(g.terms.length?["Key terms",...g.terms.map(t=>t.term+": "+t.definition)]:[]),...(g.takeaways.length?["Important takeaways",...g.takeaways.map(t=>"- "+t)]:[])].join("\n\n");
+  }
+  async function loadGuides(){
+    const request=++guideLoad,list=$("sum-saved");list.textContent="Loading study guides…";
+    if(!ownsStorage()){list.textContent="Sign in to view your guides.";return;}
+    try{
+      const items=[];let cursor;
+      do{
+        const page=await db("Query",id=>({KeyConditionExpression:"userId = :u AND begins_with(itemId, :p)",ExpressionAttributeValues:{":u":{S:id},":p":{S:"summary#"}},ConsistentRead:true,...(cursor?{ExclusiveStartKey:cursor}:{})}));
+        for(const item of page.Items||[]){try{const g=JSON.parse(item.data.S),summary=cleanGuide(g.summary);if(typeof g.id==="string"&&typeof g.title==="string"&&summary&&item.itemId.S==="summary#"+g.id)items.push({...g,summary});}catch(_){}}
+        cursor=page.LastEvaluatedKey;
+      }while(cursor&&Object.keys(cursor).length);
+      if(!ownsStorage()||request!==guideLoad)return;
+      list.replaceChildren();
+      if(!items.length){list.textContent="No saved study guides yet.";return;}
+      items.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+      for(const g of items){
+        const row=document.createElement("div"),name=document.createElement("span"),open=document.createElement("button"),remove=document.createElement("button");
+        row.className="fc-deck";name.textContent=g.title;open.type=remove.type="button";open.textContent="Open";remove.textContent="Delete";remove.className="secondary-btn";
+        open.onclick=()=>{if(guideBusy||!ownsStorage())return;if(guide&&!guideSaved&&!confirm("Replace your unsaved guide?"))return;guide=g;guideSaved=true;renderGuide();sumStatus("Opened saved guide. No credits used.");};
+        remove.onclick=async()=>{if(guideBusy||!ownsStorage()||!confirm("Delete this study guide?"))return;remove.disabled=true;try{await cloudDelete("summary#"+g.id);if(guide?.id===g.id){guide=null;renderGuide();}await loadGuides();}catch{sumStatus("Could not delete guide.");remove.disabled=false;}};
+        row.append(name,open,remove);list.append(row);
+      }
+    }catch{if(request===guideLoad)list.textContent="Saved guides unavailable. Refresh to retry.";}
+  }
+  async function saveGuide(){
+    if(!guide||!ownsStorage())throw new Error("Sign in again.");
+    const current=guide;await cloudPut("summary#"+current.id,current);
+    if(guide===current&&ownsStorage()){guideSaved=true;renderGuide();}
+    await loadGuides();
+  }
+  $("sum-copy-notes").onclick=()=>{$("sum-notes").value=els.notes.value.slice(0,24000);sumStatus("Copied notes from Quiz Generator.");};
+  $("sum-reload").onclick=()=>void loadGuides();
+  document.querySelector('[data-tab="summary-tab"]')?.addEventListener("click",()=>{void loadGuides();if(!creditStatus)void refreshCredits();});
+  $("sum-copy").onclick=async()=>{const text=guideText();if(!text)return;try{await navigator.clipboard.writeText(text);sumStatus("Study guide copied.");}catch{sumStatus("Copy unavailable. Use Download text instead.");}};
+  $("sum-download").onclick=()=>{const text=guideText();if(!text)return;const url=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download=(guide.title.replace(/[^a-zA-Z0-9_-]+/g,"-").slice(0,80)||"study-guide")+".txt";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+  $("sum-save").onclick=async()=>{if(guideBusy)return;guideBusy=true;$("sum-save").disabled=true;try{await saveGuide();sumStatus("Guide saved.");}catch{sumStatus("Guide not saved yet. Retry without generating again.");}finally{guideBusy=false;$("sum-save").disabled=false;}};
+  $("sum-generate").onclick=async()=>{
+    if(guideBusy||!ownsStorage())return;
+    if(guide&&!guideSaved&&!confirm("Replace your unsaved guide?"))return;
+    const notes=$("sum-notes").value.trim(),detail=$("sum-detail").value,title=$("sum-title").value.trim()||"Untitled study guide";
+    if(notes.length<80||notes.length>24000||!["concise","detailed"].includes(detail)){sumStatus("Add 80–24,000 characters of notes and select a detail level.");return;}
+    guideBusy=true;$("sum-generate").disabled=true;
+    try{
+      if(!creditStatus||Date.parse(creditStatus.resetAt)<=Date.now())await refreshCredits();
+      if(!creditStatus)throw new Error("Credit balance unavailable. Refresh and try again.");
+      if(creditStatus.remaining<creditStatus.summaryCost)throw new Error("Not enough credits for this guide.");
+      sumStatus("Creating study guide…");
+      const response=await signedQuizRequest({action:"summary",notes,detail,requestId:crypto.randomUUID()});
+      const result=await response.json();
+      if(!response.ok)throw new Error(typeof result?.error==="string"?result.error:"Summary service unavailable.");
+      const summary=cleanGuide(result.summary);
+      if(!summary||!ownsStorage())throw new Error("No usable guide or session expired.");
+      guide={id:crypto.randomUUID(),title,detail,createdAt:new Date().toISOString(),summary};guideSaved=false;renderGuide();
+      try{await saveGuide();sumStatus("Study guide generated and saved.");}catch{sumStatus("Guide generated, but cloud save failed. Retry saving without spending more credits.");}
+    }catch(error){sumStatus(error.message||"Unable to generate study guide.");}
+    finally{guideBusy=false;$("sum-generate").disabled=false;if(ownsStorage())void refreshCredits();}
   };
 
   async function requestQuestions(notes, count, type, difficulty) {
