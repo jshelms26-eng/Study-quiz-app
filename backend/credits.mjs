@@ -83,3 +83,11 @@ export function refundQuiz({userId, reservation, month, cost}) {
       ExpressionAttributeValues: {':cost': {N: String(cost)}}}}
   ]};
 }
+
+export function completeReservation({userId,reservation,now=new Date()}) {
+  return {TransactItems:[{Update:{TableName:'estudioso-credits',Key:creditKey(userId,reservation),
+    UpdateExpression:'SET #state = :completed, completedAt = :time',
+    ConditionExpression:'#state = :reserved',
+    ExpressionAttributeNames:{'#state':'state'},
+    ExpressionAttributeValues:{':reserved':{S:'RESERVED'},':completed':{S:'COMPLETED'},':time':{S:now.toISOString()}}}}]};
+}
