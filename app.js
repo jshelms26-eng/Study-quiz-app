@@ -83,6 +83,19 @@
     [els.setup, els.quiz, els.results].forEach((node) => node && node.classList.add("hidden"));
     if (view) view.classList.remove("hidden");
   };
+  // Shared checkpoint handoff: never starts a paid request or discards an active quiz silently.
+  window.estudiosoPrepareCheckpoint = ({title,notes,count=5}) => {
+    if(!ownsStorage()||!els.generate||els.generate.disabled){alert("Sign in or wait for the current quiz request to finish.");return false;}
+    if(typeof notes!=="string"||![5,8,10].includes(count))return false;
+    if(!els.quiz.classList.contains("hidden")&&!confirm("Leave the current quiz attempt and prepare a checkpoint?"))return false;
+    if(els.notes.value.trim()&&els.notes.value.trim()!==notes.trim()&&!confirm("Replace the notes currently in the Quiz Generator?"))return false;
+    els.topic.value=String(title).slice(0,100);els.notes.value=notes;els.count.value=String(count);
+    els.type.value="Mixed";els.difficulty.value="Medium";
+    els.count.dispatchEvent(new Event("change"));
+    document.querySelector('[data-tab="quiz-tab"]')?.click();showView(els.setup);
+    setStatus(notes.trim().length<80?"Checkpoint prepared. Add more source notes before generating.":notes.length>24000?"Checkpoint prepared. Shorten the source notes to 24,000 characters before generating.":"Checkpoint prepared. Review the notes and credit cost before clicking Generate Quiz.","info");
+    els.generate.focus();return true;
+  };
   const safeRead = () => {
     try {
       if (!ownsStorage()) return [];
@@ -827,7 +840,21 @@
 
   // Advanced planner: no automatic AI calls when opening plans or checking tasks.
   let advancedPlan=null,apBusy=false,apSaved=false,apLoad=0,apWrite=Promise.resolve(),apRevision=0,apDirty=false;
+  let apSourceNotes="";
   const apStatus=message=>{$("ap-status").textContent=message;};
+  function checkpointSource(notes,topics,cumulative=false){
+    if(typeof notes!=="string"||!notes.trim())return "";
+    if(cumulative)return notes.trim();
+    const norm=v=>v.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+    const keys=[...new Set(topics.filter(t=>typeof t==="string").map(norm).filter(t=>t.length>=3))];
+    if(!keys.length)return "";
+    const blocks=notes.split(/\n\s*\n/).flatMap(block=>block.length>1800?block.split(/\n|(?<=[.!?])\s+/):[block]).map(t=>t.trim()).filter(Boolean);
+    const result=blocks.filter(block=>{const words=" "+norm(block)+" ";return keys.some(k=>words.includes(" "+k+" "));});
+    return result.join("\n\n");
+  }
+  function renderPlanSourceStatus(){
+    $("ap-source-status").textContent=apSourceNotes?"Source notes attached for this page session. Checkpoint excerpts are editable.":"No source notes attached. Paste or import the original notes above, then attach them, or enter your own checkpoint notes.";
+  }
   function localDate(now=new Date()){return now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");}
   function planDateValue(value){
     if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return NaN;
@@ -879,7 +906,7 @@
   function renderAdvancedPlan(){
     $("ap-result").hidden=!advancedPlan||!ownsStorage();const root=$("ap-schedule");root.replaceChildren();
     if(!advancedPlan||!ownsStorage())return;
-    $("ap-heading").textContent=advancedPlan.title;$("ap-overview").textContent=advancedPlan.overview;
+    $("ap-heading").textContent=advancedPlan.title;$("ap-overview").textContent=advancedPlan.overview;renderPlanSourceStatus();
     const firstIncomplete=advancedPlan.days.find(d=>d.tasks.some(t=>!t.done))?.day;
     for(const d of advancedPlan.days){
       const day=perfEl("details"),header=perfEl("summary","Day "+d.day+" · "+d.date+" · "+d.focus+" · "+d.tasks.reduce((n,t)=>n+t.minutes,0)+" min");
@@ -890,6 +917,20 @@
         text.append(heading,perfEl("small",t.instruction));label.append(check,text);day.append(label);
         check.onchange=()=>{if(!ownsStorage()||apBusy)return;t.done=check.checked;apDirty=true;updatePlanProgress();void queuePlanSave();};
       }
+      const checkpoint=perfEl("details"),summary=perfEl("summary","Optional checkpoint quiz"),hint=perfEl("p","Review and edit the source notes before opening the quiz setup. The quiz is charged separately only when you generate it.");
+      checkpoint.className="ap-checkpoint";checkpoint.append(summary,hint);
+      const draft=perfEl("textarea");draft.rows=5;draft.setAttribute("aria-label","Checkpoint source notes for day "+d.day);draft.placeholder="Paste source notes relevant to this day.";
+      let initialized=false;
+      checkpoint.addEventListener("toggle",()=>{
+        if(!checkpoint.open||initialized)return;initialized=true;
+        draft.value=checkpointSource(apSourceNotes,d.tasks.map(t=>t.topic),d.day===advancedPlan.days.length);
+        if(!draft.value)hint.textContent="No matching source excerpt found. Paste your own relevant notes here. No AI request has been made.";
+      });
+      const size=perfEl("select");size.setAttribute("aria-label","Checkpoint question count");
+      for(const n of [5,8,10]){const opt=perfEl("option",n+" questions");opt.value=String(n);size.append(opt);}
+      const prepare=perfEl("button","Open quiz setup");prepare.type="button";prepare.className="secondary-btn";
+      prepare.onclick=()=>{if(!ownsStorage()||apBusy)return;if(draft.value.trim().length<80){hint.textContent="Add at least 80 characters of relevant source notes first.";draft.focus();return;}if(draft.value.length>24000){hint.textContent="Shorten the checkpoint notes to 24,000 characters first.";return;}window.estudiosoPrepareCheckpoint({title:advancedPlan.title+" — Day "+d.day+" checkpoint",notes:draft.value.trim(),count:Number(size.value)});};
+      checkpoint.append(draft,size,prepare);day.append(checkpoint);
       root.append(day);
     }
     updatePlanProgress();
@@ -923,8 +964,8 @@
       for(const p of items){
         const row=perfEl("div"),name=perfEl("span",p.title+" · "+p.days.length+" days"),open=perfEl("button","Open"),del=perfEl("button","Delete");
         row.className="fc-deck";open.type=del.type="button";del.className="secondary-btn";
-        open.onclick=async()=>{if(apBusy||!ownsStorage())return;apBusy=true;try{await apWrite;if(apDirty&&!confirm("Replace the current unsaved plan?"))return;if(!ownsStorage())return;const response=await db("GetItem",id=>({Key:cloudKey(id,"aiplan#"+p.id),ConsistentRead:true}));const fresh=cleanAdvancedPlan(JSON.parse(response.Item?.data?.S||"null"));if(!fresh||fresh.id!==p.id)throw new Error("Plan unavailable.");advancedPlan=fresh;apSaved=true;apDirty=false;apStatus("Opened saved plan. No credits used.");}catch{apStatus("Could not open plan. Refresh and retry.");}finally{apBusy=false;renderAdvancedPlan();}};
-        del.onclick=async()=>{if(apBusy||!ownsStorage()||!confirm("Delete this study plan?"))return;apBusy=true;del.disabled=true;try{await apWrite;await cloudDelete("aiplan#"+p.id);if(advancedPlan?.id===p.id){advancedPlan=null;apSaved=false;apDirty=false;}await loadAdvancedPlans();}catch{apStatus("Could not delete plan.");del.disabled=false;}finally{apBusy=false;renderAdvancedPlan();}};
+        open.onclick=async()=>{if(apBusy||!ownsStorage())return;apBusy=true;try{await apWrite;if(apDirty&&!confirm("Replace the current unsaved plan?"))return;if(!ownsStorage())return;const response=await db("GetItem",id=>({Key:cloudKey(id,"aiplan#"+p.id),ConsistentRead:true}));const fresh=cleanAdvancedPlan(JSON.parse(response.Item?.data?.S||"null"));if(!fresh||fresh.id!==p.id)throw new Error("Plan unavailable.");advancedPlan=fresh;apSourceNotes="";apSaved=true;apDirty=false;apStatus("Opened saved plan. No credits used.");}catch{apStatus("Could not open plan. Refresh and retry.");}finally{apBusy=false;renderAdvancedPlan();}};
+        del.onclick=async()=>{if(apBusy||!ownsStorage()||!confirm("Delete this study plan?"))return;apBusy=true;del.disabled=true;try{await apWrite;await cloudDelete("aiplan#"+p.id);if(advancedPlan?.id===p.id){advancedPlan=null;apSourceNotes="";apSaved=false;apDirty=false;}await loadAdvancedPlans();}catch{apStatus("Could not delete plan.");del.disabled=false;}finally{apBusy=false;renderAdvancedPlan();}};
         row.append(name,open,del);list.append(row);
       }
     }catch{if(request===apLoad)list.textContent="Saved plans unavailable. Refresh to retry.";}
@@ -938,7 +979,33 @@
     const p=advancedPlan,text=[p.title,p.overview,...p.days.flatMap(d=>["Day "+d.day+" · "+d.date+" · "+d.focus,...d.tasks.map(t=>(t.done?"[x] ":"[ ] ")+t.minutes+" min · "+t.topic+" — "+t.instruction)])].join("\n\n");
     try{await navigator.clipboard.writeText(text);apStatus("Plan copied.");}catch{apStatus("Clipboard unavailable.");}
   };
-  document.querySelector('[data-tab="advanced-plan-tab"]')?.addEventListener("click",()=>{updatePlanDates();void loadAdvancedPlans();if(!creditStatus)void refreshCredits();});
+  let plannerMode="standard";
+  function selectPlannerMode(mode){
+    if(!["standard","ai"].includes(mode))return;
+    plannerMode=mode;
+    $("planner-standard").hidden=mode!=="standard";$("planner-ai").hidden=mode!=="ai";
+    $("planner-mode-standard").setAttribute("aria-pressed",String(mode==="standard"));
+    $("planner-mode-ai").setAttribute("aria-pressed",String(mode==="ai"));
+    if(mode==="ai"){updatePlanDates();void loadAdvancedPlans();if(!creditStatus)void refreshCredits();}
+  }
+  $("planner-mode-standard").onclick=()=>selectPlannerMode("standard");
+  $("planner-mode-ai").onclick=()=>selectPlannerMode("ai");
+  document.querySelector('[data-tab="plan-tab"]')?.addEventListener("click",()=>{if(plannerMode==="ai"){updatePlanDates();void loadAdvancedPlans();if(!creditStatus)void refreshCredits();}});
+  $("ap-from-standard").onclick=()=>{
+    if(apBusy)return;
+    const source=$("plan-notes-input").value.trim();
+    if(source.length>24000){apStatus("Standard notes exceed 24,000 characters. Select a focused subset before importing.");return;}
+    if($("ap-notes").value.trim()&&$("ap-notes").value.trim()!==source&&!confirm("Replace your AI planner draft with the standard planner inputs?"))return;
+    $("ap-notes").value=source;$("ap-date").value=$("exam-date").value;$("ap-minutes").value=$("daily-minutes").value;
+    updatePlanDates();apStatus("Copied standard planner inputs. Review them before generating.");
+  };
+  $("ap-attach").onclick=()=>{
+    if(apBusy||!advancedPlan||!ownsStorage())return;
+    const notes=$("ap-notes").value.trim();
+    if(notes.length<80||notes.length>24000){apStatus("Paste 80–24,000 characters of original notes above first.");return;}
+    if(!confirm("Attach these notes to the currently open plan for this page session? Existing checkpoint drafts will be reset."))return;
+    apSourceNotes=notes;renderAdvancedPlan();apStatus("Notes attached for checkpoints. No credits used.");
+  };
   $("ap-generate").onclick=async()=>{
     if(apBusy||!ownsStorage())return;
     const notes=$("ap-notes").value.trim(),examDate=$("ap-date").value,startDate=localDate(),minutes=Number($("ap-minutes").value),title=$("ap-title").value.trim().slice(0,100)||"AI study plan",personalize=$("ap-personalize").checked;
@@ -959,7 +1026,7 @@
       const result=await response.json();if(!response.ok)throw new Error(typeof result?.error==="string"?result.error:"Planner service unavailable.");
       const plan=cleanAdvancedPlan({...result.plan,id:crypto.randomUUID(),title,createdAt:new Date().toISOString()});
       if(!plan||plan.examDate!==examDate||plan.minutes!==minutes||plan.days[0].date!==startDate||!ownsStorage())throw new Error("Plan data invalid or session expired.");
-      advancedPlan=plan;apSaved=false;apDirty=true;renderAdvancedPlan();
+      advancedPlan=plan;apSourceNotes=notes;apSaved=false;apDirty=true;renderAdvancedPlan();
       await queuePlanSave();await loadAdvancedPlans();
     }catch(error){apStatus(error.message||"Unable to generate plan.");}
     finally{apBusy=false;$("ap-generate").disabled=false;renderAdvancedPlan();if(ownsStorage())void refreshCredits();}
