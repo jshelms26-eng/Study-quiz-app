@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {ALLOWANCES, COSTS, quoteQuiz, monthKey, creditSummary, quizDebit} from './credits.mjs';
+import {ALLOWANCES, COSTS, quoteQuiz, monthKey, creditSummary, quizDebit, reserveQuiz, refundQuiz} from './credits.mjs';
 const now = new Date('2026-12-31T23:59:59Z');
 test('monthly allowances and feature prices', () => {
   assert.deepEqual(ALLOWANCES, {free: 50, plus: 500, pro: 2000});
@@ -36,4 +36,21 @@ test('missing account receives free allowance only while account is absent', () 
   assert.equal(debit.Update.ExpressionAttributeValues[':max'].N, '48');
   assert.throws(() => quizDebit({userId: '', accountTier: null, count: 5}), TypeError);
   assert.throws(() => quizDebit({userId: 'test-sub', count: 5}), RangeError);
+});
+
+test("reservation adds a unique per-user request record atomically", () => {
+  const r = reserveQuiz({userId:"test-sub", accountTier:null, count:5, requestId:"12345678-1234-4234-8234-123456789abc", now});
+  assert.equal(r.input.TransactItems.length, 3);
+  assert.equal(r.input.TransactItems[2].Put.Item.recordType.S, r.reservation);
+  assert.equal(r.input.TransactItems[2].Put.ConditionExpression, "attribute_not_exists(userId)");
+  assert.equal(r.cost, 2);
+});
+test("refund is conditional and tied to original reservation and month", () => {
+  const r = reserveQuiz({userId:"test-sub", accountTier:null, count:5, requestId:"12345678-1234-4234-8234-123456789abc", now});
+  const [marker, balance] = refundQuiz({userId:"test-sub", ...r}).TransactItems;
+  assert.equal(marker.Update.Key.recordType.S, r.reservation);
+  assert.equal(marker.Update.ExpressionAttributeValues[":reserved"].S, "RESERVED");
+  assert.equal(marker.Update.ExpressionAttributeValues[":refunded"].S, "REFUNDED");
+  assert.equal(balance.Update.Key.recordType.S, "BALANCE#2026-12");
+  assert.equal(balance.Update.ExpressionAttributeValues[":cost"].N, "2");
 });
