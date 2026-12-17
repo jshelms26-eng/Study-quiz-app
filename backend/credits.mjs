@@ -1,7 +1,7 @@
 // Proposed server-side policy. Not wired into the live Lambda yet.
 export const ALLOWANCES = Object.freeze({free: 50, plus: 500, pro: 2000});
-export const COSTS = Object.freeze({flashcards: 6, summary: 6, studyPlan: 10, tutor: 3, practiceExam: 20});
-const QUIZ = Object.freeze({5: 5, 8: 8, 10: 8, 20: 15});
+export const COSTS = Object.freeze({flashcards: 4, summary: 4, studyPlan: 6, tutor: 2, practiceExam: 10});
+const QUIZ = Object.freeze({5: 2, 8: 4, 10: 5, 20: 8});
 export function quoteQuiz(count) {
   if (!Number.isInteger(count) || !Object.hasOwn(QUIZ, count)) throw new RangeError('Unsupported quiz size');
   return QUIZ[count];
