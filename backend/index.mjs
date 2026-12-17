@@ -111,12 +111,15 @@ export const handler = async (event) => {
   const respond = (statusCode, data) => ({
     statusCode,
     headers: {
-      "Content-Type": "application/json"
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
     },
     body: JSON.stringify(data)
   });
 
   try {
+    if (!event || typeof event !== "object") return respond(400,{error:"Invalid request"});
     const method = event.requestContext?.http?.method;
 
     if (method && method !== "POST") {
@@ -125,8 +128,11 @@ export const handler = async (event) => {
 
     let body = event.body === undefined ? event : event.body;
     if (typeof body === "string") {
+      const limit = 256 * 1024;
+      if (Buffer.byteLength(body,"utf8") > (event.isBase64Encoded === true ? Math.ceil(limit/3)*4 : limit)) return respond(413,{error:"Request too large."});
       try {
         if (event.isBase64Encoded === true) body = Buffer.from(body, "base64").toString("utf8");
+        if (Buffer.byteLength(body,"utf8") > limit) return respond(413,{error:"Request too large."});
         body = JSON.parse(body);
       } catch {
         return respond(400, { error: "Invalid JSON body" });
@@ -148,6 +154,7 @@ export const handler = async (event) => {
       return respond(401, { error: "Invalid or expired session. Sign in again." });
     }
 
+    if (!["credit_status","quiz","flashcards","summary","tutor","exam","study_plan"].includes(body.action)) return respond(400,{error:"Unsupported study action. Refresh Estudioso."});
     const now = new Date();
     const read = async recordType => (await dynamodb.send(new GetItemCommand({
       TableName: CREDIT_TABLE, Key: creditKey(userId, recordType), ConsistentRead: true
@@ -211,7 +218,7 @@ export const handler = async (event) => {
         return respond(409, {error: "Credits or request status changed. Refresh your balance before trying again."});
       }
       console.error("quiz_credit_reservation_failed");
-      return respond(503, {error: "Credit service unavailable. No study content was generated."});
+      return respond(503, {error: "Credit reservation could not be confirmed. No study content was generated. Refresh your balance before retrying."});
     }
 
     const typeRules = type === "True / False" ? 'Exactly two options: ["True", "False"].' :
@@ -275,7 +282,9 @@ export const handler = async (event) => {
       });
       if (!response.ok) throw new Error("AI provider failure");
       const data = await response.json();
-      const parsed = JSON.parse(data.choices?.[0]?.message?.content);
+      const content = data.choices?.[0]?.message?.content;
+      if (typeof content !== "string" || content.length > 200000) throw new Error("Invalid provider response");
+      const parsed = JSON.parse(content);
       if(planning){
         const clean=(v,max)=>typeof v==="string"&&v.trim()&&v.trim().length<=max?v.trim():null;
         const overview=clean(parsed?.overview,1200);
