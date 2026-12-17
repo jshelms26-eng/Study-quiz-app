@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { generateKeyPairSync, sign } from "node:crypto";
+import { generateKeyPairSync, sign, randomUUID } from "node:crypto";
 import { registerHooks } from "node:module";
 
 // Intercept the Lambda-provided SDK before loading the handler. No live calls.
@@ -8,8 +8,9 @@ registerHooks({
   resolve(name, context, next) {
     if (name !== "@aws-sdk/client-dynamodb") return next(name, context);
     const stub = `
-      export class DynamoDBClient { send(command) { return globalThis.readItem(command); } }
+      export class DynamoDBClient { send(command) { return command instanceof TransactWriteItemsCommand ? globalThis.writeTransaction(command) : globalThis.readItem(command); } }
       export class GetItemCommand { constructor(input) { this.input = input; } }
+      export class TransactWriteItemsCommand { constructor(input) { this.input = input; } }
     `;
     return { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(stub) };
   }
@@ -31,14 +32,14 @@ function token(changes = {}, key = original, header = {}) {
   const input = encode({ alg: "RS256", kid: key.jwk.kid, ...header }) + "." + encode({ ...claims, ...changes });
   return input + "." + sign("RSA-SHA256", Buffer.from(input), key.privateKey).toString("base64url");
 }
-const event = idToken => ({
+const event = (idToken, changes = {}) => ({
   requestContext: { http: { method: "POST" } },
-  body: JSON.stringify({ idToken, messages: [{ content: "private study notes for local tests" }] })
+  body: JSON.stringify({ idToken, action: "quiz", count: 5, type: "Multiple Choice", difficulty: "Easy", requestId: randomUUID(), notes: "private study notes for local tests. ".repeat(4), ...changes })
 });
 
 let run = 0;
 async function fixture(t) {
-  const state = { reads: 0, requests: 0, lookups: 0, keys: [original.jwk], logs: [] };
+  const state = { reads: 0, requests: 0, lookups: 0, used: 0, reservations: new Set(), refunds: 0, keys: [original.jwk], logs: [] };
   for (const level of ["log", "warn", "error"]) {
     t.mock.method(console, level, (...args) => state.logs.push(JSON.stringify(args)));
   }
@@ -46,6 +47,22 @@ async function fixture(t) {
   globalThis.readItem = command => {
     state.reads++;
     assert.equal(command.input.Key.userId.S, claims.sub);
+    if (command.input.Key.recordType.S.startsWith("BALANCE#")) return state.used ? {Item: {used: {N: String(state.used)}}} : {};
+    if (state.account) return {Item: state.account};
+    return {};
+  };
+  globalThis.writeTransaction = command => {
+    const parts = command.input.TransactItems;
+    if (state.dbError) throw new Error("database unavailable");
+    if (parts.length === 3) {
+      const id = parts[2].Put.Item.recordType.S;
+      const values = parts[1].Update.ExpressionAttributeValues;
+      if (state.reservations.has(id) || state.used > Number(values[":max"].N)) throw Object.assign(new Error("conditional failure"), {name: "TransactionCanceledException"});
+      state.reservations.add(id); state.used += Number(values[":cost"].N);
+    } else {
+      if (state.refundError) throw new Error("refund unavailable");
+      state.used -= Number(parts[1].Update.ExpressionAttributeValues[":cost"].N); state.refunds++;
+    }
     return {};
   };
   t.mock.method(globalThis, "fetch", async url => {
@@ -56,7 +73,9 @@ async function fixture(t) {
     }
     assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
     state.requests++;
-    return Response.json({ choices: [] });
+    if (state.providerError) return new Response("", {status: 502});
+    if (state.invalidOutput) return Response.json({choices: []});
+    return Response.json({ choices: [{message: {content: JSON.stringify({questions: [{question:"A question?", options:["A","B","C","D"], answer:"A", explanation:"A is correct."}]})}}] });
   });
   const { handler } = await import("./index.mjs?case=" + ++run);
   t.after(() => {
@@ -68,7 +87,7 @@ async function fixture(t) {
 test("valid preview requests use the signed subject and reuse signing keys", async t => {
   const { handler, state } = await fixture(t);
   for (let i = 0; i < 2; i++) assert.equal((await handler(event(token()))).statusCode, 200);
-  assert.deepEqual([state.lookups, state.reads, state.requests], [1, 2, 2]);
+  assert.deepEqual([state.lookups, state.reads, state.requests], [1, 4, 2]);
 });
 
 test("invalid sessions stop before DynamoDB and Groq", async t => {
@@ -148,4 +167,67 @@ test("unusable key sets fail closed without reaching data services", async t => 
   state.keys = [];
   assert.equal((await handler(event(token()))).statusCode, 503);
   assert.deepEqual([state.reads, state.requests], [0, 0]);
+});
+
+test("authenticated balance endpoint is read-only and returns server costs", async t => {
+  const {handler, state} = await fixture(t);
+  state.used = 6;
+  const r = await handler(event(token(), {action: "credit_status"}));
+  assert.equal(r.statusCode, 200);
+  const {credits} = JSON.parse(r.body);
+  assert.equal(credits.remaining, 44);
+  assert.equal(credits.quizCosts[5], 2);
+  assert.equal(state.requests, 0);
+  assert.equal(state.reservations.size, 0);
+});
+test("successful quiz debits approved cost once; duplicate ID cannot call provider again", async t => {
+  const {handler, state} = await fixture(t);
+  const input = event(token(), {count: 10, tier: "pro", cost: 0});
+  assert.equal((await handler(input)).statusCode, 200);
+  assert.equal(state.used, 5);
+  assert.equal((await handler(input)).statusCode, 409);
+  assert.equal(state.used, 5);
+  assert.equal(state.requests, 1);
+});
+test("insufficient balance blocks provider; database failure fails closed", async t => {
+  const {handler, state} = await fixture(t);
+  state.used = 49;
+  assert.equal((await handler(event(token()))).statusCode, 402);
+  state.used = 0; state.dbError = true;
+  assert.equal((await handler(event(token()))).statusCode, 503);
+  assert.equal(state.requests, 0);
+});
+test("observed provider failure or invalid output refunds credits", async t => {
+  const {handler, state} = await fixture(t);
+  state.providerError = true;
+  assert.equal((await handler(event(token()))).statusCode, 502);
+  state.providerError = false; state.invalidOutput = true;
+  assert.equal((await handler(event(token()))).statusCode, 502);
+  assert.equal(state.refunds, 2);
+  assert.equal(state.used, 0);
+});
+test("unconfirmed refund is not reported as completed", async t => {
+  const {handler, state} = await fixture(t);
+  state.providerError = true; state.refundError = true;
+  const result = await handler(event(token()));
+  assert.equal(result.statusCode, 503);
+  assert.equal(state.used, 2);
+  assert.match(JSON.parse(result.body).error, /could not be confirmed/);
+});
+test("legacy arbitrary prompts and unsupported counts cannot bypass metering", async t => {
+  const {handler, state} = await fixture(t);
+  for (const changes of [{action: undefined, messages:[{content:"arbitrary"}]}, {count:100}, {requestId:"invalid"}]) {
+    assert.equal((await handler(event(token(), changes))).statusCode, 400);
+  }
+  assert.equal(state.requests, 0);
+  assert.equal(state.used, 0);
+});
+test("account tier is server-controlled and malformed stored account fails closed", async t => {
+  const {handler, state} = await fixture(t);
+  state.account = {tier:{S:"plus"}}; state.used = 50;
+  const r = await handler(event(token(), {action:"credit_status", tier:"free"}));
+  assert.equal(JSON.parse(r.body).credits.remaining, 450);
+  state.account = {tier:{S:"invalid"}};
+  assert.equal((await handler(event(token()))).statusCode, 500);
+  assert.equal(state.requests, 0);
 });
