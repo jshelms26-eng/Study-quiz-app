@@ -110,6 +110,19 @@
     try { if (ownsStorage()) localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, 30))); }
     catch (_) { setStatus("Quiz created, but browser storage is full. You can still finish this quiz.", "warning"); }
   };
+  function cleanContrast(item, options, answer) {
+    const c = item.contrast;
+    if (options.length !== 4 || !options.includes(c?.choice) || c.choice === answer ||
+        typeof c.reason !== "string" || !c.reason.trim() || c.reason.length > 300) return {};
+    return {contrast: {choice:c.choice, reason:c.reason.trim()}};
+  }
+
+  function explainAnswer(q, selected) {
+    return q.contrast && q.contrast.choice === selected
+      ? q.explanation + " Why “" + selected + "” doesn't fit: " + q.contrast.reason
+      : q.explanation;
+  }
+
   const cleanQuestion = (item) => {
     if (!item || typeof item.question !== "string" || !item.question.trim()) return null;
     const options = Array.isArray(item.options) ? item.options.map((v) => String(v).trim()).filter(Boolean) : [];
@@ -119,6 +132,7 @@
       question: item.question.trim(),
       options: [...new Set(options)],
       answer,
+      ...cleanContrast(item, options, answer),
       explanation: String(item.explanation || "Review the related idea in your notes.").trim(),
       ...(typeof item.topic === "string" && item.topic.trim() && item.topic.trim().length <= 100 ? {topic:item.topic.trim()} : {})
     };
@@ -715,7 +729,7 @@
       seen.add(key);
       const tf=raw.options.length===2&&raw.options.includes("True")&&raw.options.includes("False"),mc=raw.options.length===4;
       if(!(type==="Mixed"?tf||mc:type==="True / False"?tf:mc))return null;
-      questions.push({question:raw.question.trim(),topic:raw.topic.trim(),options:raw.options.slice(),answer:raw.answer,explanation:raw.explanation.trim()});
+      questions.push({question:raw.question.trim(),topic:raw.topic.trim(),options:raw.options.slice(),answer:raw.answer,explanation:raw.explanation.trim(),...cleanContrast(raw, raw.options, raw.answer)});
     }
     if(type==="Mixed"&&(!questions.some(q=>q.options.length===2)||!questions.some(q=>q.options.length===4)))return null;
     return questions;
@@ -857,7 +871,7 @@
       actions.append(button("Reveal answer", () => {
         const correct = el("strong", q.answer);
         correct.tabIndex = -1;
-        answer.append(el("p", "Correct answer"), correct, el("p", q.explanation));
+        answer.append(el("p", "Correct answer"), correct, el("p", explainAnswer(q, q.selected)));
         actions.replaceChildren(button("Review again", () => rate(false), true), button("Got it", () => rate(true)));
         correct.focus();
       }));
@@ -878,7 +892,7 @@
       item.append(examElement("strong",q.number+". "+q.question),
         examElement("p",q.topic+" · "+(q.correct?"Correct":q.selected===null?"Unanswered":"Incorrect")),
         examElement("p","Your answer: "+(q.selected??"Not answered")),
-        examElement("p","Correct answer: "+q.answer),examElement("p","Explanation: "+q.explanation));root.append(item);
+        examElement("p","Correct answer: "+q.answer),examElement("p","Explanation: "+explainAnswer(q, q.selected)));root.append(item);
     }
     addRecall(root, rows, $("exam-review-filter").value === "all" ? "Flashcards for all questions" : "Flashcards for missed questions");
   }
@@ -913,7 +927,7 @@
   $("exam-review-filter").onchange=renderExamReview;
   $("exam-review-copy").onclick=async()=>{
     if(!attempt?.result||!ownsStorage())return;
-    const r=attempt.result,text=[exam.title,r.correct+"/"+r.total+" correct ("+r.percent+"%)",...r.topics.map(t=>t.topic+": "+t.correct+"/"+t.total),...r.review.map(q=>q.number+". "+q.question+"\nYour answer: "+(q.selected??"Unanswered")+"\nCorrect: "+q.answer+"\n"+q.explanation)].join("\n\n");
+    const r=attempt.result,text=[exam.title,r.correct+"/"+r.total+" correct ("+r.percent+"%)",...r.topics.map(t=>t.topic+": "+t.correct+"/"+t.total),...r.review.map(q=>q.number+". "+q.question+"\nYour answer: "+(q.selected??"Unanswered")+"\nCorrect: "+q.answer+"\n"+explainAnswer(q, q.selected))].join("\n\n");
     try{await navigator.clipboard.writeText(text);examStatus("Exam review copied.");}catch{examStatus("Clipboard unavailable.");}
   };
   async function loadExams(){
@@ -1329,7 +1343,8 @@
     });
     if (!correct) selectedButton.classList.add("wrong");
     els.liveScore.textContent = "Score: " + state.score;
-    els.feedback.textContent = (correct ? "Correct. " : "Not quite. ") + question.explanation;
+    const verdict = correct ? "Correct." : "Correct answer: " + question.answer;
+    els.feedback.replaceChildren(perfEl("strong", verdict), perfEl("p", explainAnswer(question, selected)));
     els.feedback.classList.remove("hidden");
     els.next.textContent = state.index + 1 < state.questions.length ? "Next question" : "See results";
     els.next.classList.remove("hidden");
@@ -1356,7 +1371,7 @@
         const item = document.createElement("li");
         const prompt = document.createElement("strong"); prompt.textContent = q.question;
         const answer = document.createElement("p"); answer.textContent = "Your answer: " + (q.selected || "—") + " · Correct answer: " + q.answer;
-        const explanation = document.createElement("p"); explanation.textContent = q.explanation;
+        const explanation = document.createElement("p"); explanation.textContent = explainAnswer(q, q.selected);
         item.append(prompt, answer, explanation);
         list.appendChild(item);
       });
