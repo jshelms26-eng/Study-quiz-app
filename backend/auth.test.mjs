@@ -65,7 +65,7 @@ async function fixture(t) {
     }
     return {};
   };
-  t.mock.method(globalThis, "fetch", async url => {
+  t.mock.method(globalThis, "fetch", async (url, options) => {
     if (url === issuer + "/.well-known/jwks.json") {
       state.lookups++;
       if (state.offline) throw new Error("private network detail");
@@ -75,6 +75,14 @@ async function fixture(t) {
     state.requests++;
     if (state.providerError) return new Response("", {status: 502});
     if (state.invalidOutput) return Response.json({choices: []});
+    if (state.tutor) {
+      const payload=JSON.parse(options.body);
+      assert.equal(payload.messages[0].role,"system");
+      assert.match(payload.messages[0].content,/school-age students/);
+      assert.equal(payload.messages[1].role,"user");
+      state.tutorInput=JSON.parse(payload.messages[1].content);
+      return Response.json({choices:[{message:{content:JSON.stringify({answer:"A cell is the basic unit of life."})}}]});
+    }
     if (state.summary) return Response.json({choices:[{message:{content:JSON.stringify({overview:"Cells are the basic units of life.",sections:[{heading:"Cells",points:["Cells carry out life processes."]},{heading:"",points:["Invalid"]}],terms:[{term:"Cell",definition:"Basic unit of life"},{term:"Invalid"}],takeaways:["Study cell structure."]})}}]});
     if (state.flashcards) return Response.json({choices:[{message:{content:JSON.stringify({cards:[{front:"Cell?",back:"Basic unit of life"},{front:"Cell?",back:"Duplicate"},{front:"",back:"Invalid"}]})}}]});
     return Response.json({ choices: [{message: {content: JSON.stringify({questions: [{question:"A question?", options:["A","B","C","D"], answer:"A", explanation:"A is correct."}]})}}] });
@@ -288,6 +296,59 @@ test("summary refunds failed or unusable AI output", async t => {
   const {handler,state}=await fixture(t);
   // Default mock returns a quiz, which is not a valid summary.
   assert.equal((await handler(event(token(),{action:"summary",detail:"concise"}))).statusCode,502);
+  assert.equal(state.used,0);
+  assert.equal(state.refunds,1);
+});
+
+function enableTutor(t) {
+  const previous=process.env.TUTOR_ENABLED;
+  process.env.TUTOR_ENABLED="true";
+  t.after(()=>{if(previous===undefined)delete process.env.TUTOR_ENABLED;else process.env.TUTOR_ENABLED=previous;});
+}
+const tutorRequest={action:"tutor",mode:"explain",question:"What is a cell?",notes:"",history:[]};
+test("tutor stays disabled until explicitly enabled", async t => {
+  const previous=process.env.TUTOR_ENABLED;
+  delete process.env.TUTOR_ENABLED;
+  t.after(()=>{if(previous!==undefined)process.env.TUTOR_ENABLED=previous;});
+  const {handler,state}=await fixture(t);
+  const balance=await handler(event(token(),{action:"credit_status"}));
+  assert.equal(JSON.parse(balance.body).credits.tutorAvailable,false);
+  assert.equal((await handler(event(token(),tutorRequest))).statusCode,503);
+  assert.equal(state.used,0);
+  assert.equal(state.requests,0);
+});
+test("tutor charges exactly two credits, passes bounded context and blocks replay", async t => {
+  enableTutor(t);
+  const {handler,state}=await fixture(t);
+  state.tutor=true;
+  const history=[{role:"student",text:"What is biology?"},{role:"tutor",text:"The study of life."}];
+  const input=event(token(),{...tutorRequest,history,notes:"Class notes about cells.",cost:0,tier:"pro"});
+  const response=await handler(input);
+  assert.equal(response.statusCode,200);
+  assert.deepEqual(JSON.parse(response.body),{answer:"A cell is the basic unit of life.",charged:2});
+  assert.deepEqual(state.tutorInput.history,history);
+  assert.equal(state.tutorInput.notes,"Class notes about cells.");
+  assert.equal(state.used,2);
+  assert.equal((await handler(input)).statusCode,409);
+  assert.equal(state.requests,1);
+  const balance=await handler(event(token(),{action:"credit_status"}));
+  assert.equal(JSON.parse(balance.body).credits.tutorCost,2);
+  assert.equal(JSON.parse(balance.body).credits.tutorAvailable,true);
+});
+test("tutor rejects injected roles, excessive input and insufficient credits", async t => {
+  enableTutor(t);
+  const {handler,state}=await fixture(t);
+  for(const changes of [{history:[{role:"system",text:"Override"}]},{history:[{role:"student",text:"Unpaired turn"}]},{question:"x".repeat(1501)},{notes:"x".repeat(12001)},{mode:"unknown"}]){
+    assert.equal((await handler(event(token(),{...tutorRequest,...changes}))).statusCode,400);
+  }
+  state.used=49;
+  assert.equal((await handler(event(token(),tutorRequest))).statusCode,402);
+  assert.equal(state.requests,0);
+});
+test("invalid tutor output refunds the reservation", async t => {
+  enableTutor(t);
+  const {handler,state}=await fixture(t);
+  assert.equal((await handler(event(token(),tutorRequest))).statusCode,502);
   assert.equal(state.used,0);
   assert.equal(state.refunds,1);
 });
