@@ -1,0 +1,162 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Estudioso isolated Ohio staging. Existing stage credits table only. No production imports.
+Resources:
+  Web:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: estudioso-stage
+      Platform: WEB
+  Preview:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt Web.AppId
+      BranchName: stage
+      EnableAutoBuild: false
+  Students:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+  Login:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Sub 'estudioso-stage-${AWS::AccountId}'
+      UserPoolId: !Ref Students
+  Browser:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref Students
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs: [!Sub 'https://stage.${Web.DefaultDomain}/']
+      LogoutURLs: [!Sub 'https://stage.${Web.DefaultDomain}/']
+  Identities:
+    Type: AWS::Cognito::IdentityPool
+    Properties:
+      AllowUnauthenticatedIdentities: false
+      CognitoIdentityProviders:
+        - ClientId: !Ref Browser
+          ProviderName: !GetAtt Students.ProviderName
+          ServerSideTokenCheck: true
+  Records:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: estudioso-stage-records
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: userId, AttributeType: S}
+        - {AttributeName: itemId, AttributeType: S}
+      KeySchema:
+        - {AttributeName: userId, KeyType: HASH}
+        - {AttributeName: itemId, KeyType: RANGE}
+  Runtime:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: StageCredits
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ['dynamodb:GetItem','dynamodb:UpdateItem','dynamodb:PutItem','dynamodb:ConditionCheckItem']
+                Resource: !Sub 'arn:aws:dynamodb:us-east-2:${AWS::AccountId}:table/estudioso-stage-credits'
+              - Effect: Allow
+                Action: ['logs:CreateLogStream','logs:PutLogEvents']
+                Resource: !GetAtt Logs.Arn
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/estudioso-stage-backend
+      RetentionInDays: 7
+  Backend:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: estudioso-stage-backend
+      Handler: index.handler
+      Runtime: nodejs26.x
+      Role: !GetAtt Runtime.Arn
+      MemorySize: 256
+      Timeout: 40
+      Environment:
+        Variables:
+          TUTOR_ENABLED: 'false'
+      Code:
+        ZipFile: |
+          exports.handler = async () => ({statusCode:503,body:'Staging package pending'});
+  Endpoint:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt Backend.Arn
+      AuthType: AWS_IAM
+      Cors:
+        AllowOrigins: [!Sub 'https://stage.${Web.DefaultDomain}']
+        AllowMethods: [POST]
+        AllowHeaders: [authorization,content-type,x-amz-content-sha256,x-amz-date,x-amz-security-token]
+  StudentRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Federated: cognito-identity.amazonaws.com}
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                cognito-identity.amazonaws.com:aud: !Ref Identities
+              ForAnyValue:StringLike:
+                cognito-identity.amazonaws.com:amr: authenticated
+      Policies:
+        - PolicyName: StageStudent
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ['dynamodb:GetItem','dynamodb:Query','dynamodb:PutItem','dynamodb:DeleteItem']
+                Resource: !GetAtt Records.Arn
+                Condition:
+                  ForAllValues:StringEquals:
+                    dynamodb:LeadingKeys: ['${cognito-identity.amazonaws.com:sub}']
+                  'Null':
+                    dynamodb:LeadingKeys: 'false'
+              - Effect: Allow
+                Action: lambda:InvokeFunctionUrl
+                Resource: !GetAtt Backend.Arn
+                Condition:
+                  StringEquals:
+                    lambda:FunctionUrlAuthType: AWS_IAM
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt Backend.Arn
+                Condition:
+                  Bool:
+                    lambda:InvokedViaFunctionUrl: 'true'
+  Binding:
+    Type: AWS::Cognito::IdentityPoolRoleAttachment
+    Properties:
+      IdentityPoolId: !Ref Identities
+      Roles:
+        authenticated: !GetAtt StudentRole.Arn
+Outputs:
+  userPoolId: {Value: !Ref Students}
+  appClientId: {Value: !Ref Browser}
+  identityPoolId: {Value: !Ref Identities}
+  authDomain: {Value: !Sub 'https://estudioso-stage-${AWS::AccountId}.auth.us-east-2.amazoncognito.com'}
+  lambdaUrl: {Value: !GetAtt Endpoint.FunctionUrl}
+  userTable: {Value: !Ref Records}
+  creditTable: {Value: estudioso-stage-credits}
+  appId: {Value: !GetAtt Web.AppId}
+  site: {Value: !Sub 'https://stage.${Web.DefaultDomain}/'}
