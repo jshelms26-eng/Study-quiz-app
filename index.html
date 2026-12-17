@@ -90,6 +90,18 @@
 .exam-topic progress {width:100%;accent-color:#388b72}
 .exam-review-item p {margin:6px 0;line-height:1.5}
 </style>
+<style>
+#analytics-tab [hidden]{display:none!important}
+.analytics-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:18px 0}
+.analytics-kpi{padding:14px;border:1px solid rgba(128,128,128,.3);border-radius:12px}
+.analytics-kpi strong{display:block;font-size:1.5rem;margin-top:6px}
+.analytics-chart{overflow-x:auto;min-height:90px}
+.analytics-chart svg{display:block;width:100%;min-width:280px;height:auto}
+.analytics-row{padding:12px 0;border-bottom:1px solid rgba(128,128,128,.3);overflow-wrap:anywhere}
+.analytics-row progress{width:100%;accent-color:#388b72}
+.analytics-row p{margin:5px 0}
+.analytics-row button{width:auto}
+</style>
 </head>
 <body>
   <div class="app-shell">
@@ -117,6 +129,9 @@
         </button>
         <button class="nav-btn" type="button" data-tab="exam-tab" role="tab" aria-selected="false">
           <span class="nav-label">Practice Exams</span>
+        </button>
+        <button class="nav-btn" type="button" data-tab="analytics-tab" role="tab" aria-selected="false">
+          <span class="nav-label">Performance</span>
         </button>
       </nav>
 
@@ -493,6 +508,30 @@ if (params.has("code") || params.has("error")) {
           <button id="exam-reload" type="button" class="secondary-btn small-btn">Refresh saved exams</button>
           <div id="exam-saved" aria-live="polite"></div>
           <p class="credit-muted">Practice only. AI-generated questions can contain errors. Exam attempts and scores are held in this page session; the question set is saved separately. Leaving or reloading the page ends the attempt.</p>
+        </div>
+      </section>
+      <section id="analytics-tab" class="tab-panel">
+        <div class="container">
+          <h1>Performance Analytics</h1>
+          <p class="subtitle">Understand your practice results and decide what to review next. Free to use.</p>
+          <div class="row-3col">
+            <div><label for="analytics-range">Time period</label><select id="analytics-range"><option value="30" selected>Last 30 days</option><option value="7">Last 7 days</option><option value="all">All loaded history</option></select></div>
+            <div><label for="analytics-kind">Activity</label><select id="analytics-kind"><option value="all">Quizzes and exams</option><option value="quiz">Quizzes</option><option value="exam">Practice exams</option></select></div>
+            <div><label for="analytics-repeat">Attempts</label><select id="analytics-repeat"><option value="first" selected>First attempts only</option><option value="all">Include retakes</option><option value="repeat">Retakes only</option></select></div>
+          </div>
+          <p id="analytics-status" role="status">Complete a quiz or exam to start tracking results.</p>
+          <div class="fc-controls"><button id="analytics-refresh" type="button" class="secondary-btn">Refresh history</button><button id="analytics-retry" type="button" class="secondary-btn" hidden>Retry saving results</button></div>
+          <div id="analytics-kpis" class="analytics-kpis"></div>
+          <h3>Score history</h3>
+          <p class="credit-muted">Scores are not adjusted for difficulty. Different question sets may not be directly comparable.</p>
+          <div id="analytics-chart" class="analytics-chart"></div>
+          <h3>Review priorities</h3>
+          <div id="analytics-topics"></div>
+          <p class="credit-muted">Topic labels come from generated questions. At least 5 questions across 2 attempts are needed for a review-priority suggestion. Results are not a prediction of your school grades.</p>
+          <h3>Recent attempts</h3>
+          <div id="analytics-history"></div>
+          <button id="analytics-more" type="button" class="secondary-btn" hidden>Show more results</button>
+          <p class="credit-muted">History starts with new completed attempts after this feature launches. Missed-question-only practice is excluded from analytics. Saved results contain dates, set names, scores and topic totals, not your notes or individual answers. Deleting a quiz or exam does not delete its performance history; delete a result here separately.</p>
         </div>
       </section>
     </main>
