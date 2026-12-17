@@ -4,7 +4,7 @@ import {
   GetItemCommand, TransactWriteItemsCommand
 } from "@aws-sdk/client-dynamodb";
 
-import { QUIZ, COSTS, creditKey, monthKey, creditSummary, reserveQuiz, reserveFlashcards, reserveSummary, reserveTutor, reserveExam, reservePlan, refundQuiz } from "./credits.mjs";
+import { QUIZ, COSTS, creditKey, monthKey, creditSummary, reserveQuiz, reserveFlashcards, reserveSummary, reserveTutor, reserveExam, reservePlan, refundQuiz, completeReservation } from "./credits.mjs";
 
 const dynamodb = new DynamoDBClient({
   region: "us-east-2"
@@ -222,6 +222,12 @@ export const handler = async (event) => {
       return respond(503, {error: "Credit reservation could not be confirmed. No study content was generated. Refresh your balance before retrying."});
     }
 
+    // A valid AI result is not refunded merely because the audit marker fails to update.
+    const complete = async data => {
+      try { await dynamodb.send(new TransactWriteItemsCommand({...completeReservation({userId,...reservation}),ClientRequestToken:randomUUID()})); }
+      catch { console.error("quiz_credit_completion_unconfirmed",requestId); }
+      return respond(200,{...data,charged:reservation.cost});
+    };
     const typeRules = type === "True / False" ? 'Exactly two options: ["True", "False"].' :
       type === "Mixed" ? "Mix four-option multiple choice and true/false." : "Four distinct multiple-choice options.";
     const difficultyRules = {
@@ -302,12 +308,12 @@ export const handler = async (event) => {
           if(i===planDays-1&&!tasks.some(t=>t.kind==="review"||t.kind==="recall"))throw new Error("Missing final review");
           return {day:i+1,date:new Date(planDate(body.startDate)+i*86400000).toISOString().slice(0,10),focus,tasks};
         });
-        return respond(200,{plan:{overview,days,examDate:body.examDate,minutes:body.minutes},charged:reservation.cost});
+        return await complete({plan:{overview,days,examDate:body.examDate,minutes:body.minutes}});
       }
       if (tutoring) {
         const answer = typeof parsed?.answer === "string" ? parsed.answer.trim() : "";
         if (!answer || answer.length > 3000) throw new Error("No usable tutor response");
-        return respond(200,{answer,charged:reservation.cost});
+        return await complete({answer});
       }
       if (summarizing) {
         const clean = (value, limit) => typeof value === "string" && value.trim().length <= limit ? value.trim() : "";
@@ -317,7 +323,7 @@ export const handler = async (event) => {
         const terms = (Array.isArray(parsed?.terms) ? parsed.terms : []).slice(0,20).map(t=>({term:clean(t?.term,150),definition:clean(t?.definition,600)})).filter(t=>t.term && t.definition);
         const takeaways = strings(parsed?.takeaways,10,500);
         if (!overview || !sections.length) throw new Error("No usable summary");
-        return respond(200,{summary:{overview,sections,terms,takeaways},charged:reservation.cost});
+        return await complete({summary:{overview,sections,terms,takeaways}});
       }
       if (flashcards) {
         const seen = new Set();
@@ -330,7 +336,7 @@ export const handler = async (event) => {
           seen.add(key); cards.push({front, back});
         }
         if (!cards.length) throw new Error("No usable flashcards");
-        return respond(200, {cards, charged: reservation.cost});
+        return await complete({cards});
       }
       const questions = [], seenQuestions = new Set();
       const normalize = value => value.trim().replace(/\s+/g," ").toLowerCase();
@@ -355,13 +361,13 @@ export const handler = async (event) => {
       if (examining && (questions.length !== count || (type === "Mixed" && (!questions.some(q=>q.options.length===2) || !questions.some(q=>q.options.length===4))))) throw new Error("Incomplete practice exam");
       if (!questions.length) throw new Error("No usable questions");
       // Never refund a completed generation just because a balance refresh or client delivery fails.
-      return respond(200, {questions, charged: reservation.cost});
+      return await complete({questions});
     } catch {
       try {
         await dynamodb.send(new TransactWriteItemsCommand({...refundQuiz({userId, ...reservation}), ClientRequestToken: randomUUID()}));
       } catch {
-        console.error("quiz_credit_refund_failed");
-        return respond(503, {error: "Generation failed and the credit refund could not be confirmed. Contact support before retrying."});
+        console.error("quiz_credit_refund_failed",requestId);
+        return respond(503, {error: "Generation failed and the credit refund could not be confirmed. Contact support with request reference "+requestId+" before retrying."});
       }
       console.error("quiz_provider_failed");
       return respond(502, {error: examining ? "A complete exam could not be generated. Credits returned. Try more detailed notes or another format." : "Generation failed. Reserved credits were returned."});
