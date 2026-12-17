@@ -40,7 +40,7 @@ test('missing account receives free allowance only while account is absent', () 
 
 test("reservation adds a unique per-user request record atomically", () => {
   const r = reserveQuiz({userId:"test-sub", accountTier:null, count:5, requestId:"12345678-1234-4234-8234-123456789abc", now});
-  assert.equal(r.input.TransactItems.length, 3);
+  assert.equal(r.input.TransactItems.length, 4);
   assert.equal(r.input.TransactItems[2].Put.Item.recordType.S, r.reservation);
   assert.equal(r.input.TransactItems[2].Put.ConditionExpression, "attribute_not_exists(userId)");
   assert.equal(r.cost, 2);
@@ -53,4 +53,13 @@ test("refund is conditional and tied to original reservation and month", () => {
   assert.equal(marker.Update.ExpressionAttributeValues[":refunded"].S, "REFUNDED");
   assert.equal(balance.Update.Key.recordType.S, "BALANCE#2026-12");
   assert.equal(balance.Update.ExpressionAttributeValues[":cost"].N, "2");
+});
+
+test("hourly attempt counter is atomic and not reversed by refunds",()=>{
+  const r=reserveQuiz({userId:"test-sub",accountTier:null,count:5,requestId:"12345678-1234-4234-8234-123456789abc",now});
+  const rate=r.input.TransactItems[3].Update;
+  assert.equal(rate.Key.recordType.S,"RATE#2026-12-31T23");
+  assert.equal(rate.ExpressionAttributeValues[":limit"].N,"30");
+  assert.match(rate.ConditionExpression,/#attempts < :limit/);
+  assert.equal(refundQuiz({userId:"test-sub",...r}).TransactItems.length,2);
 });
