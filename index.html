@@ -103,7 +103,14 @@
 .analytics-row button{width:auto}
 </style>
 <style>
-#advanced-plan-tab [hidden]{display:none!important}
+#plan-tab [hidden]{display:none!important}
+.planner-mode-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:18px 0 24px}
+.planner-mode{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:6px;padding:15px!important;white-space:normal}
+.planner-mode[aria-pressed="true"]{outline:2px solid currentColor;outline-offset:2px}
+.planner-mode small{font-weight:400;line-height:1.5}
+.ap-checkpoint{margin-top:14px;padding-top:12px;border-top:1px solid rgba(128,128,128,.3)}
+.ap-checkpoint textarea{min-height:120px}
+.ap-checkpoint p{margin:8px 0}
 .ap-check{display:flex;align-items:center;gap:8px;margin:16px 0 6px}
 .ap-check input{width:auto;margin:0;flex:none}
 #ap-progress{width:100%;accent-color:#388b72}
@@ -144,9 +151,6 @@
         </button>
         <button class="nav-btn" type="button" data-tab="analytics-tab" role="tab" aria-selected="false">
           <span class="nav-label">Performance</span>
-        </button>
-        <button class="nav-btn" type="button" data-tab="advanced-plan-tab" role="tab" aria-selected="false">
-          <span class="nav-label">AI Study Planner</span>
         </button>
       </nav>
 
@@ -307,7 +311,14 @@ if (params.has("code") || params.has("error")) {
       <!-- Study Plan Tab -->
       <section id="plan-tab" class="tab-panel">
         <div class="container">
-          <h1>Exam Study Plan</h1>
+          <h1>Study Planner</h1>
+          <p class="subtitle">Choose a free schedule or an AI-personalized plan. Switch modes anytime without losing your current work.</p>
+          <div class="planner-mode-group" role="group" aria-label="Study planning mode">
+            <button id="planner-mode-standard" class="secondary-btn planner-mode" type="button" aria-pressed="true" aria-controls="planner-standard"><strong>Standard plan · Free</strong><small>Organize notes, review daily and prepare checkpoints.</small></button>
+            <button id="planner-mode-ai" class="secondary-btn planner-mode" type="button" aria-pressed="false" aria-controls="planner-ai"><strong>Personalized AI plan · 6 credits</strong><small>Detailed tasks, spaced review and optional weak-topic personalization.</small></button>
+          </div>
+          <section id="planner-standard" aria-labelledby="planner-mode-standard">
+          <h2>Standard plan</h2>
           <p class="subtitle">Build a free study schedule from your notes, practice active recall, and prepare focused AI checkpoint quizzes (credits apply only when you generate them).</p>
 
           <div class="row-3col">
@@ -359,6 +370,37 @@ if (params.has("code") || params.has("error")) {
 
           <div id="day-buttons-bar" class="day-tabs"></div>
           <div id="study-plan-timeline" class="plan-timeline"></div>
+          </section>
+          <section id="planner-ai" hidden aria-labelledby="planner-mode-ai">
+          <h2>Personalized AI plan</h2>
+          <p class="subtitle">Create a personalized study schedule with daily tasks, active recall, and spaced review. The basic study planner remains free.</p>
+          <label for="ap-title">Plan name</label><input id="ap-title" type="text" maxlength="100" placeholder="e.g. Chemistry final">
+          <div class="row-3col">
+            <div><label for="ap-date">Exam date</label><input id="ap-date" type="date"></div>
+            <div><label for="ap-minutes">Available study time per day</label><select id="ap-minutes"><option>20</option><option selected>30</option><option>45</option><option>60</option><option>90</option></select></div>
+            <div><label>Study days</label><p id="ap-days" aria-live="polite">Select an exam date.</p></div>
+          </div>
+          <label for="ap-notes">Class notes</label><textarea id="ap-notes" maxlength="24000" placeholder="Paste the material covered by your exam…"></textarea>
+          <div class="fc-controls"><button id="ap-import" type="button" class="secondary-btn">Use notes from Quiz Generator</button><button id="ap-from-standard" type="button" class="secondary-btn">Use standard planner inputs</button></div>
+          <label class="ap-check"><input id="ap-personalize" type="checkbox"> Use recent performance topic totals to personalize this plan</label>
+          <p id="ap-context" class="credit-muted">Optional. Only relevant aggregate topic scores are sent with your notes; no individual answers are sent.</p>
+          <p id="ap-cost" class="credit-muted" aria-live="polite">Checking credit balance…</p>
+          <button id="ap-generate" type="button">Generate AI study plan</button>
+          <button id="ap-refresh" type="button" class="secondary-btn small-btn">Refresh balance</button>
+          <p id="ap-status" role="status"></p>
+          <section id="ap-result" hidden>
+            <h2 id="ap-heading"></h2><p id="ap-overview"></p>
+            <p id="ap-progress-text" aria-live="polite"></p><progress id="ap-progress" max="1" value="0" aria-label="Completed study tasks"></progress>
+            <p class="credit-muted">Prepare optional daily checkpoint quizzes using the original class notes. Each quiz has its own cost, shown before generation. Source notes are not saved with plans.</p>
+            <button id="ap-attach" type="button" class="secondary-btn small-btn">Attach current class notes for checkpoints</button>
+            <p id="ap-source-status" class="credit-muted" role="status"></p>
+            <div id="ap-schedule"></div>
+            <div class="fc-controls"><button id="ap-copy" type="button" class="secondary-btn">Copy plan</button><button id="ap-save" type="button" class="secondary-btn" hidden>Retry saving plan</button></div>
+          </section>
+          <hr><h3>Saved AI study plans</h3>
+          <button id="ap-reload" type="button" class="secondary-btn small-btn">Refresh saved plans</button><div id="ap-saved" aria-live="polite"></div>
+          <p class="credit-muted">Plans cover 1–21 days before the exam, not the exam day itself. Use shorter planning windows for distant exams. Checking off tasks and reopening saved plans are free. Progress is self-reported, not a prediction of your exam grade.</p>
+          </section>
         </div>
       </section>
       <section id="flashcards-tab" class="tab-panel">
@@ -547,35 +589,6 @@ if (params.has("code") || params.has("error")) {
           <div id="analytics-history"></div>
           <button id="analytics-more" type="button" class="secondary-btn" hidden>Show more results</button>
           <p class="credit-muted">History starts with new completed attempts after this feature launches. First recorded attempts are determined from the loaded history; deleting an earlier result may change that classification. Unsynced results remain in this page only until successfully saved. Missed-question-only practice is excluded from analytics. Saved results contain dates, set names, scores and topic totals, not your notes or individual answers. Deleting a quiz or exam does not delete its performance history; delete a result here separately.</p>
-        </div>
-      </section>
-      <section id="advanced-plan-tab" class="tab-panel">
-        <div class="container">
-          <h1>AI Study Planner</h1>
-          <p class="subtitle">Create a personalized study schedule with daily tasks, active recall, and spaced review. The basic study planner remains free.</p>
-          <label for="ap-title">Plan name</label><input id="ap-title" type="text" maxlength="100" placeholder="e.g. Chemistry final">
-          <div class="row-3col">
-            <div><label for="ap-date">Exam date</label><input id="ap-date" type="date"></div>
-            <div><label for="ap-minutes">Available study time per day</label><select id="ap-minutes"><option>20</option><option selected>30</option><option>45</option><option>60</option><option>90</option></select></div>
-            <div><label>Study days</label><p id="ap-days" aria-live="polite">Select an exam date.</p></div>
-          </div>
-          <label for="ap-notes">Class notes</label><textarea id="ap-notes" maxlength="24000" placeholder="Paste the material covered by your exam…"></textarea>
-          <button id="ap-import" type="button" class="secondary-btn">Use notes from Quiz Generator</button>
-          <label class="ap-check"><input id="ap-personalize" type="checkbox"> Use recent performance topic totals to personalize this plan</label>
-          <p id="ap-context" class="credit-muted">Optional. Only relevant aggregate topic scores are sent with your notes; no individual answers are sent.</p>
-          <p id="ap-cost" class="credit-muted" aria-live="polite">Checking credit balance…</p>
-          <button id="ap-generate" type="button">Generate AI study plan</button>
-          <button id="ap-refresh" type="button" class="secondary-btn small-btn">Refresh balance</button>
-          <p id="ap-status" role="status"></p>
-          <section id="ap-result" hidden>
-            <h2 id="ap-heading"></h2><p id="ap-overview"></p>
-            <p id="ap-progress-text" aria-live="polite"></p><progress id="ap-progress" max="1" value="0" aria-label="Completed study tasks"></progress>
-            <div id="ap-schedule"></div>
-            <div class="fc-controls"><button id="ap-copy" type="button" class="secondary-btn">Copy plan</button><button id="ap-save" type="button" class="secondary-btn" hidden>Retry saving plan</button></div>
-          </section>
-          <hr><h3>Saved AI study plans</h3>
-          <button id="ap-reload" type="button" class="secondary-btn small-btn">Refresh saved plans</button><div id="ap-saved" aria-live="polite"></div>
-          <p class="credit-muted">Plans cover 1–21 days before the exam, not the exam day itself. Use shorter planning windows for distant exams. Checking off tasks and reopening saved plans are free. Progress is self-reported, not a prediction of your exam grade.</p>
         </div>
       </section>
     </main>
@@ -1234,18 +1247,11 @@ if (params.has("code") || params.has("error")) {
             });
 
             panel.querySelector(".quiz-now-btn").addEventListener("click", () => {
-              const topicInput = document.getElementById("topic-input");
-              const countSelect = document.getElementById("question-count");
-              const genBtn = document.getElementById("generate-btn");
-              if (topicInput) topicInput.value = dayTitle;
-              if (countSelect) countSelect.value = String(qCount);
-              if (quizNotesInput && notesText) quizNotesInput.value = sheet.checkpointNotes;
-              if (countSelect) countSelect.dispatchEvent(new Event("change"));
-              openTab("quiz-tab");
-              document.getElementById("new-quiz-btn")?.click();
-              const status = document.getElementById("status-msg");
-              if (status) status.textContent = "Day " + d + " checkpoint prepared. Review the notes and credit cost, then click Generate Quiz.";
-              genBtn?.focus();
+              if (typeof window.estudiosoPrepareCheckpoint !== "function") {
+                if(planFileStatus)planFileStatus.textContent="Quiz workspace unavailable. Refresh and try again.";
+                return;
+              }
+              window.estudiosoPrepareCheckpoint({title:dayTitle,notes:sheet.checkpointNotes,count:qCount});
             });
 
             panel.querySelector(".done-btn").addEventListener("click", (e) => {
