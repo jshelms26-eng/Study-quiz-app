@@ -1,5 +1,7 @@
 # Estudioso backend review and deployment
 
+**Development candidate warning:** Follow [launch-readiness.md](launch-readiness.md) for the current feature branch. Do not use the historical direct-to-live deployment procedure for this candidate. The frontend/backend protocol has changed and requires isolated staging and coordinated rollout.
+
 The Ohio Lambda `estudioso-quiz-backend` uses Node.js 26 and the `index.handler` entry point. The preview site signs its Lambda URL request with AWS IAM and includes the Cognito ID token in the JSON body. The primary site's JavaScript used `/api/quiz` at the time of the release. Its routing to this Lambda is unconfirmed.
 
 ## Access
@@ -12,7 +14,7 @@ The Ohio Lambda `estudioso-quiz-backend` uses Node.js 26 and the `index.handler`
 
 ## Build and verify
 
-Run `python ops/prepare.py --node <path-to-node-26>` from the workspace. It runs the offline tests and writes a deterministic ZIP containing only `index.mjs` in the local temporary directory. The Lambda runtime provides the DynamoDB client. Keep the backend, ops files and ZIPs outside the static website upload.
+Run `python ops/prepare.py --node <path-to-node-26>` from the workspace. It runs the offline tests and writes a deterministic ZIP containing only `index.mjs` and `credits.mjs` in the local temporary directory. The Lambda runtime provides the DynamoDB client. Keep the backend, ops files and ZIPs outside the static website upload.
 
 The 401 fix was deployed on 2026-12-17 at 03:25:29 UTC. The unqualified function reported Active and Successful. Its handler matched the tested source byte for byte.
 
@@ -25,7 +27,7 @@ Nine offline tests cover valid and invalid synthetic ID tokens, key rotation, un
 
 For an end-to-end check, use an authorized test account on the signed-in preview. Generate a quiz using non-sensitive sample notes and verify that questions render. Check the same time window in the backend log group. Never copy ID tokens or request bodies into logs or tickets. A 401 indicates a rejected session. A 503 indicates the verifier was unavailable and the client can retry later. For an unexpected rejection, inspect only the reason code and Lambda request ID.
 
-## Approved releases
+## Historical approved 401-fix release procedure (not for the current candidate)
 
 1. Get explicit approval for the target and candidate. Recheck the live revision, code hash and local test output. Stop for review if any differ. Keep a verified copy of the live ZIP for rollback. The pre-fix archive is retained under `~/.aws/estudioso-backups/` outside the repository. Verify its hash against the rollback baseline before use.
 2. Assume the same role for 900 seconds with session name `EstudiosoDeploy` using the source profile. Keep the temporary credentials in process memory. Verify the caller identity before making a change.
