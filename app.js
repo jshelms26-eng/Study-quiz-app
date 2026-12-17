@@ -128,10 +128,14 @@
     if (!file) return;
     const name = file.name.toLowerCase();
     try {
+      if(!ownsStorage())throw new Error("Sign in to import notes.");
+      if(file.size>10*1024*1024)throw new Error("Choose a file under 10 MB.");
+      if(!/\.(pdf|txt|md|csv)$/i.test(name)&&file.type!=="application/pdf")throw new Error("Choose a PDF, TXT, MD or CSV file.");
       let text = "";
       if (name.endsWith(".pdf") || file.type === "application/pdf") {
         if (!window.pdfjsLib) throw new Error("The PDF reader did not load. Refresh and try again.");
-        const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+        const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported:false }).promise;
+        if(pdf.numPages>60){await pdf.destroy();throw new Error("Choose a PDF with at most 60 pages.");}
         const pages = [];
         for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
           setStatus("Reading page " + pageNo + " of " + pdf.numPages + "…", "info");
@@ -141,11 +145,13 @@
           if (line) pages.push("[Page " + pageNo + "]\n" + line);
         }
         text = pages.join("\n\n");
+        await pdf.destroy();
         if (!text) throw new Error("This PDF has no selectable text. Try copying its text into the notes box.");
       } else {
         text = await file.text();
       }
       if (!text.trim()) throw new Error("That file appears to be empty.");
+      if(!ownsStorage())return;
       els.notes.value = text;
       if (!els.topic.value.trim()) els.topic.value = file.name.replace(/\.[^.]+$/, "");
       if (els.fileBadge) {
@@ -190,7 +196,7 @@
     async function identityCall(action, data) {
       const response = await fetch("https://cognito-identity.us-east-2.amazonaws.com/", {
         method: "POST", headers: {"Content-Type":"application/x-amz-json-1.1","X-Amz-Target":"AWSCognitoIdentityService."+action},
-        body: JSON.stringify(data)
+        body: JSON.stringify(data), cache:"no-store", signal:AbortSignal.timeout(12000)
       });
       if (!response.ok) throw new Error("AWS identity request failed ("+response.status+"). Check account permissions.");
       return response.json();
@@ -222,13 +228,16 @@
     delete headers.host;
     headers.authorization = "AWS4-HMAC-SHA256 Credential="+credentials.AccessKeyId+"/"+scope+", SignedHeaders="+signed+", Signature="+signature;
     if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
-    const response = await fetch(url,{method:"POST",headers,body,credentials:"omit"});
+    let response;
+    try{response=await fetch(url,{method:"POST",headers,body,credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(service==="lambda"?45000:15000)});}
+    catch{throw new Error(service==="lambda"?"Connection interrupted. Generation and credit status may be uncertain. Refresh your balance before retrying.":"Cloud request interrupted. Refresh saved data before retrying.");}
     if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
     return response;
   }
 
   const signedQuizRequest = payload => signedAwsRequest(payload);
   async function db(action, params) {
+    if(!["GetItem","PutItem","DeleteItem","Query"].includes(action))throw new Error("Unsupported storage action.");
     const response = await signedAwsRequest(id => ({TableName:"EstudiosoUserData", ...params(id)}), "dynamodb", action);
     if (!response.ok) throw new Error("Cloud storage request failed (" + response.status + "). Check DynamoDB permissions.");
     return response.json();
