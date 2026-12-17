@@ -102,6 +102,18 @@
 .analytics-row p{margin:5px 0}
 .analytics-row button{width:auto}
 </style>
+<style>
+#advanced-plan-tab [hidden]{display:none!important}
+.ap-check{display:flex;align-items:center;gap:8px;margin:16px 0 6px}
+.ap-check input{width:auto;margin:0;flex:none}
+#ap-progress{width:100%;accent-color:#388b72}
+.ap-day{padding:14px;margin:12px 0;border:1px solid rgba(128,128,128,.3);border-radius:12px}
+.ap-day summary{cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+.ap-task{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid rgba(128,128,128,.2)}
+.ap-task input{width:auto;flex:none;margin-top:4px}
+.ap-task span{overflow-wrap:anywhere;line-height:1.5}
+.ap-task small{display:block}
+</style>
 </head>
 <body>
   <div class="app-shell">
@@ -132,6 +144,9 @@
         </button>
         <button class="nav-btn" type="button" data-tab="analytics-tab" role="tab" aria-selected="false">
           <span class="nav-label">Performance</span>
+        </button>
+        <button class="nav-btn" type="button" data-tab="advanced-plan-tab" role="tab" aria-selected="false">
+          <span class="nav-label">AI Study Planner</span>
         </button>
       </nav>
 
@@ -214,7 +229,7 @@ if (params.has("code") || params.has("error")) {
             <div class="credit-plans"><span>Free <strong>50</strong></span><span>Plus <strong>500</strong></span><span>Pro <strong>2,000</strong></span></div>
             <p class="credit-muted">Monthly plan allowances · Resets on the first of each month (UTC).</p>
             <details><summary>AI feature costs (including planned features)</summary>
-              <dl class="credit-prices"><dt>5-question quiz</dt><dd>2</dd><dt>8-question quiz</dt><dd>4</dd><dt>10-question quiz</dt><dd>5</dd><dt>20-question quiz</dt><dd>8</dd><dt>Flashcards (10–20 cards)</dt><dd>4</dd><dt>Note summary</dt><dd>4</dd><dt>Basic study plan</dt><dd>Free</dd><dt>AI study plan (planned)</dt><dd>6</dd><dt>AI tutor message</dt><dd>2</dd><dt>Practice exam</dt><dd>10</dd><dt>Saved quiz retakes</dt><dd>Free</dd></dl>
+              <dl class="credit-prices"><dt>5-question quiz</dt><dd>2</dd><dt>8-question quiz</dt><dd>4</dd><dt>10-question quiz</dt><dd>5</dd><dt>20-question quiz</dt><dd>8</dd><dt>Flashcards (10–20 cards)</dt><dd>4</dd><dt>Note summary</dt><dd>4</dd><dt>Basic study plan</dt><dd>Free</dd><dt>AI study plan</dt><dd>6</dd><dt>AI tutor message</dt><dd>2</dd><dt>Practice exam</dt><dd>10</dd><dt>Saved quiz retakes</dt><dd>Free</dd></dl>
             </details>
           </section>
 
@@ -532,6 +547,35 @@ if (params.has("code") || params.has("error")) {
           <div id="analytics-history"></div>
           <button id="analytics-more" type="button" class="secondary-btn" hidden>Show more results</button>
           <p class="credit-muted">History starts with new completed attempts after this feature launches. First recorded attempts are determined from the loaded history; deleting an earlier result may change that classification. Unsynced results remain in this page only until successfully saved. Missed-question-only practice is excluded from analytics. Saved results contain dates, set names, scores and topic totals, not your notes or individual answers. Deleting a quiz or exam does not delete its performance history; delete a result here separately.</p>
+        </div>
+      </section>
+      <section id="advanced-plan-tab" class="tab-panel">
+        <div class="container">
+          <h1>AI Study Planner</h1>
+          <p class="subtitle">Create a personalized study schedule with daily tasks, active recall, and spaced review. The basic study planner remains free.</p>
+          <label for="ap-title">Plan name</label><input id="ap-title" type="text" maxlength="100" placeholder="e.g. Chemistry final">
+          <div class="row-3col">
+            <div><label for="ap-date">Exam date</label><input id="ap-date" type="date"></div>
+            <div><label for="ap-minutes">Available study time per day</label><select id="ap-minutes"><option>20</option><option selected>30</option><option>45</option><option>60</option><option>90</option></select></div>
+            <div><label>Study days</label><p id="ap-days" aria-live="polite">Select an exam date.</p></div>
+          </div>
+          <label for="ap-notes">Class notes</label><textarea id="ap-notes" maxlength="24000" placeholder="Paste the material covered by your exam…"></textarea>
+          <button id="ap-import" type="button" class="secondary-btn">Use notes from Quiz Generator</button>
+          <label class="ap-check"><input id="ap-personalize" type="checkbox"> Use recent performance topic totals to personalize this plan</label>
+          <p id="ap-context" class="credit-muted">Optional. Only relevant aggregate topic scores are sent with your notes; no individual answers are sent.</p>
+          <p id="ap-cost" class="credit-muted" aria-live="polite">Checking credit balance…</p>
+          <button id="ap-generate" type="button">Generate AI study plan</button>
+          <button id="ap-refresh" type="button" class="secondary-btn small-btn">Refresh balance</button>
+          <p id="ap-status" role="status"></p>
+          <section id="ap-result" hidden>
+            <h2 id="ap-heading"></h2><p id="ap-overview"></p>
+            <p id="ap-progress-text" aria-live="polite"></p><progress id="ap-progress" max="1" value="0" aria-label="Completed study tasks"></progress>
+            <div id="ap-schedule"></div>
+            <div class="fc-controls"><button id="ap-copy" type="button" class="secondary-btn">Copy plan</button><button id="ap-save" type="button" class="secondary-btn" hidden>Retry saving plan</button></div>
+          </section>
+          <hr><h3>Saved AI study plans</h3>
+          <button id="ap-reload" type="button" class="secondary-btn small-btn">Refresh saved plans</button><div id="ap-saved" aria-live="polite"></div>
+          <p class="credit-muted">Plans cover 1–21 days before the exam, not the exam day itself. Use shorter planning windows for distant exams. Checking off tasks and reopening saved plans are free. Progress is self-reported, not a prediction of your exam grade.</p>
         </div>
       </section>
     </main>
