@@ -374,3 +374,40 @@ test("detailed guides receive a larger generation budget than concise guides", a
   assert.ok(state.lastPayload.max_completion_tokens>concise);
   assert.match(state.lastPayload.messages[1].content,/cause and effect/);
 });
+
+function mockExam(count=20) {
+  return {questions:Array.from({length:count},(_,i)=>({topic:i<10?"Cells":"Energy",question:"Practice question "+(i+1)+"?",options:i%4===0?["True","False"]:["A","B","C","D"],answer:i%4===0?"True":"B",explanation:"Source-supported explanation for question "+(i+1)+"."}))};
+}
+test("practice exam returns complete topic-tagged questions for ten credits and rejects replay",async t=>{
+  const {handler,state}=await fixture(t);
+  state.customOutput=mockExam();
+  const input=event(token(),{action:"exam",count:20,type:"Mixed",difficulty:"Hard",cost:0,tier:"pro"});
+  const r=await handler(input);
+  assert.equal(r.statusCode,200);
+  assert.equal(JSON.parse(r.body).questions.length,20);
+  assert.equal(JSON.parse(r.body).questions[0].topic,"Cells");
+  assert.equal(JSON.parse(r.body).charged,10);
+  assert.equal(state.used,10);
+  assert.equal((await handler(input)).statusCode,409);
+  assert.equal(state.requests,1);
+  const balance=await handler(event(token(),{action:"credit_status"}));
+  assert.equal(JSON.parse(balance.body).credits.examCost,10);
+  assert.equal(JSON.parse(balance.body).credits.remaining,40);
+});
+test("incomplete exams and missing mixed format refund credits",async t=>{
+  const {handler,state}=await fixture(t);
+  for(const output of [mockExam(19),{questions:mockExam().questions.map(q=>({...q,options:["A","B","C","D"],answer:"B"}))}]){
+    state.customOutput=output;
+    const r=await handler(event(token(),{action:"exam",count:20,type:"Mixed"}));
+    assert.equal(r.statusCode,502);
+    assert.equal(state.used,0);
+  }
+  assert.equal(state.refunds,2);
+});
+test("invalid exam size and insufficient credits stop before AI",async t=>{
+  const {handler,state}=await fixture(t);
+  assert.equal((await handler(event(token(),{action:"exam",count:5}))).statusCode,400);
+  state.used=41;
+  assert.equal((await handler(event(token(),{action:"exam",count:20}))).statusCode,402);
+  assert.equal(state.requests,0);
+});
