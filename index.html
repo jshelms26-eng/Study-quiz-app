@@ -30,6 +30,20 @@
   });
 </script>
 <style>.estudioso-signed-out .main-content { display: none !important; }</style>
+<style>
+.credit-overview { margin: 1.25rem 0; padding: 1rem; border: 1px solid currentColor; border-radius: 14px; }
+.credit-top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.credit-top h2 { margin:0; font-size:1.1rem; }
+.credit-tag { font-size:.75rem; border:1px solid currentColor; border-radius:999px; padding:3px 9px; }
+.credit-balance { font-size:1.35rem; font-weight:700; margin:.65rem 0 .25rem; }
+.credit-muted { font-size:.85rem; margin:.5rem 0; }
+.credit-plans { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:1rem 0; }
+.credit-plans span { border:1px solid currentColor; border-radius:9px; padding:8px; font-size:.8rem; }
+.credit-plans strong { display:block; font-size:1.2rem; }
+.credit-prices { display:grid; grid-template-columns:1fr auto; gap:6px 12px; font-size:.85rem; }
+.credit-prices dd { margin:0; text-align:right; }
+.credit-overview summary { cursor:pointer; font-size:.9rem; }
+</style>
 </head>
 <body>
   <div class="app-shell">
@@ -118,6 +132,16 @@ if (params.has("code") || params.has("error")) {
         <div id="setup-view" class="container">
           <h1>Note-to-Quiz AI</h1>
           <p class="subtitle">Paste class notes or upload a file to generate practice questions.</p>
+          <section class="credit-overview" aria-labelledby="credit-heading">
+            <div class="credit-top"><h2 id="credit-heading">AI credits</h2><span class="credit-tag">Coming soon</span></div>
+            <p class="credit-balance">Balance not available yet</p>
+            <p class="credit-muted">Credit tracking is not active. No credits are deducted by this preview.</p>
+            <div class="credit-plans"><span>Free <strong>50</strong></span><span>Plus <strong>500</strong></span><span>Pro <strong>2,000</strong></span></div>
+            <p class="credit-muted">Planned monthly allowances · Resets on the first of each month (UTC).</p>
+            <details><summary>Planned AI feature costs</summary>
+              <dl class="credit-prices"><dt>5-question quiz</dt><dd>2</dd><dt>8-question quiz</dt><dd>4</dd><dt>10-question quiz</dt><dd>5</dd><dt>20-question quiz (planned)</dt><dd>8</dd><dt>Flashcards</dt><dd>4</dd><dt>Note summary</dt><dd>4</dd><dt>AI study plan</dt><dd>6</dd><dt>AI tutor message</dt><dd>2</dd><dt>Practice exam</dt><dd>10</dd><dt>Saved quiz retakes</dt><dd>Free</dd></dl>
+            </details>
+          </section>
 
           <label for="topic-input">Topic / Quiz Title</label>
           <input id="topic-input" type="text" placeholder="e.g., Periodic Functions & Graphs" />
@@ -158,6 +182,7 @@ if (params.has("code") || params.has("error")) {
           <label for="notes-input">Class Notes</label>
           <textarea id="notes-input" placeholder="Paste your notes here or drop a file above..."></textarea>
 
+          <p id="quiz-credit-preview" class="credit-muted" aria-live="polite">Planned cost: 2 credits · Not charged yet</p>
           <button id="generate-btn" type="button">Generate Quiz</button>
           <p id="status-msg" role="status"></p>
 
