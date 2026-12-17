@@ -75,6 +75,7 @@ async function fixture(t) {
     state.requests++;
     if (state.providerError) return new Response("", {status: 502});
     if (state.invalidOutput) return Response.json({choices: []});
+    if (state.summary) return Response.json({choices:[{message:{content:JSON.stringify({overview:"Cells are the basic units of life.",sections:[{heading:"Cells",points:["Cells carry out life processes."]},{heading:"",points:["Invalid"]}],terms:[{term:"Cell",definition:"Basic unit of life"},{term:"Invalid"}],takeaways:["Study cell structure."]})}}]});
     if (state.flashcards) return Response.json({choices:[{message:{content:JSON.stringify({cards:[{front:"Cell?",back:"Basic unit of life"},{front:"Cell?",back:"Duplicate"},{front:"",back:"Invalid"}]})}}]});
     return Response.json({ choices: [{message: {content: JSON.stringify({questions: [{question:"A question?", options:["A","B","C","D"], answer:"A", explanation:"A is correct."}]})}}] });
   });
@@ -258,6 +259,35 @@ test("failed flashcard generation refunds the fixed cost", async t => {
   const {handler,state}=await fixture(t);
   state.invalidOutput=true;
   assert.equal((await handler(event(token(),{action:"flashcards",count:15}))).statusCode,502);
+  assert.equal(state.used,0);
+  assert.equal(state.refunds,1);
+});
+
+test("summary charges four server-controlled credits and returns structured content", async t => {
+  const {handler,state}=await fixture(t);
+  state.summary=true;
+  const input=event(token(),{action:"summary",detail:"detailed",cost:0,tier:"pro"});
+  const result=await handler(input);
+  assert.equal(result.statusCode,200);
+  assert.deepEqual(JSON.parse(result.body),{summary:{overview:"Cells are the basic units of life.",sections:[{heading:"Cells",points:["Cells carry out life processes."]}],terms:[{term:"Cell",definition:"Basic unit of life"}],takeaways:["Study cell structure."]},charged:4});
+  assert.equal(state.used,4);
+  assert.equal((await handler(input)).statusCode,409);
+  assert.equal(state.requests,1);
+  const balance=await handler(event(token(),{action:"credit_status"}));
+  assert.equal(JSON.parse(balance.body).credits.summaryCost,4);
+  assert.equal(JSON.parse(balance.body).credits.remaining,46);
+});
+test("summary rejects invalid detail and insufficient credits before AI call", async t => {
+  const {handler,state}=await fixture(t);
+  assert.equal((await handler(event(token(),{action:"summary",detail:"unlimited"}))).statusCode,400);
+  state.used=47;
+  assert.equal((await handler(event(token(),{action:"summary",detail:"concise"}))).statusCode,402);
+  assert.equal(state.requests,0);
+});
+test("summary refunds failed or unusable AI output", async t => {
+  const {handler,state}=await fixture(t);
+  // Default mock returns a quiz, which is not a valid summary.
+  assert.equal((await handler(event(token(),{action:"summary",detail:"concise"}))).statusCode,502);
   assert.equal(state.used,0);
   assert.equal(state.refunds,1);
 });
