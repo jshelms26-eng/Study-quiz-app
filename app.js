@@ -261,10 +261,10 @@
     const ordered=records.map(cleanPerformance).filter(Boolean).sort((a,b)=>a.completedAt.localeCompare(b.completedAt)||a.id.localeCompare(b.id));
     const seen=new Set(),selected=[];
     for(const r of ordered){
+      if(Date.parse(r.completedAt)>now)continue;
       const key=r.kind+"#"+r.setId,isRepeat=seen.has(key);seen.add(key);
       if(kind!=="all"&&r.kind!==kind||repeat==="first"&&isRepeat||repeat==="repeat"&&!isRepeat)continue;
       if(days!=="all"&&Date.parse(r.completedAt)<now-Number(days)*86400000)continue;
-      if(Date.parse(r.completedAt)>now)continue;
       selected.push({...r,isRepeat,percent:Math.round(r.correct/r.total*100)});
     }
     let total=0,correct=0;const groups=new Map();
@@ -296,7 +296,8 @@
     const all=new Map(performanceRecords);for(const [id,r] of pendingPerformance)all.set(id,r);
     const data=summarizePerformance([...all.values()],{days:$("analytics-range").value,kind:$("analytics-kind").value,repeat:$("analytics-repeat").value});
     kpis.replaceChildren();chart.replaceChildren();topics.replaceChildren();history.replaceChildren();
-    for(const [label,value] of [["Completed attempts",data.selected.length],["Questions assessed",data.total],["Weighted accuracy",data.accuracy===null?"—":data.accuracy+"%"],["Correct answers",data.correct]]){
+    const hasData=performanceLoaded||all.size>0;
+    for(const [label,value] of [["Completed attempts",hasData?data.selected.length:"—"],["Questions assessed",hasData?data.total:"—"],["Weighted accuracy",data.accuracy===null?"—":data.accuracy+"%"],["Correct answers",hasData?data.correct:"—"]]){
       const box=perfEl("div");box.className="analytics-kpi";box.append(perfEl("span",label),perfEl("strong",String(value)));kpis.append(box);
     }
     if(!data.selected.length){chart.textContent=performanceLoaded?"No matching completed attempts. Try changing the filters.":"History not loaded yet.";topics.textContent="No topic results to show.";history.textContent="No matching results."; $("analytics-more").hidden=true;return;}
@@ -322,7 +323,7 @@
       del.disabled=savingPerformance.has(r.id);
       del.onclick=async()=>{if(!ownsStorage()||savingPerformance.has(r.id)||!confirm("Delete this performance result?"))return;del.disabled=true;
         savingPerformance.add(r.id);
-        try{await cloudDelete(performanceKey(r));pendingPerformance.delete(r.id);performanceRecords.delete(r.id);++performanceLoad;performanceMessage="Result deleted.";}
+        try{await cloudDelete(performanceKey(r));pendingPerformance.delete(r.id);performanceRecords.delete(r.id);++performanceLoad;performanceMessage="Result deleted.";void loadPerformance();}
         catch{performanceMessage="Could not confirm deletion. Refresh and retry.";}
         finally{savingPerformance.delete(r.id);renderPerformance();}
       };history.append(row);
@@ -349,7 +350,7 @@
   async function persistPerformance(r){
     if(!ownsStorage()||savingPerformance.has(r.id))return;
     savingPerformance.add(r.id);
-    try{await cloudPut(performanceKey(r),r);if(!ownsStorage())return;performanceRecords.set(r.id,r);pendingPerformance.delete(r.id);++performanceLoad;performanceMessage="Result saved to your account.";}
+    try{await cloudPut(performanceKey(r),r);if(!ownsStorage())return;performanceRecords.set(r.id,r);pendingPerformance.delete(r.id);++performanceLoad;performanceMessage="Result saved to your account.";void loadPerformance();}
     catch{if(ownsStorage())performanceMessage="Result not synced. Retry saving before leaving this page.";}
     finally{savingPerformance.delete(r.id);if(ownsStorage())renderPerformance();}
   }
@@ -886,7 +887,8 @@
 
   function startQuiz(questions, context=state.context) {
     if(!ownsStorage())return;
-    state.context=context||{setId:crypto.randomUUID(),title:"Practice quiz",difficulty:"Unknown"};
+    const base=context||{};
+    state.context={setId:typeof base.setId==="string"&&base.setId&&base.setId.length<=120?base.setId:crypto.randomUUID(),title:typeof base.title==="string"&&base.title.trim()?base.title.trim().slice(0,100):"Practice quiz",difficulty:["Easy","Medium","Hard"].includes(base.difficulty)?base.difficulty:"Unknown",targeted:base.targeted===true};
     state.attemptId=crypto.randomUUID();state.recorded=false;state.answers=[];
     state.questions = questions.map(cleanQuestion).filter(Boolean);
     state.index = 0; state.score = 0; state.missed = []; state.answered = false;
