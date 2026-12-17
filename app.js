@@ -17,6 +17,20 @@
     newQuiz: $("new-quiz-btn"), saved: $("saved-quizzes-list")
   };
 
+  // Display-only quote until server-side metering is deployed.
+  const previewQuizCosts = Object.freeze({5: 2, 8: 4, 10: 5, 20: 8});
+  const updateCreditPreview = () => {
+    const node = $("quiz-credit-preview");
+    if (!node) return;
+    const count = Number(els.count?.value);
+    const cost = previewQuizCosts[count];
+    node.textContent = Number.isInteger(cost)
+      ? "Planned cost: " + cost + " credits · Not charged yet"
+      : "Credit estimate unavailable · Not charged yet";
+  };
+  els.count?.addEventListener("change", updateCreditPreview);
+  updateCreditPreview();
+
   const setStatus = (message, kind) => {
     if (!els.status) return;
     els.status.textContent = message || "";
