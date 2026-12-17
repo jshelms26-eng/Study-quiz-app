@@ -43,6 +43,7 @@
 .credit-prices { display:grid; grid-template-columns:1fr auto; gap:6px 12px; font-size:.85rem; }
 .credit-prices dd { margin:0; text-align:right; }
 .credit-overview summary { cursor:pointer; font-size:.9rem; }
+.credit-overview progress { width:100%; accent-color:#4b8be5; }
 </style>
 </head>
 <body>
@@ -133,12 +134,14 @@ if (params.has("code") || params.has("error")) {
           <h1>Note-to-Quiz AI</h1>
           <p class="subtitle">Paste class notes or upload a file to generate practice questions.</p>
           <section class="credit-overview" aria-labelledby="credit-heading">
-            <div class="credit-top"><h2 id="credit-heading">AI credits</h2><span class="credit-tag">Coming soon</span></div>
-            <p class="credit-balance">Balance not available yet</p>
-            <p class="credit-muted">Credit tracking is not active. No credits are deducted by this preview.</p>
+            <div class="credit-top"><h2 id="credit-heading">AI credits</h2><span class="credit-tag" id="credit-tier">Checking balance</span></div>
+            <p class="credit-balance" id="credit-balance" aria-live="polite">Balance unavailable</p>
+            <progress id="credit-progress" max="1" value="0" hidden aria-label="Remaining monthly credits"></progress>
+            <p class="credit-muted" id="credit-reset">Sign in to check your credit balance.</p>
+            <button type="button" id="credit-refresh" class="secondary-btn small-btn">Refresh balance</button>
             <div class="credit-plans"><span>Free <strong>50</strong></span><span>Plus <strong>500</strong></span><span>Pro <strong>2,000</strong></span></div>
-            <p class="credit-muted">Planned monthly allowances · Resets on the first of each month (UTC).</p>
-            <details><summary>Planned AI feature costs</summary>
+            <p class="credit-muted">Monthly plan allowances · Resets on the first of each month (UTC).</p>
+            <details><summary>AI feature costs (future features shown for reference)</summary>
               <dl class="credit-prices"><dt>5-question quiz</dt><dd>2</dd><dt>8-question quiz</dt><dd>4</dd><dt>10-question quiz</dt><dd>5</dd><dt>20-question quiz (planned)</dt><dd>8</dd><dt>Flashcards</dt><dd>4</dd><dt>Note summary</dt><dd>4</dd><dt>AI study plan</dt><dd>6</dd><dt>AI tutor message</dt><dd>2</dd><dt>Practice exam</dt><dd>10</dd><dt>Saved quiz retakes</dt><dd>Free</dd></dl>
             </details>
           </section>
@@ -182,7 +185,7 @@ if (params.has("code") || params.has("error")) {
           <label for="notes-input">Class Notes</label>
           <textarea id="notes-input" placeholder="Paste your notes here or drop a file above..."></textarea>
 
-          <p id="quiz-credit-preview" class="credit-muted" aria-live="polite">Planned cost: 2 credits · Not charged yet</p>
+          <p id="quiz-credit-preview" class="credit-muted" aria-live="polite">Checking quiz credit cost…</p>
           <button id="generate-btn" type="button">Generate Quiz</button>
           <p id="status-msg" role="status"></p>
 
