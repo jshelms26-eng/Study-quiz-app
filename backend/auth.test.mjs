@@ -54,10 +54,13 @@ async function fixture(t) {
   globalThis.writeTransaction = command => {
     const parts = command.input.TransactItems;
     if (state.dbError) throw new Error("database unavailable");
-    if (parts.length === 3) {
+    if (parts.length === 4) {
       const id = parts[2].Put.Item.recordType.S;
       const values = parts[1].Update.ExpressionAttributeValues;
       if (state.reservations.has(id) || state.used > Number(values[":max"].N)) throw Object.assign(new Error("conditional failure"), {name: "TransactionCanceledException"});
+      const limit=Number(parts[3].Update.ExpressionAttributeValues[":limit"].N);
+      if((state.attempts||0)>=limit)throw Object.assign(new Error("rate cap"),{name:"TransactionCanceledException",CancellationReasons:[{},{},{},{Code:"ConditionalCheckFailed"}]});
+      state.attempts=(state.attempts||0)+1;
       state.reservations.add(id); state.used += Number(values[":cost"].N);
     } else {
       if (state.refundError) throw new Error("refund unavailable");
@@ -455,4 +458,21 @@ test("advanced planner refunds incomplete schedules and excessive study time",as
     assert.equal(state.used,0);
   }
   assert.equal(state.refunds,3);
+});
+
+test("request bounds and unsupported actions fail before database/provider calls",async t=>{
+  const {handler,state}=await fixture(t);
+  assert.equal((await handler({body:"x".repeat(262145)})).statusCode,413);
+  assert.equal((await handler(event(token(),{action:"unsupported"}))).statusCode,400);
+  assert.equal((await handler(null)).statusCode,400);
+  assert.equal(state.reads,0);assert.equal(state.requests,0);
+  const r=await handler(event(token(),{action:"credit_status"}));
+  assert.equal(r.headers["Cache-Control"],"no-store");
+});
+test("hourly generation cap blocks provider even when prior generations were refunded",async t=>{
+  const {handler,state}=await fixture(t);
+  state.attempts=30;
+  const r=await handler(event(token()));
+  assert.equal(r.statusCode,429);
+  assert.equal(state.used,0);assert.equal(state.requests,0);
 });
