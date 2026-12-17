@@ -215,7 +215,8 @@ export const handler = async (event) => {
       await dynamodb.send(new TransactWriteItemsCommand({...reservation.input, ClientRequestToken: randomUUID()}));
     } catch (error) {
       if (error.name === "TransactionCanceledException") {
-        return respond(409, {error: "Credits or request status changed. Refresh your balance before trying again."});
+        if(error.CancellationReasons?.[3]?.Code==="ConditionalCheckFailed")return respond(429,{error:"Hourly generation limit reached. Try again in the next UTC hour."});
+        return respond(409, {error: "Credits, request status or usage limit changed. Refresh your balance before trying again."});
       }
       console.error("quiz_credit_reservation_failed");
       return respond(503, {error: "Credit reservation could not be confirmed. No study content was generated. Refresh your balance before retrying."});
