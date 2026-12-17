@@ -76,6 +76,20 @@
 #tutor-notes { min-height:100px; }
 #tutor-question { min-height:80px; }
 </style>
+<style>
+#exam-tab [hidden] {display:none!important}
+.exam-top {display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:16px}
+.exam-nav {display:grid;grid-template-columns:repeat(auto-fit,minmax(40px,1fr));gap:6px;margin:14px 0}
+.exam-nav button {padding:7px 3px;margin:0;font-size:.8rem}
+.exam-nav button[aria-current="step"] {outline:2px solid currentColor;outline-offset:2px}
+.exam-nav button[data-answered="true"] {border:2px solid #388b72}
+#exam-options label {display:flex;align-items:flex-start;gap:10px;border:1px solid rgba(128,128,128,.35);border-radius:10px;padding:12px;margin:8px 0;cursor:pointer;overflow-wrap:anywhere}
+#exam-options input {width:auto;flex:none;margin:4px 0}
+.exam-score {font-size:2rem;font-weight:700;margin:8px 0}
+.exam-topic,.exam-review-item {padding:12px 0;border-bottom:1px solid rgba(128,128,128,.25);overflow-wrap:anywhere}
+.exam-topic progress {width:100%;accent-color:#388b72}
+.exam-review-item p {margin:6px 0;line-height:1.5}
+</style>
 </head>
 <body>
   <div class="app-shell">
@@ -100,6 +114,9 @@
         </button>
         <button class="nav-btn" type="button" data-tab="tutor-tab" role="tab" aria-selected="false">
           <span class="nav-label">AI Tutor</span>
+        </button>
+        <button class="nav-btn" type="button" data-tab="exam-tab" role="tab" aria-selected="false">
+          <span class="nav-label">Practice Exams</span>
         </button>
       </nav>
 
@@ -417,6 +434,65 @@ if (params.has("code") || params.has("error")) {
             <button id="tutor-clear" type="button" class="secondary-btn">New conversation</button>
           </div>
           <p class="credit-muted">Conversation stays in this page session and is not saved to your account. The tutor receives your question, optional notes, and up to three recent exchanges to answer follow-ups.</p>
+        </div>
+      </section>
+      <section id="exam-tab" class="tab-panel">
+        <div class="container">
+          <h1>Practice Exams</h1>
+          <p class="subtitle">Simulate a test, review every answer, and identify topics that need more study.</p>
+          <div id="exam-setup">
+            <label for="exam-title">Exam name</label>
+            <input id="exam-title" type="text" maxlength="100" placeholder="e.g. Biology Unit 3">
+            <div class="row-3col">
+              <div><label for="exam-count">Questions</label><select id="exam-count"><option>20</option><option>30</option></select></div>
+              <div><label for="exam-format">Question format</label><select id="exam-format"><option selected>Mixed</option><option>Multiple Choice</option><option>True / False</option></select></div>
+              <div><label for="exam-difficulty">Difficulty</label><select id="exam-difficulty"><option>Easy</option><option selected>Medium</option><option>Hard</option></select></div>
+            </div>
+            <label for="exam-notes">Class notes</label>
+            <textarea id="exam-notes" maxlength="24000" placeholder="Include all major topics covered on your exam…"></textarea>
+            <button id="exam-import" type="button" class="secondary-btn">Use notes from Quiz Generator</button>
+            <p id="exam-cost" class="credit-muted" aria-live="polite">Checking credit balance…</p>
+            <button id="exam-generate" type="button">Generate practice exam</button>
+            <button id="exam-refresh" type="button" class="secondary-btn small-btn">Refresh balance</button>
+          </div>
+          <p id="exam-status" role="status"></p>
+          <section id="exam-ready" hidden>
+            <h2 id="exam-ready-title"></h2>
+            <p id="exam-ready-info"></p>
+            <label for="exam-duration">Time limit (optional)</label>
+            <select id="exam-duration"><option value="0">Untimed</option><option value="20">20 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option></select>
+            <div class="fc-controls"><button id="exam-start" type="button">Start exam</button><button id="exam-save" type="button" class="secondary-btn" hidden>Retry saving exam</button></div>
+          </section>
+          <section id="exam-attempt" hidden>
+            <div class="exam-top"><strong id="exam-progress"></strong><span id="exam-clock" role="timer"></span></div>
+            <p id="exam-answered" aria-live="polite"></p>
+            <div id="exam-nav" class="exam-nav" aria-label="Question navigation"></div>
+            <h2 id="exam-question"></h2>
+            <div id="exam-options" role="radiogroup" aria-labelledby="exam-question"></div>
+            <div class="fc-controls">
+              <button id="exam-prev" type="button" class="secondary-btn">Previous</button>
+              <button id="exam-flag" type="button" class="secondary-btn" aria-pressed="false">Flag for review</button>
+              <button id="exam-next" type="button" class="secondary-btn">Next</button>
+            </div>
+            <button id="exam-submit" type="button">Submit exam</button>
+          </section>
+          <section id="exam-results" hidden>
+            <h2>Exam results</h2>
+            <p id="exam-score" class="exam-score"></p>
+            <p id="exam-result-info"></p>
+            <h3>Topic breakdown</h3>
+            <div id="exam-topics"></div>
+            <h3>Answer review</h3>
+            <label for="exam-review-filter">Show</label>
+            <select id="exam-review-filter"><option value="missed">Missed and unanswered</option><option value="all">All questions</option></select>
+            <div id="exam-review"></div>
+            <div class="fc-controls"><button id="exam-retake" type="button">Retake for free</button><button id="exam-review-copy" type="button" class="secondary-btn">Copy review</button></div>
+          </section>
+          <hr>
+          <h3>Saved practice exams</h3>
+          <button id="exam-reload" type="button" class="secondary-btn small-btn">Refresh saved exams</button>
+          <div id="exam-saved" aria-live="polite"></div>
+          <p class="credit-muted">Practice only. AI-generated questions can contain errors. Exam attempts and scores are held in this page session; the question set is saved separately. Leaving or reloading the page ends the attempt.</p>
         </div>
       </section>
     </main>
