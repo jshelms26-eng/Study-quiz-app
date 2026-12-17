@@ -57,6 +57,15 @@
 .fc-deck button { width:auto; }
 #fc-study[hidden],#fc-save[hidden] { display:none !important; }
 </style>
+<style>
+#sum-result[hidden],#sum-save[hidden] { display:none !important; }
+#sum-result { margin-top:24px; border-top:1px solid currentColor; padding-top:18px; overflow-wrap:anywhere; }
+#sum-content section { margin:18px 0; padding:14px 18px; border:1px solid rgba(128,128,128,.25); border-radius:12px; }
+#sum-content h3 { margin-top:0; }
+#sum-content li { margin:8px 0; line-height:1.5; }
+#sum-content dt { font-weight:700; margin-top:12px; }
+#sum-content dd { margin:4px 0 0; line-height:1.5; }
+</style>
 </head>
 <body>
   <div class="app-shell">
@@ -75,6 +84,9 @@
         </button>
         <button class="nav-btn" type="button" data-tab="flashcards-tab" role="tab" aria-selected="false">
           <span class="nav-label">Flashcards</span>
+        </button>
+        <button class="nav-btn" type="button" data-tab="summary-tab" role="tab" aria-selected="false">
+          <span class="nav-label">Note Summarizer</span>
         </button>
       </nav>
 
@@ -325,6 +337,35 @@ if (params.has("code") || params.has("error")) {
           <h3>Saved decks</h3>
           <button id="fc-reload" type="button" class="secondary-btn small-btn">Refresh saved decks</button>
           <div id="fc-saved" aria-live="polite"></div>
+        </div>
+      </section>
+      <section id="summary-tab" class="tab-panel">
+        <div class="container">
+          <h1>AI Note Summarizer</h1>
+          <p class="subtitle">Turn your class notes into an organized study guide.</p>
+          <label for="sum-title">Study guide name</label>
+          <input id="sum-title" type="text" maxlength="100" placeholder="e.g. Chemistry — Chemical Reactions">
+          <label for="sum-detail">Level of detail</label>
+          <select id="sum-detail"><option value="concise">Concise review</option><option value="detailed" selected>Detailed study guide</option></select>
+          <label for="sum-notes">Class notes</label>
+          <textarea id="sum-notes" maxlength="24000" placeholder="Paste your class notes here…"></textarea>
+          <button id="sum-copy-notes" type="button" class="secondary-btn">Use notes from Quiz Generator</button>
+          <p id="sum-cost" class="credit-muted" aria-live="polite">Checking credit balance…</p>
+          <button id="sum-generate" type="button">Generate study guide</button>
+          <p id="sum-status" role="status"></p>
+          <article id="sum-result" hidden aria-labelledby="sum-heading">
+            <h2 id="sum-heading"></h2>
+            <div id="sum-content"></div>
+            <div class="fc-controls">
+              <button id="sum-copy" type="button" class="secondary-btn">Copy study guide</button>
+              <button id="sum-download" type="button" class="secondary-btn">Download text</button>
+              <button id="sum-save" type="button" hidden>Retry saving guide</button>
+            </div>
+          </article>
+          <hr>
+          <h3>Saved study guides</h3>
+          <button id="sum-reload" type="button" class="secondary-btn small-btn">Refresh saved guides</button>
+          <div id="sum-saved" aria-live="polite"></div>
         </div>
       </section>
     </main>
