@@ -411,3 +411,48 @@ test("invalid exam size and insufficient credits stop before AI",async t=>{
   assert.equal((await handler(event(token(),{action:"exam",count:20}))).statusCode,402);
   assert.equal(state.requests,0);
 });
+
+function plannerRequest(extra={}) {
+  const start=new Date();start.setUTCHours(0,0,0,0);
+  return {action:"study_plan",startDate:start.toISOString().slice(0,10),examDate:new Date(start.getTime()+3*86400000).toISOString().slice(0,10),minutes:30,priorities:[],...extra};
+}
+function mockPlan(){
+  return {overview:"Review cells and energy, then recall both topics.",days:[1,2,3].map(day=>({day,focus:day===3?"Cumulative review":"Cells and energy",tasks:[{kind:"read",topic:"Cells",minutes:10,instruction:"Review the cell notes."},{kind:"recall",topic:"Energy",minutes:20,instruction:"Explain the process from memory, then check notes."}]}))};
+}
+test("advanced planner generates dated sessions for six credits and rejects replay",async t=>{
+  const {handler,state}=await fixture(t);
+  state.customOutput=mockPlan();
+  const request=plannerRequest({cost:0,tier:"pro",priorities:[{topic:"Cells",correct:2,total:6,attempts:2}]});
+  const input=event(token(),request),r=await handler(input);
+  assert.equal(r.statusCode,200);
+  const body=JSON.parse(r.body);
+  assert.equal(body.charged,6);assert.equal(state.used,6);
+  assert.equal(body.plan.days.length,3);assert.equal(body.plan.days[0].date,request.startDate);
+  assert.equal(body.plan.examDate,request.examDate);
+  assert.equal((await handler(input)).statusCode,409);
+  assert.equal(state.requests,1);
+  assert.match(state.lastPayload.messages[1].content,/Cumulative|cumulative/);
+  const status=await handler(event(token(),{action:"credit_status"}));
+  assert.equal(JSON.parse(status.body).credits.planCost,6);
+});
+test("advanced planner rejects invalid dates and unsupported budgets before generation",async t=>{
+  const {handler,state}=await fixture(t);
+  for(const extra of [{examDate:"2026-02-30"},{minutes:120},{priorities:[{topic:"Cells",total:2,correct:1,attempts:1}]}]){
+    assert.equal((await handler(event(token(),plannerRequest(extra)))).statusCode,400);
+  }
+  state.used=45;
+  assert.equal((await handler(event(token(),plannerRequest()))).statusCode,402);
+  assert.equal(state.requests,0);
+});
+test("advanced planner refunds incomplete schedules and excessive study time",async t=>{
+  const {handler,state}=await fixture(t);
+  const incomplete=mockPlan();incomplete.days.pop();
+  const over=mockPlan();over.days[0].tasks[0].minutes=20;
+  const inactive=mockPlan();inactive.days[1].tasks[1].kind="read";
+  for(const output of [incomplete,over,inactive]){
+    state.customOutput=output;
+    assert.equal((await handler(event(token(),plannerRequest()))).statusCode,502);
+    assert.equal(state.used,0);
+  }
+  assert.equal(state.refunds,3);
+});
