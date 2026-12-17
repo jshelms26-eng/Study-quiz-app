@@ -32,3 +32,29 @@ test("topic priorities require sufficient evidence and normalize equivalent labe
   assert.equal(summarizePerformance(rows,{now,kind:"exam"}).topics[0].eligible,false);
   assert.deepEqual(performanceTopics([{topic:"Cells",answer:"A"},{topic:" cells ",answer:"B"},{answer:"C"}],["A","A","C"]),[{topic:"Cells",total:2,correct:1}]);
 });
+
+test("adaptive recall prioritizes eligible topics in the notes and skips completed days",()=>{
+  const extract=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
+  const {apPriorityContext,recallSchedule}=new Function("summarizePerformance",
+    extract("  function apPriorityContext(","  function plannerMatches(")+
+    extract("  function recallSchedule(","  window.estudiosoRecallSchedule")+
+    "return {apPriorityContext,recallSchedule}")(summarizePerformance);
+  assert.deepEqual(apPriorityContext("Cell",rows,now),[]);
+  assert.deepEqual(apPriorityContext("Cells",[r1,r2],now),[]);
+  const priorities=apPriorityContext("Cells and energy",rows,now);
+  assert.deepEqual(priorities.map(t=>t.topic),["Energy","Cells"]);
+  const slots=recallSchedule(priorities,5,{2:{done:true}});
+  assert.deepEqual(slots.map(t=>t?.topic),["Energy",undefined,"Cells","Energy","Cells"]);
+  assert.notEqual(slots[0].prompt,slots[3].prompt);
+  assert.deepEqual(recallSchedule([],1,{}),[null]);
+});
+
+test("selected misconception feedback survives a quiz reload without leaking into other answers",()=>{
+  const {cleanQuestion,explainAnswer}=new Function(source.slice(source.indexOf("  function cleanContrast("),source.indexOf("  async function readFile("))+"return {cleanQuestion,explainAnswer}")();
+  const q={question:"Which is even?",options:["2","3","5","7"],answer:"2",explanation:"Two is divisible by two.",contrast:{choice:"3",reason:"Three leaves a remainder."}};
+  const saved=cleanQuestion(JSON.parse(JSON.stringify(q)));
+  assert.match(explainAnswer(saved,"3"),/Three leaves/);
+  for(const selected of ["2","5",null]) assert.equal(explainAnswer(saved,selected),q.explanation);
+  assert.deepEqual(cleanQuestion({...q,contrast:{choice:"2",reason:"Bad hint"}}).contrast,undefined);
+  assert.equal(explainAnswer({...q,contrast:undefined},"3"),q.explanation);
+});
