@@ -517,7 +517,7 @@ if (params.has("code") || params.has("error")) {
           <div class="row-3col">
             <div><label for="analytics-range">Time period</label><select id="analytics-range"><option value="30" selected>Last 30 days</option><option value="7">Last 7 days</option><option value="all">All loaded history</option></select></div>
             <div><label for="analytics-kind">Activity</label><select id="analytics-kind"><option value="all">Quizzes and exams</option><option value="quiz">Quizzes</option><option value="exam">Practice exams</option></select></div>
-            <div><label for="analytics-repeat">Attempts</label><select id="analytics-repeat"><option value="first" selected>First attempts only</option><option value="all">Include retakes</option><option value="repeat">Retakes only</option></select></div>
+            <div><label for="analytics-repeat">Attempts</label><select id="analytics-repeat"><option value="first" selected>First recorded attempts only</option><option value="all">Include retakes</option><option value="repeat">Retakes only</option></select></div>
           </div>
           <p id="analytics-status" role="status">Complete a quiz or exam to start tracking results.</p>
           <div class="fc-controls"><button id="analytics-refresh" type="button" class="secondary-btn">Refresh history</button><button id="analytics-retry" type="button" class="secondary-btn" hidden>Retry saving results</button></div>
@@ -527,11 +527,11 @@ if (params.has("code") || params.has("error")) {
           <div id="analytics-chart" class="analytics-chart"></div>
           <h3>Review priorities</h3>
           <div id="analytics-topics"></div>
-          <p class="credit-muted">Topic labels come from generated questions. At least 5 questions across 2 attempts are needed for a review-priority suggestion. Results are not a prediction of your school grades.</p>
+          <p class="credit-muted">Topic labels come from generated questions. At least 5 questions across 2 attempts are needed for a review-priority suggestion. Results are not a prediction of your school grades. Similar topic labels may be grouped; unrelated labels are not inferred.</p>
           <h3>Recent attempts</h3>
           <div id="analytics-history"></div>
           <button id="analytics-more" type="button" class="secondary-btn" hidden>Show more results</button>
-          <p class="credit-muted">History starts with new completed attempts after this feature launches. Missed-question-only practice is excluded from analytics. Saved results contain dates, set names, scores and topic totals, not your notes or individual answers. Deleting a quiz or exam does not delete its performance history; delete a result here separately.</p>
+          <p class="credit-muted">History starts with new completed attempts after this feature launches. First recorded attempts are determined from the loaded history; deleting an earlier result may change that classification. Unsynced results remain in this page only until successfully saved. Missed-question-only practice is excluded from analytics. Saved results contain dates, set names, scores and topic totals, not your notes or individual answers. Deleting a quiz or exam does not delete its performance history; delete a result here separately.</p>
         </div>
       </section>
     </main>
