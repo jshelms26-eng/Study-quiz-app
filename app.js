@@ -19,10 +19,16 @@
 
   let creditStatus = null;
   let creditRequest = 0;
+  let creditLoading = false;
+  let creditCheckedAt = 0;
+  let creditMessage = "";
+  const utcResetLabel = value => new Date(value).toLocaleDateString(undefined, {timeZone:"UTC", month:"long", day:"numeric", year:"numeric"});
   function updateCreditPreview() {
     const globalCredit=$("workspace-credit"),tutorTile=$("dashboard-tutor-cost");
     const accountPlan=$("account-plan-status");
-    if(accountPlan)accountPlan.textContent=creditStatus ? (creditStatus.tier === "unlimited" ? "Unlimited credits · account-assigned access" : creditStatus.tier[0].toUpperCase()+creditStatus.tier.slice(1)+" plan · "+creditStatus.remaining.toLocaleString()+" of "+creditStatus.allowance.toLocaleString()+" monthly credits remaining") : "Balance unavailable. Check the Overview to refresh.";
+    if(accountPlan)accountPlan.textContent=creditStatus ? (creditStatus.tier === "unlimited" ? "Unlimited credits · account-assigned access" : creditStatus.tier[0].toUpperCase()+creditStatus.tier.slice(1)+" plan · "+creditStatus.remaining.toLocaleString()+" of "+creditStatus.allowance.toLocaleString()+" monthly credits remaining") : creditLoading ? "Checking your credit balance…" : "Balance unavailable.";
+    const accountDetail=$("account-plan-detail");
+    if(accountDetail)accountDetail.textContent=creditStatus ? (creditStatus.tier==="unlimited" ? "No monthly credit cap. Provider and hourly generation limits still apply." : "Allowance resets "+utcResetLabel(creditStatus.resetAt)+" (UTC).") : creditLoading ? "Retrieving the current account allowance." : creditMessage || "Refresh plan to check your current allowance.";
     const unlimited = creditStatus?.tier === "unlimited";
     if(globalCredit)globalCredit.textContent=unlimited ? "∞ credits" : creditStatus?creditStatus.remaining.toLocaleString()+" credits remaining":"Credits unavailable";
     if(tutorTile)tutorTile.textContent=creditStatus?.tutorAvailable?creditStatus.tutorCost+" credits per response":creditStatus?"Not yet enabled":"Availability unverified";
@@ -56,6 +62,8 @@
   updateCreditPreview();
 
   function renderCreditStatus(message, loading = false) {
+    creditLoading = loading;
+    creditMessage = creditStatus ? "" : message || "";
     const balance = $("credit-balance"), tier = $("credit-tier"), reset = $("credit-reset"), bar = $("credit-progress");
     if (!balance || !tier || !reset || !bar) return;
     if (creditStatus?.tier === "unlimited") {
@@ -66,7 +74,7 @@
     } else if (creditStatus) {
       balance.textContent = creditStatus.remaining.toLocaleString() + " / " + creditStatus.allowance.toLocaleString() + " credits remaining";
       tier.textContent = creditStatus.tier[0].toUpperCase() + creditStatus.tier.slice(1);
-      reset.textContent = "Resets " + new Date(creditStatus.resetAt).toLocaleDateString(undefined, {timeZone: "UTC", month: "long", day: "numeric", year: "numeric"}) + " (UTC)";
+      reset.textContent = "Resets " + utcResetLabel(creditStatus.resetAt) + " (UTC)";
       bar.max = creditStatus.allowance; bar.value = creditStatus.remaining; bar.hidden = false;
     } else {
       balance.textContent = loading ? "Checking balance…" : "Balance unavailable"; tier.textContent = loading ? "Loading" : "Not verified"; reset.textContent = message || "Refresh balance to retry."; bar.hidden = true;
@@ -93,10 +101,10 @@
 
   async function refreshCredits() {
     const request = ++creditRequest;
-    const button = $("credit-refresh");
+    const buttons = [$("credit-refresh"),$("account-plan-refresh")].filter(Boolean);
     const signIn = "Sign in again to check your balance.";
     creditStatus = null;
-    if (button) button.disabled = true;
+    for(const button of buttons)button.disabled=true;
     renderCreditStatus("Checking your balance…", true);
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -110,6 +118,7 @@
           if (response.status === 403) return renderCreditStatus("Credit access denied (403). Sign out and sign back in.");
           if (response.ok) {
             creditStatus = parseCredits(data?.credits);
+            if(creditStatus)creditCheckedAt=Date.now();
             return renderCreditStatus("Incomplete balance data. Refresh your balance.");
           }
           if (attempt || (response.status !== 429 && response.status < 500))
@@ -126,10 +135,16 @@
         await new Promise(resolve => setTimeout(resolve, 800));
       }
     } finally {
-      if (request === creditRequest && button) button.disabled = false;
+      if (request === creditRequest) {
+        for(const button of buttons)button.disabled=false;
+      }
     }
   }
   $("credit-refresh")?.addEventListener("click", refreshCredits);
+  $("account-plan-refresh")?.addEventListener("click", refreshCredits);
+  document.querySelector('[data-tab="account-tab"]')?.addEventListener("click",()=>{
+    if(ownsStorage()&&!creditLoading&&(!creditStatus||Date.now()-creditCheckedAt>=60000||Date.parse(creditStatus.resetAt)<=Date.now()))void refreshCredits();
+  });
 
   const setStatus = (message, kind) => {
     if (!els.status) return;

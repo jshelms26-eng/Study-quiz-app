@@ -152,7 +152,7 @@
 .ap-task small{display:block}
 </style>
   <link rel="stylesheet" href="workspace.css?v=1" />
-  <link rel="stylesheet" href="account.css?v=2" />
+  <link rel="stylesheet" href="account.css?v=3" />
 </head>
 <body>
   <div class="app-shell">
@@ -256,8 +256,7 @@ if (params.has("code") || params.has("error")) {
           <div class="workspace-brand"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#3730a3"/><path fill="#fff" d="M11 10h7v13l11-12h9L26 24l12 14h-9L18 25v13h-7z"/><path fill="#93f5cc" d="m36 19 2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg></span><span class="brand-title">Knovi</span></div>
           <h1 id="welcome-heading">Turn your notes into practice.</h1>
           <p>Build quizzes from class notes, revisit missed questions, and plan your next review.</p>
-          <button type="button" id="welcome-signin">Sign in to Knovi →</button>
-          <a href="signup.html" class="account-button" id="welcome-signup">Create account</a>
+          <button type="button" id="welcome-signin">Sign in or create account →</button>
           <p class="credit-muted">AI tools send relevant notes to an external service. Leave out private information.</p>
           <nav class="account-links welcome-links" aria-label="Information"><a href="information.html#plans">Plans</a><a href="information.html#support">Support</a><a href="information.html#privacy">Privacy</a><a href="information.html#terms">Terms</a></nav>
         </div>
@@ -708,8 +707,8 @@ if (params.has("code") || params.has("error")) {
           <header class="account-heading"><span class="workspace-eyebrow">YOUR WORKSPACE</span><h1>Account settings</h1><p>Manage your study data and get help with Knovi.</p></header>
           <div class="account-grid">
             <section class="account-card" aria-labelledby="account-plan-heading">
-              <h2 id="account-plan-heading">Your plan</h2><p id="account-plan-status" role="status">Checking your credit balance…</p>
-              <div class="account-actions"><button type="button" class="secondary-btn" data-open-tab="dashboard-tab">View balance</button><a class="account-button secondary-btn" href="information.html#plans">Compare plans</a></div>
+              <h2 id="account-plan-heading">Your plan</h2><p id="account-plan-status" role="status">Checking your credit balance…</p><p id="account-plan-detail" class="credit-muted">Your current allowance will appear here.</p>
+              <div class="account-actions"><button type="button" class="secondary-btn" id="account-plan-refresh">Refresh plan</button><button type="button" class="secondary-btn" data-open-tab="dashboard-tab">View credit costs</button><a class="account-button secondary-btn" href="information.html#plans">Compare plans</a></div><p class="credit-muted">Paid plans are not yet available for purchase.</p>
             </section>
             <section class="account-card" aria-labelledby="account-export-heading">
               <h2 id="account-export-heading">Download study data</h2><p>Export saved quizzes, flashcards, study plans, guides, exams, performance history and device study settings as a JSON file. Unsaved sessions are not included.</p>
@@ -724,8 +723,8 @@ if (params.has("code") || params.has("error")) {
               <div class="account-actions"><a class="account-button secondary-btn" href="information.html#privacy">Privacy notice</a><a class="account-button secondary-btn" href="information.html#terms">Terms of use</a></div>
             </section>
             <section class="account-card account-danger" aria-labelledby="account-delete-heading">
-              <h2 id="account-delete-heading">Request account deletion</h2><p>This opens an email request. Knovi support must verify your ownership and process account deletion. Nothing is deleted just by clicking the button. Download your study data first if you want to keep it.</p>
-              <a id="account-delete-request" class="account-button" href="mailto:studyknovi@gmail.com?subject=Knovi%20account%20deletion%20request">Request deletion by email</a>
+              <h2 id="account-delete-heading">Request account deletion</h2><p>This opens an email request. Send it from the email address associated with your Knovi account. Knovi support must verify ownership before processing deletion. Nothing is deleted just by clicking the button. Download your study data first if you want to keep it. Recovery copies may expire separately.</p>
+              <a id="account-delete-request" class="account-button" href="mailto:studyknovi@gmail.com?subject=Knovi%20account%20deletion%20request&amp;body=I%20would%20like%20to%20request%20account%20deletion.%20Please%20let%20me%20know%20the%20next%20steps%20for%20secure%20ownership%20verification.">Request deletion by email</a>
             </section>
           </div>
         </div>
@@ -1297,6 +1296,6 @@ if (params.has("code") || params.has("error")) {
       }
     })();
   </script>
-  <script src="app.js?v=account1" defer></script>
+  <script src="app.js?v=account2" defer></script>
 </body>
 </html>
