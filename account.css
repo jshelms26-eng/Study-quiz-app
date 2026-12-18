@@ -15,3 +15,7 @@
 .signup-card p{overflow-wrap:anywhere}
 .signup-shell a{color:var(--accent-bright);text-decoration:underline;text-underline-offset:3px}
 @media(max-width:480px){.signup-shell{padding:16px 12px}.signup-card{padding:18px}.signup-shell .info-brand{margin-bottom:18px}}
+
+/* Comfortable touch targets for compact signup and welcome layouts. */
+.signup-card input:not([type=checkbox]){min-height:44px;padding:.65rem .75rem;font:inherit;border:1px solid var(--border-strong);border-radius:9px;background:var(--surface-elevated);color:var(--text)}
+#welcome-signup{margin-top:8px;min-height:44px}
