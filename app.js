@@ -174,69 +174,9 @@
     };
   };
 
-  async function readFile(file) {
-    if (!file) return;
-    const name = file.name.toLowerCase();
-    try {
-      if(!ownsStorage())throw new Error("Sign in to import notes.");
-      if(file.size>10*1024*1024)throw new Error("Choose a file under 10 MB.");
-      if(!/\.(pdf|txt|md|csv)$/i.test(name)&&file.type!=="application/pdf")throw new Error("Choose a PDF, TXT, MD or CSV file.");
-      let text = "";
-      if (name.endsWith(".pdf") || file.type === "application/pdf") {
-        if (!window.pdfjsLib) throw new Error("The PDF reader did not load. Refresh and try again.");
-        const pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported:false }).promise;
-        if(pdf.numPages>60){await pdf.destroy();throw new Error("Choose a PDF with at most 60 pages.");}
-        const pages = [];
-        for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
-          setStatus("Reading page " + pageNo + " of " + pdf.numPages + "…", "info");
-          const page = await pdf.getPage(pageNo);
-          const content = await page.getTextContent();
-          const line = content.items.map((item) => item.str || "").join(" ").replace(/\s+/g, " ").trim();
-          if (line) pages.push("[Page " + pageNo + "]\n" + line);
-        }
-        text = pages.join("\n\n");
-        await pdf.destroy();
-        if (!text) throw new Error("This PDF has no selectable text. Try copying its text into the notes box.");
-      } else {
-        text = await file.text();
-      }
-      if (!text.trim()) throw new Error("That file appears to be empty.");
-      if(!ownsStorage())return;
-      els.notes.value = text;
-      if (!els.topic.value.trim()) els.topic.value = file.name.replace(/\.[^.]+$/, "");
-      if (els.fileBadge) {
-        els.fileBadge.textContent = "Loaded " + file.name + " · " + text.trim().split(/\s+/).length.toLocaleString() + " words";
-        els.fileBadge.classList.remove("hidden");
-      }
-      setStatus("Notes loaded. Check the extracted text, then generate your practice quiz.", "success");
-    } catch (error) {
-      setStatus(error.message || "Could not read that file.", "error");
-    }
+  for (const id of ["notes-input","plan-notes-input","ap-notes","fc-notes","sum-notes","tutor-notes","exam-notes"]) {
+    window.knoviNotes?.($(id));
   }
-
-  if (els.file) els.file.addEventListener("change", async () => {
-    await readFile(els.file.files && els.file.files[0]);
-    els.file.value = "";
-  });
-
-  const dropZone = $("drop-zone");
-  if (dropZone) {
-    ["dragenter", "dragover"].forEach((eventName) => dropZone.addEventListener(eventName, (event) => {
-      event.preventDefault(); dropZone.classList.add("drag-over");
-    }));
-    ["dragleave", "drop"].forEach((eventName) => dropZone.addEventListener(eventName, (event) => {
-      event.preventDefault(); dropZone.classList.remove("drag-over");
-    }));
-    dropZone.addEventListener("drop", async (event) => {
-      const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
-      if (file) await readFile(file);
-    });
-  }
-
-  if (els.notes) els.notes.addEventListener("input", () => {
-    if (els.fileBadge) els.fileBadge.classList.add("hidden");
-  });
-
   let pendingIdentity;
   async function signedAwsRequest(payload, service = "lambda", action = "") {
     let session;
@@ -1342,7 +1282,7 @@
       for(const n of [5,8,10]){const opt=perfEl("option",n+" questions");opt.value=String(n);size.append(opt);}
       const prepare=perfEl("button","Open quiz setup");prepare.type="button";prepare.className="secondary-btn";
       prepare.onclick=()=>{if(!ownsStorage()||apBusy)return;if(draft.value.trim().length<80){hint.textContent="Add at least 80 characters of relevant source notes first.";draft.focus();return;}if(draft.value.length>24000){hint.textContent="Shorten the checkpoint notes to 24,000 characters first.";return;}window.estudiosoPrepareCheckpoint({title:advancedPlan.title+" — Day "+d.day+" checkpoint",notes:draft.value.trim(),count:Number(size.value)});};
-      checkpoint.append(draft,size,prepare);day.append(checkpoint);
+      checkpoint.append(draft,size,prepare);window.knoviNotes?.(draft);day.append(checkpoint);
       root.append(day);
     }
     updatePlanProgress();

@@ -5,10 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Knovi — AI Quiz Generator</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgYXJpYS1oaWRkZW49InRydWUiPjxyZWN0IHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgcng9IjE0IiBmaWxsPSIjMzczMGEzIi8+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTExIDEwaDd2MTNsMTEtMTJoOUwyNiAyNGwxMiAxNGgtOUwxOCAyNXYxM2gtN3oiLz48cGF0aCBmaWxsPSIjOTNmNWNjIiBkPSJtMzYgMTkgMiA1IDUgMi01IDItMiA1LTItNS01LTIgNS0yeiIvPjwvc3ZnPg==">
+  <style>
+    .drop-zone.note-import { margin: 10px 0; padding: 12px 16px; overflow-wrap:anywhere; }
+    .note-import input[type=file] { max-width:100%; min-width:0; padding:4px 0; font:inherit; font-size:.84rem; }
+    .note-import input::file-selector-button { cursor:pointer; padding:7px 12px; border-radius:8px; color:white; background:#4338ca; border:0; margin-right:10px; }
+    .note-import [role=status]:empty {display:none}
+    .note-import [role=status] {font-size:.86rem; margin:6px 0 0}
+    .note-import .credit-muted {margin:4px 0}
+    .drop-zone.note-import.drag-over {border-color:#6366f1;outline:2px solid #818cf8}
+  </style>
   <meta name="description" content="Create personalized quizzes from your notes in seconds.">
   <link rel="stylesheet" href="style.css?v=10" />
   <script>try { const t=localStorage.getItem("estudioso.theme"); if(["light","dark","system"].includes(t))document.documentElement.dataset.theme=t; }catch(_){} </script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="notes.js?v=1" defer></script>
 <script>
   // Account-scoped browser storage. Never adopt old unowned data.
   window.estudiosoAccount = function () {
@@ -673,11 +682,6 @@ if (params.has("code") || params.has("error")) {
 
   <script>
     (function () {
-      if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-          "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-      }
-
       const STORAGE_KEY = window.estudiosoStorageKey("noteToQuizPlanProgressV6");
       let savedProgress = {};
       try {
@@ -776,107 +780,7 @@ if (params.has("code") || params.has("error")) {
         });
       }
 
-      async function parsePdfWithImages(file) {
-        if (!window.pdfjsLib) throw new Error("PDF library unavailable");
-        if(file.size>10*1024*1024)throw new Error("Choose a file under 10 MB.");
-        const buffer = await file.arrayBuffer();
-        const pdf = await window.pdfjsLib.getDocument({ data: buffer, isEvalSupported:false }).promise;
-        if(pdf.numPages>60){await pdf.destroy();throw new Error("Choose a PDF with at most 60 pages.");}
-        const textBlocks = [];
-        const records = [];
-
-        for (let p = 1; p <= pdf.numPages; p++) {
-          const page = await pdf.getPage(p);
-          const content = await page.getTextContent();
-          const pageText = content.items
-            .map((item) => ("str" in item ? item.str : ""))
-            .join(" ")
-            .replace(/\s+/g, " ")
-            .trim();
-
-          let imageUrl = "";
-          try {
-            if(p>12)throw new Error("Preview limit");
-            const base = page.getViewport({scale:1});
-            const viewport = page.getViewport({ scale:Math.min(.9,1200/Math.max(base.width,base.height)) });
-            const canvas = document.createElement("canvas");
-            canvas.width = Math.round(viewport.width);
-            canvas.height = Math.round(viewport.height);
-            const ctx = canvas.getContext("2d");
-            if (ctx) {
-              await page.render({ canvasContext: ctx, viewport }).promise;
-              imageUrl = canvas.toDataURL("image/jpeg", 0.7);
-            }
-          } catch (_) {}
-
-          if (pageText) {
-            textBlocks.push(`--- ${file.name} (Page ${p}) ---\n${pageText}`);
-          }
-          if (pageText || imageUrl) {
-            records.push({
-              fileName: file.name,
-              pageNum: p,
-              text: pageText,
-              imageUrl
-            });
-          }
-        }
-
-        await pdf.destroy();
-        return { text: textBlocks.join("\n\n"), records };
-      }
-
-      async function extractPdfTextOnly(file) {
-        const parsed = await parsePdfWithImages(file);
-        pdfPageRecords = pdfPageRecords.concat(parsed.records);
-        return parsed.text;
-      }
-
-      const quizFileInput = document.getElementById("notes-file");
       const quizNotesInput = document.getElementById("notes-input");
-      const quizStatusMsg = document.getElementById("status-msg");
-      const pdfPreviewsEl = document.getElementById("pdf-previews");
-
-      function syncQuizStatus() {
-        if (!quizStatusMsg) return;
-        const msg = quizStatusMsg.textContent || "";
-        const hasNotes = Boolean(quizNotesInput && quizNotesInput.value.trim());
-        const hasThumbs = Boolean(pdfPreviewsEl && pdfPreviewsEl.children.length > 0);
-        if (/could not read that file/i.test(msg) && (hasNotes || hasThumbs)) {
-          quizStatusMsg.textContent = "";
-        }
-      }
-
-      if (quizStatusMsg) {
-        const observer = new MutationObserver(syncQuizStatus);
-        observer.observe(quizStatusMsg, { childList: true, characterData: true, subtree: true });
-      }
-
-      if (quizFileInput && quizNotesInput) {
-        quizFileInput.addEventListener("change", async () => {
-          const file = quizFileInput.files && quizFileInput.files[0];
-          if (!file) return;
-          const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-          setTimeout(async () => {
-            syncQuizStatus();
-            if (isPdf) {
-              try {
-                const parsed = await parsePdfWithImages(file);
-                pdfPageRecords = pdfPageRecords
-                  .filter((r) => r.fileName !== file.name)
-                  .concat(parsed.records);
-                if (parsed.text && !quizNotesInput.value.trim()) {
-                  quizNotesInput.value = parsed.text;
-                }
-                syncQuizStatus();
-              } catch (_) {}
-            }
-          }, 350);
-        });
-      }
-
-      const planFilesInput = document.getElementById("plan-files");
-      const planDropZone = document.getElementById("plan-drop-zone");
       const planFileList = document.getElementById("plan-file-list");
       const planFileStatus = document.getElementById("plan-file-status");
       const planNotesInput = document.getElementById("plan-notes-input");
@@ -897,72 +801,15 @@ if (params.has("code") || params.has("error")) {
         });
       }
 
-      async function addPlanFiles(rawList) {
-        const files = Array.from(rawList || []);
-        if (!window.estudiosoAccount()||!files.length) return;
-        if(files.some(f=>f.size>10*1024*1024||!(/\.(pdf|txt|md|csv)$/i.test(f.name)||f.type==="application/pdf"))||attachedFiles.length+files.length>5||attachedFiles.concat(files).reduce((n,f)=>n+f.size,0)>25*1024*1024){if(planFileStatus)planFileStatus.textContent="Choose up to five PDF or text files, at most 10 MB each and 25 MB total.";return;}
-        attachedFiles = attachedFiles.concat(files);
+      planNotesInput.addEventListener("knovi-files", ({detail}) => {
+        attachedFiles.push(...detail.files.map(f => ({name:f.name,size:f.size})));
+        pdfPageRecords.push(...detail.records);
         renderFileChips();
-
-        const loadedChunks = [];
-        const skipped = [];
-
-        for (const file of files) {
-          if (planFileStatus) planFileStatus.textContent = `Reading ${file.name}...`;
-          try {
-            const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-            const text = isPdf ? await extractPdfTextOnly(file) : await file.text();
-            if (text && text.trim()) {
-              loadedChunks.push(text.trim());
-            } else {
-              skipped.push(`${file.name} (no text layer)`);
-            }
-          } catch (_) {
-            skipped.push(file.name);
-          }
-        }
-
-        if (!window.estudiosoAccount()) return;
-        if (loadedChunks.length && planNotesInput) {
-          const joiner = planNotesInput.value.trim() ? "\n\n" : "";
-          planNotesInput.value = planNotesInput.value.trim() + joiner + loadedChunks.join("\n\n");
-        }
-
-        if (planFileStatus) {
-          const skipText = skipped.length ? ` · Skipped: ${skipped.join(", ")}` : "";
-          planFileStatus.textContent = `${loadedChunks.length}/${files.length} file(s) added${skipText}`;
-        }
-      }
-
-      if (planFilesInput) {
-        planFilesInput.addEventListener("change", () => {
-          addPlanFiles(planFilesInput.files);
-          planFilesInput.value = "";
-        });
-      }
-
-      if (planDropZone) {
-        ["dragenter", "dragover"].forEach((ev) => {
-          planDropZone.addEventListener(ev, (e) => {
-            e.preventDefault();
-            planDropZone.classList.add("drag-over");
-          });
-        });
-        ["dragleave", "drop"].forEach((ev) => {
-          planDropZone.addEventListener(ev, (e) => {
-            e.preventDefault();
-            planDropZone.classList.remove("drag-over");
-          });
-        });
-        planDropZone.addEventListener("drop", (e) => {
-          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
-            addPlanFiles(e.dataTransfer.files);
-          }
-        });
-      }
+      });
 
       if (clearPlanFilesBtn) {
         clearPlanFilesBtn.addEventListener("click", () => {
+          planNotesInput.dispatchEvent(new Event("knovi-clear"));
           attachedFiles = [];
           pdfPageRecords = [];
           renderFileChips();
@@ -1397,6 +1244,6 @@ if (params.has("code") || params.has("error")) {
       }
     })();
   </script>
-  <script src="app.js" defer></script>
+  <script src="app.js?v=notes1" defer></script>
 </body>
 </html>
