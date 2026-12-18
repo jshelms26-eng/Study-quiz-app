@@ -21,7 +21,8 @@
   let creditRequest = 0;
   function updateCreditPreview() {
     const globalCredit=$("workspace-credit"),tutorTile=$("dashboard-tutor-cost");
-    if(globalCredit)globalCredit.textContent=creditStatus?creditStatus.remaining.toLocaleString()+" credits remaining":"Credits unavailable";
+    const unlimited = creditStatus?.tier === "unlimited";
+    if(globalCredit)globalCredit.textContent=unlimited ? "∞ credits" : creditStatus?creditStatus.remaining.toLocaleString()+" credits remaining":"Credits unavailable";
     if(tutorTile)tutorTile.textContent=creditStatus?.tutorAvailable?creditStatus.tutorCost+" credits per response":creditStatus?"Not yet enabled":"Availability unverified";
     const node = $("quiz-credit-preview");
     const fc = $("fc-cost");
@@ -35,6 +36,14 @@
     if (ec) ec.textContent = creditStatus && !creditStatus.examCost ? "Price unavailable. Refresh your balance." : creditStatus ? creditStatus.examCost + " credits per exam · " + creditStatus.remaining + " remaining · Retakes free" : "Credit balance unavailable. Refresh to retry.";
     const pc = $("ap-cost");
     if (pc) pc.textContent = creditStatus && !creditStatus.planCost ? "Price unavailable. Refresh your balance." : creditStatus ? creditStatus.planCost + " credits per AI plan · " + creditStatus.remaining + " remaining · Task tracking free" : "Credit balance unavailable. Refresh to retry.";
+    if (unlimited) {
+      for (const [el,price] of [[fc,creditStatus.flashcardCost],[sum,creditStatus.summaryCost],
+          [tc,creditStatus.tutorAvailable && creditStatus.tutorCost],[ec,creditStatus.examCost],
+          [pc,creditStatus.planCost],[node,creditStatus.quizCosts[Number(els.count?.value)]]]) {
+        if (el && price) el.textContent = "Unlimited credits · No charge";
+      }
+      return;
+    }
     if (!node) return;
     const cost = creditStatus?.quizCosts?.[Number(els.count?.value)];
     node.textContent = Number.isInteger(cost)
@@ -47,7 +56,12 @@
   function renderCreditStatus(message, loading = false) {
     const balance = $("credit-balance"), tier = $("credit-tier"), reset = $("credit-reset"), bar = $("credit-progress");
     if (!balance || !tier || !reset || !bar) return;
-    if (creditStatus) {
+    if (creditStatus?.tier === "unlimited") {
+      balance.textContent = "∞ Unlimited credits";
+      tier.textContent = "Unlimited";
+      reset.textContent = "No monthly cap. Up to 30 generations per UTC hour. Provider limits apply.";
+      bar.hidden = true;
+    } else if (creditStatus) {
       balance.textContent = creditStatus.remaining.toLocaleString() + " / " + creditStatus.allowance.toLocaleString() + " credits remaining";
       tier.textContent = creditStatus.tier[0].toUpperCase() + creditStatus.tier.slice(1);
       reset.textContent = "Resets " + new Date(creditStatus.resetAt).toLocaleDateString(undefined, {timeZone: "UTC", month: "long", day: "numeric", year: "numeric"}) + " (UTC)";
@@ -59,8 +73,10 @@
   }
   const validPrice = n => Number.isSafeInteger(n) && n > 0;
   function parseCredits(c) {
-    if (!c || !["free","plus","pro"].includes(c.tier) || !validPrice(c.allowance) ||
-        !Number.isSafeInteger(c.remaining) || c.remaining < 0 || c.remaining > c.allowance ||
+    const unlimited = c?.tier === "unlimited" && c.remaining === null && c.allowance === null;
+    if (!unlimited && (!c || !["free","plus","pro"].includes(c.tier) || !validPrice(c.allowance) ||
+        !Number.isSafeInteger(c.remaining) || c.remaining < 0 || c.remaining > c.allowance)) return null;
+    if (
         typeof c.resetAt !== "string" || !(Date.parse(c.resetAt) > Date.now())) return null;
     // An incomplete feature quote must never invalidate the account balance.
     const prices = {};
@@ -69,7 +85,7 @@
     }
     const quizCosts = {};
     for (const n of [5,8,10,20]) if (validPrice(c.quizCosts?.[n])) quizCosts[n] = c.quizCosts[n];
-    return {tier:c.tier, allowance:c.allowance, remaining:c.remaining, resetAt:c.resetAt,
+    return {tier:c.tier, allowance:c.allowance, remaining:unlimited ? Infinity : c.remaining, resetAt:c.resetAt,
       ...prices, quizCosts, tutorAvailable:c.tutorAvailable === true && !!prices.tutorCost};
   }
 
@@ -547,6 +563,7 @@
     typeof c?.back === "string" && c.back.trim() && c.back.length <= 1000
   ).map(c => ({front:c.front.trim(),back:c.back.trim()})) : [];
   const cardKeys = new WeakMap();
+  let round = [], missed = new Set();
   const cardDue = card => (daily.schedule[cardKeys.get(card)]?.due || 0) <= Date.now();
   function nextDue(){
     for(let n=1;n<=deck.cards.length;n++){
@@ -562,7 +579,7 @@
     $("fc-due").disabled=!due;
     $("fc-due").textContent=due?"Next due card ("+due+")":"All caught up";
     $("fc-schedule").textContent=due?due+" new or due in this deck.":"Next review "+new Date(earliest).toLocaleString();
-    $("fc-review").disabled=$("fc-known").disabled=!flipped||!cardDue(deck.cards[deckIndex]);
+    $("fc-review").disabled=$("fc-known").disabled=!flipped || !round.length;
     $("fc-card").setAttribute("aria-label",$("fc-text").textContent+(flipped?". Show question":". Reveal answer"));
   }
   $("fc-due").onclick=()=>{
@@ -574,12 +591,18 @@
     if (!deck || !ownsStorage()) { $("fc-study").hidden = true; return; }
     $("fc-study").hidden = false;
     $("fc-study-title").textContent = deck.title;
-    $("fc-progress").textContent = "Card " + (deckIndex+1) + " of " + deck.cards.length;
+    const done = !round.length;
+    $("fc-round").hidden = done;
+    $("fc-again").hidden = !done;
+    $("fc-progress").textContent = done ? "Round complete! You got all " + deck.cards.length + " cards." :
+      round.length + " left · " + missed.size + " to retry · " + mastered.size + " got it";
     $("fc-side").textContent = flipped ? "Answer" : "Question";
     $("fc-text").textContent = deck.cards[deckIndex][flipped ? "back" : "front"];
     $("fc-card").setAttribute("aria-pressed", String(flipped));
     $("fc-card").setAttribute("aria-label", flipped ? "Show question" : "Reveal answer");
-    $("fc-mastery").textContent = mastered.size + " of " + deck.cards.length + " marked as known this session";
+    $("fc-mastery").textContent = done ? "Study again whenever you like. Reviews are free." :
+      missed.has(deck.cards[deckIndex]) ? "Retry · You missed this card earlier." :
+      flipped ? "How did you do?" : "Try to recall the answer, then flip the card.";
     $("fc-prev").disabled = deckIndex === 0;
     $("fc-next").disabled = deckIndex === deck.cards.length-1;
     $("fc-save").hidden = deckSaved;renderSchedule();
@@ -587,7 +610,16 @@
   function openDeck(value, saved) {
     deck = value;
     deck.cards.forEach((card,i)=>cardKeys.set(card,deck.id+":"+i));
-    deckIndex = Math.max(0,deck.cards.findIndex(cardDue)); flipped = false; mastered = new Set(); deckSaved = saved;
+    deckSaved = saved;
+    startRound();
+  }
+  $("fc-again").onclick = () => { if (deck && ownsStorage()) {startRound(); $("fc-card").focus();} };
+  function startRound() {
+    mastered = new Set();
+    missed = new Set();
+    round = [...deck.cards].sort((a,b)=>Number(cardDue(b))-Number(cardDue(a)));
+    deckIndex = deck.cards.indexOf(round[0]);
+    flipped = false;
     renderCard();
   }
   function moveCard(delta) {
@@ -611,20 +643,33 @@
       const j=Math.floor(Math.random()*(i+1));
       [deck.cards[i],deck.cards[j]]=[deck.cards[j],deck.cards[i]];
     }
-    deckIndex=0; flipped=false; renderCard();
+    round = deck.cards.filter(c=>!mastered.has(c));
+    deckIndex=Math.max(0,deck.cards.indexOf(round[0])); flipped=false; renderCard();
   });
   for (const [id,known] of [["fc-review",false],["fc-known",true]]) {
     $(id).addEventListener("click", () => {
       if (!deck || !ownsStorage()) return;
       const card=deck.cards[deckIndex];
-      if(!flipped || !cardDue(card))return;
-      if (known) mastered.add(card); else mastered.delete(card);
-      const key=cardKeys.get(card);
-      const next=nextReview(daily.schedule[key],known,Date.now());
-      daily.schedule[key]=next;markReview("card:"+key);
-      fcStatus(known?"Next review "+new Date(next.due).toLocaleDateString():"Scheduled again in 10 minutes.");
-      const nextIndex=nextDue();if(nextIndex>=0)deckIndex=nextIndex;
-      flipped=false;renderCard();$("fc-card").focus();
+      if(!flipped || !round.length)return;
+      const key = cardKeys.get(card);
+      // Free practice must not advance the spaced schedule multiple times in one day.
+      if (!known || cardDue(card) || missed.has(card)) {
+        daily.schedule[key] = nextReview(daily.schedule[key],known,Date.now());
+      }
+      markReview("card:"+key);
+      round = round.filter(c=>c!==card);
+      if (known) {
+        mastered.add(card);
+        missed.delete(card);
+      } else {
+        mastered.delete(card);
+        missed.add(card);
+        round.push(card);
+      }
+      if (round.length) deckIndex=deck.cards.indexOf(round[0]);
+      flipped=false;
+      renderCard();
+      $(round.length ? "fc-card" : "fc-again").focus();
     });
   }
   async function loadDecks() {

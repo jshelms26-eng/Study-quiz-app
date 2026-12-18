@@ -77,6 +77,11 @@
 .fc-text { font-size:1.2rem; line-height:1.5; }
 .fc-controls { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
 .fc-controls button { flex:1 1 110px; }
+#fc-round[hidden], #fc-again[hidden] {display:none}
+.fc-grade #fc-review {background:#b42345;color:white;border:none}
+.fc-grade #fc-known {background:#087357;color:white;border:none}
+.fc-grade button:disabled {opacity:.55;cursor:default}
+.fc-grade button:enabled:hover {filter:brightness(1.12)}
 .fc-deck { display:flex; flex-wrap:wrap; align-items:center; gap:8px; border-bottom:1px solid currentColor; padding:10px 0; }
 .fc-deck span { flex:1 1 150px; overflow-wrap:anywhere; }
 .fc-deck button { width:auto; }
@@ -516,24 +521,27 @@ if (params.has("code") || params.has("error")) {
           <section id="fc-study" hidden aria-labelledby="fc-study-title">
             <h2 id="fc-study-title">Study deck</h2>
             <p id="fc-progress" aria-live="polite"></p>
+            <button id="fc-again" type="button" hidden>Study again</button>
+            <div id="fc-round">
             <button id="fc-card" class="fc-card" type="button" aria-label="Reveal answer">
               <span id="fc-side" class="fc-side">Question</span>
               <span id="fc-text" class="fc-text"></span>
               <span class="fc-hint">Click to flip</span>
             </button>
+            <div class="fc-controls fc-grade">
+              <button id="fc-review" type="button">Missed it</button>
+              <button id="fc-known" type="button">Got it</button>
+            </div>
             <div class="fc-controls">
               <button id="fc-prev" type="button" class="secondary-btn">Previous</button>
               <button id="fc-next" type="button" class="secondary-btn">Next</button>
               <button id="fc-shuffle" type="button" class="secondary-btn">Shuffle</button>
               <button id="fc-unmastered" type="button" class="secondary-btn">Find unmastered card</button>
             </div>
-            <div class="fc-controls">
-              <button id="fc-review" type="button" class="secondary-btn">Review again</button>
-              <button id="fc-known" type="button">Got it</button>
-            </div>
             <button type="button" class="secondary-btn" id="fc-due">Next due card</button>
             <p id="fc-schedule" role="status"></p>
-            <small>Review again in 10 minutes or mark known to review after 1, 3, 7, 14, 30 and 60 days. Schedule saved on this device.</small>
+            <small>Missed cards return at the end of this round until you get them right. Your review schedule is saved on this device.</small>
+            </div>
             <p id="fc-mastery" aria-live="polite"></p>
             <button id="fc-save" type="button" class="secondary-btn" hidden>Retry saving deck</button>
           </section>
@@ -1257,6 +1265,6 @@ if (params.has("code") || params.has("error")) {
       }
     })();
   </script>
-  <script src="app.js?v=notes1" defer></script>
+  <script src="app.js?v=round2" defer></script>
 </body>
 </html>
