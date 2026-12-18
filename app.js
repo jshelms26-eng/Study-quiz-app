@@ -25,16 +25,16 @@
     if(tutorTile)tutorTile.textContent=creditStatus?.tutorAvailable?creditStatus.tutorCost+" credits per response":creditStatus?"Not yet enabled":"Availability unverified";
     const node = $("quiz-credit-preview");
     const fc = $("fc-cost");
-    if (fc) fc.textContent = creditStatus ? creditStatus.flashcardCost + " credits per deck · " + creditStatus.remaining + " remaining" : "Credit balance unavailable. Refresh your balance on Overview.";
+    if (fc) fc.textContent = creditStatus && !creditStatus.flashcardCost ? "Price unavailable. Refresh your balance." : creditStatus ? creditStatus.flashcardCost + " credits per deck · " + creditStatus.remaining + " remaining" : "Credit balance unavailable. Refresh your balance on Overview.";
     const sum = $("sum-cost");
-    if (sum) sum.textContent = creditStatus ? creditStatus.summaryCost + " credits per guide · " + creditStatus.remaining + " remaining" : "Credit balance unavailable. Refresh your balance on Overview.";
+    if (sum) sum.textContent = creditStatus && !creditStatus.summaryCost ? "Price unavailable. Refresh your balance." : creditStatus ? creditStatus.summaryCost + " credits per guide · " + creditStatus.remaining + " remaining" : "Credit balance unavailable. Refresh your balance on Overview.";
     const tc = $("tutor-cost");
     if (tc) tc.textContent = !creditStatus ? "Credit balance unavailable — refresh to retry." : !creditStatus.tutorAvailable ? "AI Tutor is not enabled yet." : creditStatus.tutorCost + " credits per response · " + creditStatus.remaining + " remaining";
     if ($("tutor-send")) $("tutor-send").disabled = !creditStatus?.tutorAvailable || creditStatus.remaining < creditStatus.tutorCost || $("tutor-form")?.dataset.busy === "true";
     const ec = $("exam-cost");
-    if (ec) ec.textContent = creditStatus ? creditStatus.examCost + " credits per exam · " + creditStatus.remaining + " remaining · Retakes free" : "Credit balance unavailable. Refresh to retry.";
+    if (ec) ec.textContent = creditStatus && !creditStatus.examCost ? "Price unavailable. Refresh your balance." : creditStatus ? creditStatus.examCost + " credits per exam · " + creditStatus.remaining + " remaining · Retakes free" : "Credit balance unavailable. Refresh to retry.";
     const pc = $("ap-cost");
-    if (pc) pc.textContent = creditStatus ? creditStatus.planCost + " credits per AI plan · " + creditStatus.remaining + " remaining · Task tracking free" : "Credit balance unavailable. Refresh to retry.";
+    if (pc) pc.textContent = creditStatus && !creditStatus.planCost ? "Price unavailable. Refresh your balance." : creditStatus ? creditStatus.planCost + " credits per AI plan · " + creditStatus.remaining + " remaining · Task tracking free" : "Credit balance unavailable. Refresh to retry.";
     if (!node) return;
     const cost = creditStatus?.quizCosts?.[Number(els.count?.value)];
     node.textContent = Number.isInteger(cost)
@@ -44,7 +44,7 @@
   els.count?.addEventListener("change", updateCreditPreview);
   updateCreditPreview();
 
-  function renderCreditStatus(message) {
+  function renderCreditStatus(message, loading = false) {
     const balance = $("credit-balance"), tier = $("credit-tier"), reset = $("credit-reset"), bar = $("credit-progress");
     if (!balance || !tier || !reset || !bar) return;
     if (creditStatus) {
@@ -53,26 +53,62 @@
       reset.textContent = "Resets " + new Date(creditStatus.resetAt).toLocaleDateString(undefined, {timeZone: "UTC", month: "long", day: "numeric", year: "numeric"}) + " (UTC)";
       bar.max = creditStatus.allowance; bar.value = creditStatus.remaining; bar.hidden = false;
     } else {
-      balance.textContent = "Balance unavailable"; tier.textContent = "Not verified"; reset.textContent = message || "Refresh balance to retry."; bar.hidden = true;
+      balance.textContent = loading ? "Checking balance…" : "Balance unavailable"; tier.textContent = loading ? "Loading" : "Not verified"; reset.textContent = message || "Refresh balance to retry."; bar.hidden = true;
     }
     updateCreditPreview();
   }
+  const validPrice = n => Number.isSafeInteger(n) && n > 0;
+  function parseCredits(c) {
+    if (!c || !["free","plus","pro"].includes(c.tier) || !validPrice(c.allowance) ||
+        !Number.isSafeInteger(c.remaining) || c.remaining < 0 || c.remaining > c.allowance ||
+        typeof c.resetAt !== "string" || !(Date.parse(c.resetAt) > Date.now())) return null;
+    // An incomplete feature quote must never invalidate the account balance.
+    const prices = {};
+    for (const key of ["planCost","examCost","flashcardCost","summaryCost","tutorCost"]) {
+      if (validPrice(c[key])) prices[key] = c[key];
+    }
+    const quizCosts = {};
+    for (const n of [5,8,10,20]) if (validPrice(c.quizCosts?.[n])) quizCosts[n] = c.quizCosts[n];
+    return {tier:c.tier, allowance:c.allowance, remaining:c.remaining, resetAt:c.resetAt,
+      ...prices, quizCosts, tutorAvailable:c.tutorAvailable === true && !!prices.tutorCost};
+  }
+
   async function refreshCredits() {
     const request = ++creditRequest;
+    const button = $("credit-refresh");
+    const signIn = "Sign in again to check your balance.";
     creditStatus = null;
-    renderCreditStatus("Checking your balance…");
-    if (!ownsStorage()) { renderCreditStatus("Sign in to see your balance."); return; }
+    if (button) button.disabled = true;
+    renderCreditStatus("Checking your balance…", true);
     try {
-      const response = await signedQuizRequest({action: "credit_status"});
-      if (!response.ok) throw new Error("Unavailable");
-      const {credits: c} = await response.json();
-      if (!c || !["free","plus","pro"].includes(c.tier) || !Number.isSafeInteger(c.allowance) || c.allowance <= 0 ||
-          !Number.isSafeInteger(c.remaining) || c.remaining < 0 || c.remaining > c.allowance ||
-          !Number.isSafeInteger(c.planCost) || c.planCost <= 0 || !Number.isSafeInteger(c.examCost) || c.examCost <= 0 || typeof c.tutorAvailable !== "boolean" || !Number.isSafeInteger(c.tutorCost) || c.tutorCost <= 0 || !Number.isSafeInteger(c.summaryCost) || c.summaryCost <= 0 || !Number.isSafeInteger(c.flashcardCost) || c.flashcardCost <= 0 || !Number.isFinite(Date.parse(c.resetAt)) || ![5,8,10,20].every(n => Number.isSafeInteger(c.quizCosts?.[n]) && c.quizCosts[n] > 0)) throw new Error("Invalid balance");
-      if (request !== creditRequest || !ownsStorage()) return;
-      creditStatus = c; renderCreditStatus();
-    } catch {
-      if (request === creditRequest) renderCreditStatus("Credit service unavailable. Refresh to retry.");
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (request !== creditRequest) return;
+        if (!ownsStorage()) return renderCreditStatus(signIn);
+        try {
+          const response = await signedQuizRequest({action:"credit_status"});
+          const data = response.ok ? await response.json() : null;
+          if (request !== creditRequest) return;
+          if (!ownsStorage() || response.status === 401) return renderCreditStatus(signIn);
+          if (response.status === 403) return renderCreditStatus("Credit access denied (403). Sign out and sign back in.");
+          if (response.ok) {
+            creditStatus = parseCredits(data?.credits);
+            return renderCreditStatus("Incomplete balance data. Refresh your balance.");
+          }
+          if (attempt || (response.status !== 429 && response.status < 500))
+            return renderCreditStatus("Balance request failed (" + response.status + "). Try again shortly.");
+        } catch (error) {
+          if (request !== creditRequest) return;
+          if (!ownsStorage()) return renderCreditStatus(signIn);
+          if (error instanceof SyntaxError) return renderCreditStatus("Unexpected balance response. Reload Knovi.");
+          if (error.identityStatus && error.identityStatus < 500 && error.identityStatus !== 429)
+            return renderCreditStatus("Account verification failed (" + error.identityStatus + "). Sign in again.");
+          if (attempt) return renderCreditStatus("Couldn’t reach the credit service. Check your connection and refresh.");
+        }
+        // Only retry the read-only status action. Generation can spend credits.
+        await new Promise(resolve => setTimeout(resolve, 800));
+      }
+    } finally {
+      if (request === creditRequest && button) button.disabled = false;
     }
   }
   $("credit-refresh")?.addEventListener("click", refreshCredits);
@@ -201,6 +237,7 @@
     if (els.fileBadge) els.fileBadge.classList.add("hidden");
   });
 
+  let pendingIdentity;
   async function signedAwsRequest(payload, service = "lambda", action = "") {
     let session;
     try { session = JSON.parse(sessionStorage.getItem("estudioso.session")); } catch {}
@@ -212,12 +249,20 @@
         method: "POST", headers: {"Content-Type":"application/x-amz-json-1.1","X-Amz-Target":"AWSCognitoIdentityService."+action},
         body: JSON.stringify(data), cache:"no-store", signal:AbortSignal.timeout(12000)
       });
-      if (!response.ok) throw new Error("AWS identity request failed ("+response.status+"). Check account permissions.");
+      if (!response.ok) throw Object.assign(new Error("AWS identity request failed ("+response.status+"). Check account permissions."), {identityStatus:response.status});
       return response.json();
     }
-    const identity = await identityCall("GetId", {IdentityPoolId:"us-east-2:bfaeb922-43f1-40ac-a3d9-0eb7302c5595",Logins:logins});
-    const result = await identityCall("GetCredentialsForIdentity",{IdentityId:identity.IdentityId,Logins:logins});
-    const credentials = result.Credentials;
+    // Share concurrent startup calls only within the same session. Never cache settled credentials.
+    if (pendingIdentity?.token !== session.idToken) {
+      const entry = {token:session.idToken};
+      pendingIdentity = entry;
+      entry.promise = (async () => {
+        const identity = await identityCall("GetId", {IdentityPoolId:"us-east-2:bfaeb922-43f1-40ac-a3d9-0eb7302c5595",Logins:logins});
+        const result = await identityCall("GetCredentialsForIdentity",{IdentityId:identity.IdentityId,Logins:logins});
+        return {identity, credentials:result.Credentials};
+      })().finally(() => { if (pendingIdentity === entry) pendingIdentity = undefined; });
+    }
+    const {identity, credentials} = await pendingIdentity.promise;
     if (!credentials?.AccessKeyId || !credentials.SecretKey || !credentials.SessionToken) throw new Error("AWS credentials unavailable.");
     if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
     const url = new URL(service === "dynamodb" ? "https://dynamodb.us-east-2.amazonaws.com/" : "https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
@@ -243,7 +288,7 @@
     headers.authorization = "AWS4-HMAC-SHA256 Credential="+credentials.AccessKeyId+"/"+scope+", SignedHeaders="+signed+", Signature="+signature;
     if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
     let response;
-    try{response=await fetch(url,{method:"POST",headers,body,credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(service==="lambda"?45000:15000)});}
+    try{response=await fetch(url,{method:"POST",headers,body,credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(service==="lambda" && payload.action!=="credit_status"?45000:15000)});}
     catch{throw new Error(service==="lambda"?"Connection interrupted. Generation and credit status may be uncertain. Refresh your balance before retrying.":"Cloud request interrupted. Refresh saved data before retrying.");}
     if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
     return response;
@@ -706,6 +751,7 @@
     try {
       if (!creditStatus || Date.parse(creditStatus.resetAt)<=Date.now()) await refreshCredits();
       if (!creditStatus) throw new Error("Credit balance unavailable. Refresh and try again.");
+      if (!creditStatus.flashcardCost) throw new Error("Price unavailable. Refresh your balance.");
       if (creditStatus.remaining<creditStatus.flashcardCost) throw new Error("Not enough credits for this deck.");
       fcStatus("Generating flashcards…");
       const response=await signedQuizRequest({action:"flashcards",notes,count,requestId:crypto.randomUUID()});
@@ -796,6 +842,7 @@
     try{
       if(!creditStatus||Date.parse(creditStatus.resetAt)<=Date.now())await refreshCredits();
       if(!creditStatus)throw new Error("Credit balance unavailable. Refresh and try again.");
+      if (!creditStatus.summaryCost) throw new Error("Price unavailable. Refresh your balance.");
       if(creditStatus.remaining<creditStatus.summaryCost)throw new Error("Not enough credits for this guide.");
       sumStatus("Creating study guide…");
       const response=await signedQuizRequest({action:"summary",notes,detail,requestId:crypto.randomUUID()});
@@ -1128,6 +1175,7 @@
     try{
       if(!creditStatus||Date.parse(creditStatus.resetAt)<=Date.now())await refreshCredits();
       if(!creditStatus)throw new Error("Credit balance unavailable. Refresh and try again.");
+      if (!creditStatus.examCost) throw new Error("Price unavailable. Refresh your balance.");
       if(creditStatus.remaining<creditStatus.examCost)throw new Error("Not enough credits for this exam.");
       examStatus("Generating a complete practice exam…");
       const response=await signedQuizRequest({action:"exam",notes,count,type,difficulty,requestId:crypto.randomUUID()});
@@ -1380,6 +1428,7 @@
       await apWrite;if(apDirty&&!confirm("Replace the current unsaved plan?"))return;
       if(!creditStatus||Date.parse(creditStatus.resetAt)<=Date.now())await refreshCredits();
       if(!creditStatus)throw new Error("Credit balance unavailable. Refresh and try again.");
+      if (!creditStatus.planCost) throw new Error("Price unavailable. Refresh your balance.");
       if(creditStatus.remaining<creditStatus.planCost)throw new Error("Not enough credits for this plan.");
       if(personalize&&!performanceLoaded)await loadPerformance();
       const priorities=personalize?plannerMatches(notes):[];
@@ -1397,6 +1446,7 @@
   async function requestQuestions(notes, count, type, difficulty) {
     if (!creditStatus || Date.parse(creditStatus.resetAt) <= Date.now()) await refreshCredits();
     if (!creditStatus) throw new Error("Credit balance is unavailable. Refresh and try again.");
+    if (!validPrice(creditStatus.quizCosts[count])) throw new Error("Quiz price unavailable. Refresh your balance.");
     if (creditStatus.remaining < creditStatus.quizCosts[count]) throw new Error("Not enough AI credits for this quiz.");
     const response = await signedQuizRequest({action: "quiz", notes, count, type, difficulty, requestId: crypto.randomUUID()});
     let parsed;
