@@ -47,6 +47,92 @@
     return canvas;
   }
 
+  // Keep reliable runs of printed words. Never infer missing answers or formulas.
+  function scanDraft(tsv) {
+    const lines = [];
+    for (const row of (tsv || "").split("\n")) {
+      const cols = row.split("\t");
+      if (cols[0] === "4") lines.push([]);
+      if (cols[0] === "5" && cols[11]?.trim() && lines.length)
+        lines.at(-1).push({word:cols[11].trim(), score:Number(cols[10])});
+    }
+    const out = [];
+    let omitted = false;
+    for (const words of lines) {
+      if (!words.length) continue;
+      const full = words.map(w=>w.word).join(" ");
+      const strong = w => w.score >= 80 && /[\p{L}\p{N}]/u.test(w.word);
+      if (full.length < 2 || /\b[A-Z]{2,},(?=\s+[a-z])/.test(full)) { omitted = true; continue; }
+      if (words.every(w=>w.score >= 78) && words.some(strong)) {
+        out.push(full);
+        continue;
+      }
+      omitted = true;
+      if (/[-_=]{5,}/.test(full) && /\d/.test(full)) continue;
+      // An answer written on the same line often follows a clear printed question.
+      const end = words.findIndex(w=>w.word.endsWith("?"));
+      const candidate = end >= 3 && !words[end+1]?.word.startsWith("(") ? words.slice(0,end+1) : words;
+      let best = [], run = [];
+      for (const w of candidate) {
+        if (w.score >= 60 && !/[_|]{2,}/.test(w.word)) run.push(w);
+        else run = [];
+        if (run.length > best.length) best = run.slice();
+      }
+      while (best.length && !strong(best[0])) best.shift();
+      while (best.length && !strong(best.at(-1))) best.pop();
+      if (best[0] !== words[0] && best.at(-1) !== words.at(-1)) continue;
+      if (best.length >= 2 && best.filter(strong).length >= Math.ceil(best.length * .65)) {
+        out.push(best.map(w=>w.word).join(" ").replace(/(\p{Ll})’(?=\p{Ll}{5,}\b)/gu, "$1 "));
+      }
+    }
+    return {text:out.join("\n"), omitted};
+  }
+
+  function reviewScan(canvas, draft, step, name) {
+    return new Promise(resolve => {
+      const dialog = document.createElement("dialog");
+      dialog.className = "scan-review";
+      dialog.setAttribute("aria-label","Review scanned notes");
+      dialog.innerHTML = `
+        <h2>Review scanned notes</h2>
+        <p class="scan-name"></p>
+        <p class="scan-help"></p>
+        <div class="scan-layout">
+          <div class="scan-page" tabindex="0" aria-label="Original scan"></div>
+          <textarea aria-label="Edit recognized text" placeholder="Type the readable notes from this page here."></textarea>
+        </div>
+        <div class="scan-actions">
+          <button type="button" class="secondary-btn" data-zoom>Zoom in</button>
+          <button type="button" class="secondary-btn" data-cancel>Cancel file</button>
+          <button type="button" class="secondary-btn" data-skip>Skip page</button>
+          <button type="button" data-use>Use reviewed text</button>
+        </div>`;
+      const find = selector => dialog.querySelector(selector);
+      find(".scan-name").textContent = name + " · Page " + step;
+      find(".scan-help").textContent = (draft.omitted ? "Uncertain text was left out. " : "") +
+        "Check handwriting, numbers and equations against the original. Only the text you approve will be added.";
+      find(".scan-page").append(canvas);
+      canvas.setAttribute("aria-label","Original page " + step);
+      const edit = find("textarea"), use = find("[data-use]");
+      edit.value = draft.text;
+      edit.oninput = () => { use.disabled = !edit.value.trim(); };
+      edit.oninput();
+      find("[data-zoom]").onclick = e => {
+        e.currentTarget.textContent = canvas.classList.toggle("zoomed") ? "Fit page" : "Zoom in";
+      };
+      find("[data-cancel]").onclick = () => dialog.close("cancel");
+      find("[data-skip]").onclick = () => dialog.close("skip");
+      use.onclick = () => dialog.close("use");
+      dialog.onclose = () => {
+        const result = dialog.returnValue;
+        dialog.remove();
+        resolve(result === "use" ? edit.value.trim() : result === "skip" ? "" : null);
+      };
+      document.body.append(dialog);
+      dialog.showModal();
+    });
+  }
+
   async function readPdf(file, report, previews, active, room) {
     const pdf = await openPdf(file);
     let worker, ocrFailed = false, scanned = 0, length = 0;
@@ -56,30 +142,38 @@
       for (let p = 1; p <= pdf.numPages && active() && length < room; p++) {
         const step = p + " of " + pdf.numPages;
         report("Reading page " + step + "…");
-        let page, text = "", imageUrl = "";
+        let page, text = "", imageUrl = "", cancelled = false;
         try {
           page = await pdf.getPage(p);
           const content = await page.getTextContent().catch(()=>null);
           text = (content?.items || []).map(i=>i.str ? i.str + (i.hasEOL ? "\n" : " ") : "")
             .join("").replace(/[ \t]+/g," ").trim();
           // Some scans have only a selectable page number or a broken text layer.
-          if (!ocrFailed && (text.replace(/[^\p{L}\p{N}]/gu,"").length < 12 || text.includes("\uFFFD"))) {
+          if ((text.replace(/[^\p{L}\p{N}]/gu,"").length < 12 || text.includes("\uFFFD"))) {
             report("Reading scan " + step + " on this device…");
-            const canvas = await draw(page, 2100);
+            text = "";
+            const canvas = await draw(page, 3000);
+            let draft = {text:"", omitted:true};
             try {
-              if (!worker) {
-                const {default:ocr} = await import(cdn+"tesseract.js@7.0.0/dist/tesseract.esm.min.js");
-                const starting = ocr.createWorker("eng",1,{errorHandler:()=>{}});
-                try { worker = await timed(starting); }
-                catch (e) { starting.then(w=>w.terminate()).catch(()=>{}); throw e; }
-              }
-              const {data} = await timed(worker.recognize(canvas));
-              if (data.text.trim() && (data.text.trim().length > text.length || text.includes("\uFFFD"))) {
-                text = data.text.trim();
-                scanned++;
+              if (!ocrFailed) {
+                if (!worker) {
+                  const {default:ocr} = await import(cdn+"tesseract.js@7.0.0/dist/tesseract.esm.min.js");
+                  const starting = ocr.createWorker("eng",1,{errorHandler:()=>{}});
+                  try { worker = await timed(starting); }
+                  catch (e) { starting.then(w=>w.terminate()).catch(()=>{}); throw e; }
+                }
+                const {data} = await timed(worker.recognize(canvas, {}, {tsv:true,text:false}));
+                draft = scanDraft(data.tsv);
               }
             } catch { ocrFailed = true; }
-            finally { canvas.width = 0; }
+            try {
+              if (!active()) { cancelled = true; throw Error("Import stopped."); }
+              report("Review page " + step + " before adding it.");
+              const approved = await reviewScan(canvas, draft, step, file.name);
+              cancelled = approved === null;
+              text = approved || "";
+              if (text) scanned++;
+            } finally { canvas.width = 0; }
           }
           if (previews && p <= 12) {
             const thumb = await draw(page, 800);
@@ -88,15 +182,16 @@
           }
         } catch { /* Keep readable text even if an image or preview fails. */ }
         finally { page?.cleanup(); }
+        if (cancelled) throw Error("Import cancelled. No notes added from this file.");
         if (!text) { skipped.push(p); continue; }
         chunks.push(text);
         length += text.length + (chunks.length > 1 ? 2 : 0);
         if (previews) records.push({fileName:file.name,pageNum:p,text,imageUrl});
       }
-      if (!chunks.length) throw Error(ocrFailed ? "Scan reader unavailable. Reconnect and retry, or paste the text." : "No readable text. Try a clearer scan or paste the text.");
+      if (!chunks.length) throw Error(ocrFailed ? "Scan reader unavailable. Reconnect and retry, or paste the text." : "No pages added. Paste notes or try a clearer scan.");
       const info = [];
-      if (scanned) info.push("Check the recognized text for mistakes.");
-      if (skipped.length) info.push("Unreadable pages " + skipped.join(", ") + ".");
+      if (scanned) info.push("Reviewed scan pages added.");
+      if (skipped.length) info.push("Skipped pages " + skipped.join(", ") + ".");
       if (ocrFailed) info.push("Scan recognition unavailable. Check for missing text.");
       if (chunks.length + skipped.length < pdf.numPages) info.push("Stopped at the notes limit.");
       return {text:chunks.join("\n\n"), records, info};

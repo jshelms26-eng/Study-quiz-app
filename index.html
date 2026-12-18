@@ -6,6 +6,19 @@
   <title>Knovi — AI Quiz Generator</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgYXJpYS1oaWRkZW49InRydWUiPjxyZWN0IHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgcng9IjE0IiBmaWxsPSIjMzczMGEzIi8+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTExIDEwaDd2MTNsMTEtMTJoOUwyNiAyNGwxMiAxNGgtOUwxOCAyNXYxM2gtN3oiLz48cGF0aCBmaWxsPSIjOTNmNWNjIiBkPSJtMzYgMTkgMiA1IDUgMi01IDItMiA1LTItNS01LTIgNS0yeiIvPjwvc3ZnPg==">
   <style>
+    dialog.scan-review { width:min(1120px,95vw); max-height:94dvh; padding:20px; border:1px solid var(--border); border-radius:18px; background:var(--surface,#fff); color:var(--text,#222); overflow:auto; }
+    .scan-review::backdrop { background:rgba(10,12,32,.7) }
+    .scan-review h2,.scan-review p { margin:0 0 10px; overflow-wrap:anywhere }
+    .scan-review p { font-size:.92rem }
+    .scan-layout { display:grid; grid-template-columns:1.2fr 1fr; gap:14px; }
+    .scan-review .scan-page,.scan-review textarea { min-width:0; height:57dvh; min-height:0; margin:0; overflow:auto; border-radius:10px; }
+    .scan-page canvas { width:100%; display:block; }
+    .scan-page canvas.zoomed { width:210%; max-width:none; }
+    .scan-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:14px; }
+    .scan-actions button { width:auto; margin:0; padding:9px 13px; border-radius:9px; cursor:pointer; }
+    .scan-actions [data-use] { background:#4338ca; color:#fff; border:0; }
+    .scan-actions [data-use]:disabled { opacity:.5; cursor:default; }
+    @media(max-width:700px){ .scan-layout { grid-template-columns:100%; } .scan-review .scan-page,.scan-review textarea {height:27dvh} }
     .drop-zone.note-import { margin: 10px 0; padding: 12px 16px; overflow-wrap:anywhere; }
     .note-import input[type=file] { max-width:100%; min-width:0; padding:4px 0; font:inherit; font-size:.84rem; }
     .note-import input::file-selector-button { cursor:pointer; padding:7px 12px; border-radius:8px; color:white; background:#4338ca; border:0; margin-right:10px; }
@@ -17,7 +30,7 @@
   <meta name="description" content="Create personalized quizzes from your notes in seconds.">
   <link rel="stylesheet" href="style.css?v=10" />
   <script>try { const t=localStorage.getItem("estudioso.theme"); if(["light","dark","system"].includes(t))document.documentElement.dataset.theme=t; }catch(_){} </script>
-  <script src="notes.js?v=1" defer></script>
+  <script src="notes.js?v=2" defer></script>
 <script>
   // Account-scoped browser storage. Never adopt old unowned data.
   window.estudiosoAccount = function () {
