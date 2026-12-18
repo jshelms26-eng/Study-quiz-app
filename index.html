@@ -152,6 +152,7 @@
 .ap-task small{display:block}
 </style>
   <link rel="stylesheet" href="workspace.css?v=1" />
+  <link rel="stylesheet" href="account.css?v=1" />
 </head>
 <body>
   <div class="app-shell">
@@ -170,6 +171,7 @@
         <button id="nav-tutor" class="nav-btn" type="button" data-tab="tutor-tab" role="tab" aria-selected="false" aria-controls="tutor-tab" tabindex="-1" title="AI Tutor"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H9l-5 2 1.5-5A8.5 8.5 0 1 1 21 11.5Z M8 11h.01M12 11h.01M16 11h.01"/></svg><span class="nav-label">AI Tutor</span></button>
         <button id="nav-exam" class="nav-btn" type="button" data-tab="exam-tab" role="tab" aria-selected="false" aria-controls="exam-tab" tabindex="-1" title="Practice Exams"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8"/><path d="M12 9v5l3 2M9 2h6M12 2v3M19 5l2 2"/></svg><span class="nav-label">Practice Exams</span></button>
         <button id="nav-analytics" class="nav-btn" type="button" data-tab="analytics-tab" role="tab" aria-selected="false" aria-controls="analytics-tab" tabindex="-1" title="Performance"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3v18h18M7 17v-4M12 17V8M17 17V4"/></svg><span class="nav-label">Performance</span></button>
+        <button id="nav-account" class="nav-btn" type="button" data-tab="account-tab" role="tab" aria-selected="false" aria-controls="account-tab" tabindex="-1" title="Account settings"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.5"/><path d="M4 20v-2a8 8 0 0 1 16 0v2"/></svg><span class="nav-label">Account settings</span></button>
       </nav>
 
       <div class="sidebar-footer">
@@ -243,6 +245,7 @@ if (params.has("code") || params.has("error")) {
           <label for="theme-select">Appearance</label>
           <select id="theme-select" aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
         </div>
+        <nav class="account-links" aria-label="Information"><a href="information.html#plans">Plans</a><a href="information.html#support">Support</a><a href="information.html#privacy">Privacy</a><a href="information.html#terms">Terms</a></nav>
         <button id="toggle-sidebar-btn" class="secondary-btn small-btn" type="button" aria-expanded="true" aria-label="Collapse sidebar">Collapse sidebar</button>
       </div>
     </aside>
@@ -255,6 +258,7 @@ if (params.has("code") || params.has("error")) {
           <p>Build quizzes from class notes, revisit missed questions, and plan your next review.</p>
           <button type="button" id="welcome-signin">Sign in to Knovi →</button>
           <p class="credit-muted">AI tools send relevant notes to an external service. Leave out private information.</p>
+          <nav class="account-links welcome-links" aria-label="Information"><a href="information.html#plans">Plans</a><a href="information.html#support">Support</a><a href="information.html#privacy">Privacy</a><a href="information.html#terms">Terms</a></nav>
         </div>
         <div class="knovi-demo">
           <div class="knovi-paper">
@@ -311,7 +315,7 @@ if (params.has("code") || params.has("error")) {
             <p class="credit-muted" id="credit-reset">Sign in to check your credit balance.</p>
             <button type="button" id="credit-refresh" class="secondary-btn small-btn">Refresh balance</button>
             <div class="credit-plans"><span>Free <strong>50</strong></span><span>Plus <strong>500</strong></span><span>Pro <strong>2,000</strong></span></div>
-            <p class="credit-muted">Monthly plan allowances · Resets on the first of each month (UTC).</p>
+            <p class="credit-muted">Monthly plan allowances · Resets on the first of each month (UTC). <a class="inline-link" href="information.html#plans">Compare plans</a></p>
             <details><summary>AI feature pricing</summary>
               <dl class="credit-prices"><dt>5-question quiz</dt><dd>2</dd><dt>8-question quiz</dt><dd>4</dd><dt>10-question quiz</dt><dd>5</dd><dt>20-question quiz</dt><dd>8</dd><dt>Flashcards (10–20 cards)</dt><dd>4</dd><dt>Note summary</dt><dd>4</dd><dt>Basic study plan</dt><dd>Free</dd><dt>AI study plan</dt><dd>6</dd><dt>AI tutor message (when enabled)</dt><dd>2</dd><dt>Practice exam</dt><dd>10</dd><dt>Saved quiz retakes</dt><dd>Free</dd></dl>
             </details>
@@ -696,6 +700,33 @@ if (params.has("code") || params.has("error")) {
           <div id="analytics-history"></div>
           <button id="analytics-more" type="button" class="secondary-btn" hidden>Show more results</button>
           <p class="credit-muted">History starts with new completed attempts after this feature launches. First recorded attempts are determined from the loaded history; deleting an earlier result may change that classification. Unsynced results remain in this page only until successfully saved. Missed-question-only practice is excluded from analytics. Saved results contain dates, set names, scores and topic totals, not your notes or individual answers. Deleting a quiz or exam does not delete its performance history; delete a result here separately.</p>
+        </div>
+      </section>
+      <section id="account-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-account">
+        <div class="account-page">
+          <header class="account-heading"><span class="workspace-eyebrow">YOUR WORKSPACE</span><h1>Account settings</h1><p>Manage your study data and get help with Knovi.</p></header>
+          <div class="account-grid">
+            <section class="account-card" aria-labelledby="account-plan-heading">
+              <h2 id="account-plan-heading">Your plan</h2><p id="account-plan-status" role="status">Checking your credit balance…</p>
+              <div class="account-actions"><button type="button" class="secondary-btn" data-open-tab="dashboard-tab">View balance</button><a class="account-button secondary-btn" href="information.html#plans">Compare plans</a></div>
+            </section>
+            <section class="account-card" aria-labelledby="account-export-heading">
+              <h2 id="account-export-heading">Download study data</h2><p>Export saved quizzes, flashcards, study plans, guides, exams, performance history and device study settings as a JSON file. Unsaved sessions are not included.</p>
+              <button type="button" class="secondary-btn" id="account-export">Download my study data</button><p id="account-export-status" class="account-status" role="status" aria-live="polite"></p>
+            </section>
+            <section class="account-card" aria-labelledby="account-support-heading">
+              <h2 id="account-support-heading">Help &amp; feedback</h2><p>Report a bug, suggest an improvement or ask about your account. Do not include passwords, tokens or private notes.</p>
+              <a class="account-button secondary-btn" href="information.html#support">Contact support</a>
+            </section>
+            <section class="account-card" aria-labelledby="account-privacy-heading">
+              <h2 id="account-privacy-heading">Privacy &amp; terms</h2><p>Review how your notes and study records are handled, what AI tools do, and what options you have.</p>
+              <div class="account-actions"><a class="account-button secondary-btn" href="information.html#privacy">Privacy notice</a><a class="account-button secondary-btn" href="information.html#terms">Terms of use</a></div>
+            </section>
+            <section class="account-card account-danger" aria-labelledby="account-delete-heading">
+              <h2 id="account-delete-heading">Request account deletion</h2><p>This opens an email request. Knovi support must verify your ownership and process account deletion. Nothing is deleted just by clicking the button. Download your study data first if you want to keep it.</p>
+              <a id="account-delete-request" class="account-button" href="mailto:studyknovi@gmail.com?subject=Knovi%20account%20deletion%20request">Request deletion by email</a>
+            </section>
+          </div>
         </div>
       </section>
     </main>
@@ -1265,6 +1296,6 @@ if (params.has("code") || params.has("error")) {
       }
     })();
   </script>
-  <script src="app.js?v=round2" defer></script>
+  <script src="app.js?v=account1" defer></script>
 </body>
 </html>
