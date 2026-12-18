@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Knovi responsive QA</title>
+<style>body{margin:0;padding:20px;font:15px system-ui;background:#f1f5f9;color:#0f172a}main{display:flex;flex-wrap:wrap;gap:20px}figure{margin:0;max-width:100%}figcaption{font-weight:650;margin:0 0 8px}iframe{display:block;border:1px solid #64748b;background:white;height:800px;max-width:100%;border-radius:12px}output{display:block;font-size:13px;margin:6px 0;max-width:390px}</style></head>
+<body><h1>Responsive preview QA</h1><p>Public pages at narrow viewport widths. No sign-in or real account data.</p><main>
+<figure><figcaption>Welcome · 360px</figcaption><iframe title="Welcome at 360px" width="360" src="../index.html" data-test="welcome"></iframe><output></output></figure>
+<figure><figcaption>Plans and policies · 390px</figcaption><iframe title="Plans at 390px" width="390" src="../information.html" data-test="plans"></iframe><output></output></figure>
+<figure><figcaption>Signup · 360px</figcaption><iframe title="Signup at 360px" width="360" src="../signup.html" data-test="signup"></iframe><output></output></figure>
+<figure><figcaption>Plans and policies · 768px</figcaption><iframe title="Plans at 768px" width="768" src="../information.html" data-test="tablet"></iframe><output></output></figure>
+</main><script>
+for (const frame of document.querySelectorAll("iframe")) {
+  frame.addEventListener("load", () => {
+    try {
+      const doc=frame.contentDocument, view=doc.documentElement.clientWidth, actual=doc.documentElement.scrollWidth;
+      const grid=doc.querySelector(".plan-grid");
+      const columns=grid?frame.contentWindow.getComputedStyle(grid).gridTemplateColumns:"n/a";
+      frame.nextElementSibling.textContent=(actual<=view+1?"PASS":"FAIL")+" · viewport "+view+"px, content "+actual+"px · grid: "+columns;
+    } catch {frame.nextElementSibling.textContent="Unable to inspect frame.";}
+  });
+}
+</script></body></html>
