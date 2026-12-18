@@ -345,6 +345,7 @@
     $("dashboard-questions").textContent=known?String(data.questions):"—";
     $("dashboard-accuracy").textContent=data.accuracy===null?"—":data.accuracy+"%";
     $("dashboard-performance-status").textContent=performanceMessage+(performanceTruncated?" Based on the most recent 500 loaded results.":"")+(pendingPerformance.size?" Unsynced results included.":"")+(known&&!data.attempts?" No first recorded attempts in the last 30 days.":"");
+    $("dashboard-performance-status").hidden=performanceMessage==="Performance history loaded." && !performanceTruncated && !pendingPerformance.size;
     const recent=$("dashboard-recent");recent.replaceChildren();
     for(const r of data.latest){
       const row=perfEl("div"),title=perfEl("strong",r.title),score=perfEl("strong",r.percent+"%");
@@ -589,7 +590,7 @@
   setInterval(()=>{renderSchedule();renderToday();},30000);
   function renderCard() {
     if (!deck || !ownsStorage()) { $("fc-study").hidden = true; return; }
-    $("fc-study").hidden = false;
+    $("fc-study").hidden = !$("fc-builder").hidden;
     $("fc-study-title").textContent = deck.title;
     const done = !round.length;
     $("fc-round").hidden = done;
@@ -607,11 +608,24 @@
     $("fc-next").disabled = deckIndex === deck.cards.length-1;
     $("fc-save").hidden = deckSaved;renderSchedule();
   }
+  function showStudy(studying) {
+    $("fc-builder").hidden = studying;
+    $("fc-library-list").hidden = studying;
+    $("fc-study").hidden = !studying;
+    $("fc-resume").hidden = !deck;
+    if (document.getElementById("flashcards-tab").classList.contains("active")) {
+      window.scrollTo({top:0,behavior:"instant"});
+      if (studying) $(round.length ? "fc-card" : "fc-again").focus({preventScroll:true});
+    }
+  }
+  $("fc-library").onclick=()=>{showStudy(false);$("fc-resume").focus();};
+  $("fc-resume").onclick=()=>{if(deck && ownsStorage())showStudy(true);};
   function openDeck(value, saved) {
     deck = value;
     deck.cards.forEach((card,i)=>cardKeys.set(card,deck.id+":"+i));
     deckSaved = saved;
     startRound();
+    showStudy(true);
   }
   $("fc-again").onclick = () => { if (deck && ownsStorage()) {startRound(); $("fc-card").focus();} };
   function startRound() {
@@ -701,7 +715,7 @@
           if (deckBusy || !ownsStorage() || !confirm("Delete this saved deck?")) return;
           remove.disabled=true;
           try {await cloudDelete("flashcards#"+d.id);
-            d.cards.forEach((_,i)=>delete daily.schedule[d.id+":"+i]);saveDaily();renderToday(); if (deck?.id===d.id) {deck=null;renderCard();} await loadDecks();}
+            d.cards.forEach((_,i)=>delete daily.schedule[d.id+":"+i]);saveDaily();renderToday(); if (deck?.id===d.id) {deck=null;showStudy(false);renderCard();} await loadDecks();}
           catch {fcStatus("Could not delete deck. Try again.");remove.disabled=false;}
         };
         row.append(name,study,remove); list.append(row);

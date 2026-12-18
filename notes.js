@@ -217,9 +217,9 @@
     input.multiple = true;
     input.accept = ".pdf,.txt,.md,.csv,application/pdf";
     label.htmlFor = input.id;
-    label.textContent = "Drop notes here or choose files";
+    label.textContent = "Drop files here or browse";
     hint.className = "credit-muted";
-    hint.textContent = "PDF, TXT, MD or CSV · Up to 5 files, 10 MB each · English scan recognition";
+    hint.textContent = "PDF, TXT, MD or CSV · 5 files max · 10 MB each";
     status.classList.remove("hidden");
     status.setAttribute("role","status");
     zone.prepend(label,hint,input);

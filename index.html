@@ -27,10 +27,10 @@
     .note-import .credit-muted {margin:4px 0}
     .drop-zone.note-import.drag-over {border-color:#6366f1;outline:2px solid #818cf8}
   </style>
-  <meta name="description" content="Create personalized quizzes from your notes in seconds.">
+  <meta name="description" content="Add your notes and choose how you want to practice.">
   <link rel="stylesheet" href="style.css?v=10" />
   <script>try { const t=localStorage.getItem("estudioso.theme"); if(["light","dark","system"].includes(t))document.documentElement.dataset.theme=t; }catch(_){} </script>
-  <script src="notes.js?v=2" defer></script>
+  <script src="notes.js?v=3" defer></script>
 <script>
   // Account-scoped browser storage. Never adopt old unowned data.
   window.estudiosoAccount = function () {
@@ -151,17 +151,18 @@
 .ap-task span{overflow-wrap:anywhere;line-height:1.5}
 .ap-task small{display:block}
 </style>
-  <link rel="stylesheet" href="workspace.css?v=1" />
+  <link rel="stylesheet" href="workspace.css?v=3" />
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar" aria-label="Workspace Navigation">
       <div class="workspace-brand">
         <span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#3730a3"/><path fill="#fff" d="M11 10h7v13l11-12h9L26 24l12 14h-9L18 25v13h-7z"/><path fill="#93f5cc" d="m36 19 2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg></span>
-        <div class="brand-copy"><span class="brand-title">Knovi</span><span class="brand-sub">Learn more. Forget less.</span></div>
+        <div class="brand-copy"><span class="brand-title">Knovi</span></div>
       </div>
 
-      <nav class="nav-list" role="tablist" aria-label="Study tools" aria-orientation="vertical">
+      <button type="button" id="mobile-menu" class="secondary-btn" aria-expanded="false" aria-controls="tool-nav sidebar-settings">Menu</button>
+      <nav id="tool-nav" class="nav-list" role="tablist" aria-label="Study tools" aria-orientation="vertical">
         <button id="nav-dashboard" class="nav-btn active" type="button" data-tab="dashboard-tab" role="tab" aria-selected="true" aria-controls="dashboard-tab" tabindex="0" title="Overview"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="nav-label">Overview</span></button>
         <button id="nav-quiz" class="nav-btn" type="button" data-tab="quiz-tab" role="tab" aria-selected="false" aria-controls="quiz-tab" tabindex="-1" title="Quiz Generator"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h3"/></svg><span class="nav-label">Quiz Generator</span></button>
         <button id="nav-plan" class="nav-btn" type="button" data-tab="plan-tab" role="tab" aria-selected="false" aria-controls="plan-tab" tabindex="-1" title="Study Planner"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 15h3m3 0h2"/></svg><span class="nav-label">Study Planner</span></button>
@@ -172,7 +173,7 @@
         <button id="nav-analytics" class="nav-btn" type="button" data-tab="analytics-tab" role="tab" aria-selected="false" aria-controls="analytics-tab" tabindex="-1" title="Performance"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3v18h18M7 17v-4M12 17V8M17 17V4"/></svg><span class="nav-label">Performance</span></button>
       </nav>
 
-      <div class="sidebar-footer">
+      <div id="sidebar-settings" class="sidebar-footer">
 <div id="account-panel" style="padding:12px 0">
   <p id="account-status" role="status">Sign in to your Knovi account.</p>
   <button id="account-login" type="button">Sign in</button>
@@ -193,7 +194,7 @@ function showSession() {
   const active = !!window.estudiosoAccount();
   document.documentElement.classList.toggle('estudioso-signed-out', !active);
   if (!active) sessionStorage.removeItem(key);
-  status.textContent = active ? "Signed in to Knovi" : "Sign in to your Knovi account.";
+  status.textContent = active ? "Signed in to Knovi" : "";
   login.hidden = active;
   logout.hidden = !active;
 }
@@ -267,7 +268,7 @@ if (params.has("code") || params.has("error")) {
       </div>
     </section>
     <main class="main-content">
-      <header class="workspace-topbar"><div><span class="workspace-eyebrow">KNOVI</span><span id="workspace-current">Overview</span></div><button id="timer-link" type="button" data-open-tab="dashboard-tab" hidden></button><button id="workspace-credit-link" class="secondary-btn" type="button" data-open-tab="dashboard-tab" title="View credit balance and pricing"><span class="workspace-credit-dot" aria-hidden="true"></span><span id="workspace-credit">Credits unavailable</span></button></header>
+      <header class="workspace-topbar"><div><span id="workspace-current">Overview</span></div><button id="timer-link" type="button" data-open-tab="dashboard-tab" hidden></button><button id="workspace-credit-link" class="secondary-btn" type="button" aria-haspopup="dialog" aria-controls="credit-dialog" title="View credit balance and pricing"><span class="workspace-credit-dot" aria-hidden="true"></span><span id="workspace-credit">Credits unavailable</span></button></header>
       <section id="dashboard-tab" class="tab-panel active" role="tabpanel" aria-labelledby="nav-dashboard">
         <div class="workspace-dashboard">
 <section class="today-grid" aria-label="Today">
@@ -277,8 +278,8 @@ if (params.has("code") || params.has("error")) {
     <div class="today-line"><strong id="daily-count"></strong><span id="study-streak"></span></div>
     <progress id="daily-meter" aria-label="Daily review goal"></progress>
     <div id="study-week"></div>
-    <div class="today-line"><label>Daily goal <select id="daily-goal"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>30</option></select></label><button type="button" data-open-tab="flashcards-tab" id="today-review">Review cards →</button></div>
-    <small>Each rated card or answered quiz question counts once per day on this device.</small>
+    <div class="today-line"><label title="Each rated card or answered quiz question counts once per day on this device.">Daily goal <select id="daily-goal"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>30</option></select></label><button type="button" data-open-tab="flashcards-tab" id="today-review">Review cards →</button></div>
+
   </div>
   <div class="workspace-surface focus-box">
     <div class="today-line"><strong id="clock-mode">Focus</strong><button id="clock-switch" class="secondary-btn small-btn">Take a break</button></div>
@@ -288,15 +289,17 @@ if (params.has("code") || params.has("error")) {
     <small role="status" id="clock-status"></small>
   </div>
 </section>
-<section class="knovi-actions" aria-label="Quick practice">
-  <button type="button" data-open-tab="quiz-tab"><span aria-hidden="true">?</span>Practice quiz</button>
-  <button type="button" data-open-tab="flashcards-tab"><span aria-hidden="true">▤</span>Flashcards</button>
-  <button type="button" data-open-tab="plan-tab"><span aria-hidden="true">✓</span>Study planner</button>
-</section>
-<section class="workspace-surface" id="exam-diary"><div class="today-line"><h2>Upcoming exams</h2><button id="add-exam" class="secondary-btn">+ Add exam</button></div>
-<form id="exam-form" hidden><label>Subject<input id="exam-subject" maxlength="65" required></label><label>Exam date<input id="exam-when" type="date" required></label><button>Save exam</button></form>
-<div id="exam-entries"></div><small>Stored in this browser only.</small></section>
-<p id="device-warning" role="status" hidden></p>
+          <section class="tool-shelf" aria-label="Study tools">
+          <div class="workspace-tool-grid">
+                <button class="workspace-tool" type="button" data-open-tab="quiz-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h3"/></svg></span><strong>Quiz Generator</strong><span class="tool-cost">From 2 credits <span aria-hidden="true">↗</span></span></button>
+                <button class="workspace-tool" type="button" data-open-tab="plan-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 15h3m3 0h2"/></svg></span><strong>Study Planner</strong><span class="tool-cost">Free or 6 credits <span aria-hidden="true">↗</span></span></button>
+                <button class="workspace-tool" type="button" data-open-tab="flashcards-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="6" width="16" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12M7 11h8M7 15h5"/></svg></span><strong>Flashcards</strong><span class="tool-cost">4 credits <span aria-hidden="true">↗</span></span></button>
+                <button class="workspace-tool" type="button" data-open-tab="summary-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h9l5 5v13H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M14 3v6h6M8 13h8M8 17h6"/></svg></span><strong>Note Summarizer</strong><span class="tool-cost">4 credits <span aria-hidden="true">↗</span></span></button>
+                <button class="workspace-tool" type="button" data-open-tab="exam-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8"/><path d="M12 9v5l3 2M9 2h6M12 2v3M19 5l2 2"/></svg></span><strong>Practice Exams</strong><span class="tool-cost">10 credits <span aria-hidden="true">↗</span></span></button>
+                <button class="workspace-tool" type="button" data-open-tab="tutor-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H9l-5 2 1.5-5A8.5 8.5 0 1 1 21 11.5Z M8 11h.01M12 11h.01M16 11h.01"/></svg></span><strong>AI Tutor</strong><span class="tool-cost" id="dashboard-tutor-cost">Not yet enabled <span aria-hidden="true">↗</span></span></button>
+          </div>
+          </section>
+          <p id="device-warning" role="status" hidden></p>
           <div class="workspace-overview-grid">
             <section class="workspace-surface" aria-labelledby="dashboard-progress-heading"><div class="workspace-section-head"><div><span class="workspace-eyebrow">LAST 30 DAYS</span><h2 id="dashboard-progress-heading">Your progress</h2></div><button class="secondary-btn small-btn" type="button" data-open-tab="analytics-tab">View analytics</button></div>
               <div class="dashboard-stats"><div><span>First recorded attempts</span><strong id="dashboard-attempts">—</strong></div><div><span>Questions answered</span><strong id="dashboard-questions">—</strong></div><div><span>Accuracy</span><strong id="dashboard-accuracy">—</strong></div></div>
@@ -304,39 +307,35 @@ if (params.has("code") || params.has("error")) {
               <div id="dashboard-recent" class="dashboard-recent"></div>
               <p id="dashboard-priority" class="dashboard-priority" hidden></p>
             </section>
+<section class="workspace-surface" id="exam-diary"><div class="today-line"><h2>Upcoming exams</h2><button id="add-exam" class="secondary-btn">+ Add exam</button></div>
+<form id="exam-form" hidden><label>Subject<input id="exam-subject" maxlength="65" required></label><label>Exam date<input id="exam-when" type="date" required></label><button>Save exam</button><small>Saved on this device</small></form>
+<div id="exam-entries"></div></section>
+          </div>
+          <small class="dashboard-footnote">Reviews and exam dates stay on this device. Check AI-generated answers against your notes.</small>
+        </div>
+      </section>
+      <dialog id="credit-dialog" aria-labelledby="credit-heading">
           <section class="credit-overview" aria-labelledby="credit-heading">
-            <div class="credit-top"><h2 id="credit-heading">AI credits</h2><span class="credit-tag" id="credit-tier">Checking balance</span></div>
+            <div class="credit-top"><h2 id="credit-heading">AI credits</h2><span class="credit-tag" id="credit-tier">Checking balance</span><form method="dialog"><button class="secondary-btn small-btn" aria-label="Close credits">Close</button></form></div>
             <p class="credit-balance" id="credit-balance" aria-live="polite">Balance unavailable</p>
             <progress id="credit-progress" max="1" value="0" hidden aria-label="Remaining monthly credits"></progress>
             <p class="credit-muted" id="credit-reset">Sign in to check your credit balance.</p>
             <button type="button" id="credit-refresh" class="secondary-btn small-btn">Refresh balance</button>
-            <div class="credit-plans"><span>Free <strong>50</strong></span><span>Plus <strong>500</strong></span><span>Pro <strong>2,000</strong></span></div>
+            <details><summary>Plans and feature pricing</summary><div class="credit-plans"><span>Free <strong>50</strong></span><span>Plus <strong>500</strong></span><span>Pro <strong>2,000</strong></span></div>
             <p class="credit-muted">Monthly plan allowances · Resets on the first of each month (UTC).</p>
-            <details><summary>AI feature pricing</summary>
+            
               <dl class="credit-prices"><dt>5-question quiz</dt><dd>2</dd><dt>8-question quiz</dt><dd>4</dd><dt>10-question quiz</dt><dd>5</dd><dt>20-question quiz</dt><dd>8</dd><dt>Flashcards (10–20 cards)</dt><dd>4</dd><dt>Note summary</dt><dd>4</dd><dt>Basic study plan</dt><dd>Free</dd><dt>AI study plan</dt><dd>6</dd><dt>AI tutor message (when enabled)</dt><dd>2</dd><dt>Practice exam</dt><dd>10</dd><dt>Saved quiz retakes</dt><dd>Free</dd></dl>
             </details>
           </section>
-          </div>
-          <div class="workspace-section-head"><div><h2>Study tools</h2><p class="credit-muted">Choose what you want to work on. AI-generated material can contain errors; verify important answers against class materials.</p></div></div>
-          <div class="workspace-tool-grid">
-                <button class="workspace-tool" type="button" data-open-tab="quiz-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h3"/></svg></span><strong>Quiz Generator</strong><span class="tool-description">Turn your notes into practice questions with detailed explanations.</span><span class="tool-cost">From 2 credits <span aria-hidden="true">↗</span></span></button>
-                <button class="workspace-tool" type="button" data-open-tab="plan-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 15h3m3 0h2"/></svg></span><strong>Study Planner</strong><span class="tool-description">Create a realistic schedule and prepare daily checkpoints.</span><span class="tool-cost">Free or 6 credits <span aria-hidden="true">↗</span></span></button>
-                <button class="workspace-tool" type="button" data-open-tab="flashcards-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="6" width="16" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12M7 11h8M7 15h5"/></svg></span><strong>Flashcards</strong><span class="tool-description">Practice active recall with saved study decks.</span><span class="tool-cost">4 credits <span aria-hidden="true">↗</span></span></button>
-                <button class="workspace-tool" type="button" data-open-tab="summary-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h9l5 5v13H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M14 3v6h6M8 13h8M8 17h6"/></svg></span><strong>Note Summarizer</strong><span class="tool-description">Organize class notes into clear study guides.</span><span class="tool-cost">4 credits <span aria-hidden="true">↗</span></span></button>
-                <button class="workspace-tool" type="button" data-open-tab="exam-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8"/><path d="M12 9v5l3 2M9 2h6M12 2v3M19 5l2 2"/></svg></span><strong>Practice Exams</strong><span class="tool-description">Simulate exam conditions and review performance by topic.</span><span class="tool-cost">10 credits <span aria-hidden="true">↗</span></span></button>
-                <button class="workspace-tool" type="button" data-open-tab="tutor-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H9l-5 2 1.5-5A8.5 8.5 0 1 1 21 11.5Z M8 11h.01M12 11h.01M16 11h.01"/></svg></span><strong>AI Tutor</strong><span class="tool-description">Explore difficult ideas with explanations and hints.</span><span class="tool-cost" id="dashboard-tutor-cost">Not yet enabled <span aria-hidden="true">↗</span></span></button>
-                <button class="workspace-tool" type="button" data-open-tab="analytics-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3v18h18M7 17v-4M12 17V8M17 17V4"/></svg></span><strong>Performance</strong><span class="tool-description">Track completed assessments and identify review priorities.</span><span class="tool-cost">Free <span aria-hidden="true">↗</span></span></button>
-          </div>
-        </div>
-      </section>
+      </dialog>
       <!-- Quiz Generator Tab -->
       <section id="quiz-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-quiz">
         <div id="setup-view" class="container">
-          <h1>Turn your notes into knowledge.</h1>
-          <p class="subtitle">Create personalized quizzes from your notes in seconds.</p>
+          <h1>Create a quiz</h1>
+          <p class="subtitle">Add your notes and choose how you want to practice.</p>
 
 
-          <label for="topic-input">Topic / Quiz Title</label>
+          <label for="topic-input">Quiz title</label>
           <input id="topic-input" type="text" placeholder="e.g., Periodic Functions & Graphs" />
 
           <div class="row-3col">
@@ -506,7 +505,8 @@ if (params.has("code") || params.has("error")) {
       </section>
       <section id="flashcards-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-flashcards">
         <div class="container">
-          <h1>AI Flashcards</h1>
+          <div id="fc-builder">
+          <div class="workspace-section-head"><h1>Flashcards</h1><button type="button" id="fc-resume" class="secondary-btn" hidden>Resume deck</button></div>
           <p class="subtitle">Turn class notes into active-recall study cards.</p>
           <label for="fc-title">Deck name</label>
           <input id="fc-title" type="text" maxlength="100" placeholder="e.g. Biology — Cell Structure">
@@ -517,9 +517,10 @@ if (params.has("code") || params.has("error")) {
           <button id="fc-copy-notes" type="button" class="secondary-btn">Use notes from Quiz Generator</button>
           <p id="fc-cost" class="credit-muted" aria-live="polite">Checking credit balance…</p>
           <button id="fc-generate" type="button">Generate flashcards</button>
+          </div>
           <p id="fc-status" role="status"></p>
           <section id="fc-study" hidden aria-labelledby="fc-study-title">
-            <h2 id="fc-study-title">Study deck</h2>
+            <div class="workspace-section-head"><h2 id="fc-study-title">Study deck</h2><button class="secondary-btn" type="button" id="fc-library">Back to decks</button></div>
             <p id="fc-progress" aria-live="polite"></p>
             <button id="fc-again" type="button" hidden>Study again</button>
             <div id="fc-round">
@@ -545,15 +546,15 @@ if (params.has("code") || params.has("error")) {
             <p id="fc-mastery" aria-live="polite"></p>
             <button id="fc-save" type="button" class="secondary-btn" hidden>Retry saving deck</button>
           </section>
-          <hr>
+          <div id="fc-library-list"><hr>
           <h3>Saved decks</h3>
           <button id="fc-reload" type="button" class="secondary-btn small-btn">Refresh saved decks</button>
-          <div id="fc-saved" aria-live="polite"></div>
+          <div id="fc-saved" aria-live="polite"></div></div>
         </div>
       </section>
       <section id="summary-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-summary">
         <div class="container">
-          <h1>AI Note Summarizer</h1>
+          <h1>Note Summarizer</h1>
           <p class="subtitle">Turn your class notes into an organized study guide.</p>
           <label for="sum-title">Study guide name</label>
           <input id="sum-title" type="text" maxlength="100" placeholder="e.g. Chemistry — Chemical Reactions">
@@ -750,6 +751,19 @@ if (params.has("code") || params.has("error")) {
       const sidebar = document.querySelector(".sidebar");
       const toggleSidebarBtn = document.getElementById("toggle-sidebar-btn");
 
+      const menu = document.getElementById("mobile-menu");
+      function setMenu(open) {
+        sidebar.classList.toggle("menu-open",open);
+        menu.setAttribute("aria-expanded",String(open));
+        menu.textContent=open?"Close":"Menu";
+      }
+      menu.onclick=()=>setMenu(!sidebar.classList.contains("menu-open"));
+      sidebar.addEventListener("keydown",event=>{
+        if(event.key==="Escape" && sidebar.classList.contains("menu-open")){setMenu(false);menu.focus();}
+      });
+      const credits = document.getElementById("credit-dialog");
+      document.getElementById("workspace-credit-link").onclick=()=>credits.showModal();
+      if(!window.estudiosoAccount())document.getElementById("welcome-signin").after(document.getElementById("account-status"));
       const reveal=document.getElementById("sample-reveal");
       reveal.onclick=()=>{
         const answer=document.getElementById("sample-solution");
@@ -770,10 +784,18 @@ if (params.has("code") || params.has("error")) {
           panel.classList.toggle("active", panel.id === tabId);
         });
       }
-      navButtons.forEach((btn) => btn.addEventListener("click", () => openTab(btn.dataset.tab)));
+      navButtons.forEach(btn=>btn.addEventListener("click",()=>{
+        openTab(btn.dataset.tab);
+        if (menu.offsetWidth && sidebar.classList.contains("menu-open")) { setMenu(false); menu.focus({preventScroll:true}); }
+        window.scrollTo({top:0,behavior:"instant"});
+      }));
       document.querySelectorAll("[data-open-tab]").forEach(btn=>btn.addEventListener("click",()=>{
         const target=Array.from(navButtons).find(n=>n.dataset.tab===btn.dataset.openTab);
-        if(target){target.click();target.focus({preventScroll:true});window.scrollTo({top:0,behavior:"instant"});}
+        if(target){
+          target.click();
+          const panel=document.getElementById(target.dataset.tab);
+          panel.tabIndex=-1;panel.focus({preventScroll:true});
+        }
       }));
       document.querySelector(".nav-list")?.addEventListener("keydown",event=>{
         const index=Array.from(navButtons).indexOf(event.target);
@@ -782,7 +804,7 @@ if (params.has("code") || params.has("error")) {
         if(["ArrowRight","ArrowDown"].includes(event.key))next=(index+1)%navButtons.length;
         else if(["ArrowLeft","ArrowUp"].includes(event.key))next=(index+navButtons.length-1)%navButtons.length;
         else if(event.key==="Home")next=0;else if(event.key==="End")next=navButtons.length-1;else return;
-        event.preventDefault();navButtons[next].click();navButtons[next].focus();
+        event.preventDefault();navButtons[next].click();if(menu.offsetWidth)setMenu(true);navButtons[next].focus();
       });
       document.getElementById("welcome-signin").onclick=()=>document.getElementById("account-login").click();
       const themeSelect=document.getElementById("theme-select");
@@ -1265,6 +1287,6 @@ if (params.has("code") || params.has("error")) {
       }
     })();
   </script>
-  <script src="app.js?v=round2" defer></script>
+  <script src="app.js?v=layout3" defer></script>
 </body>
 </html>
