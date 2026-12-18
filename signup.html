@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create an account — Knovi</title>
+  <link rel="stylesheet" href="style.css?v=10"><link rel="stylesheet" href="workspace.css?v=1"><link rel="stylesheet" href="account.css?v=2">
+  <script>try{const t=localStorage.getItem('estudioso.theme');if(['light','dark','system'].includes(t))document.documentElement.dataset.theme=t;}catch{}</script>
+</head>
+<body><main class="signup-shell">
+  <a class="info-brand" href="index.html"><span aria-hidden="true">K✦</span>Knovi</a>
+  <section class="signup-card" aria-labelledby="signup-title">
+    <h1 id="signup-title">Create your account</h1>
+    <form id="age-form">
+      <label for="age-years">How old are you?</label>
+      <input id="age-years" type="number" min="0" max="120" step="1" inputmode="numeric" required autocomplete="off">
+      <p class="info-note">We use your answer only to check signup eligibility. Enter your age in years.</p>
+      <button type="submit">Continue</button>
+    </form>
+    <section id="age-unavailable" hidden>
+      <p>Account creation is not available at this time.</p>
+      <p>For questions, <a href="information.html#support">contact support</a>.</p>
+    </section>
+    <form id="registration-form" hidden>
+      <p class="preview-signup-message info-note" id="signup-preview-note" hidden>Account creation is disabled in this test build while signup validation and policies are reviewed.</p>
+      <label for="signup-email">Email address</label>
+      <input id="signup-email" type="email" autocomplete="email" maxlength="254" required>
+      <label for="signup-password">Password</label>
+      <input id="signup-password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>
+      <p class="info-note">Use at least eight characters, including upper and lowercase letters, a number and a symbol.</p>
+      <label class="signup-consent"><input id="signup-terms" type="checkbox" required> <span>I have read the <a href="information.html#terms" target="_blank" rel="noopener">terms</a> and <a href="information.html#privacy" target="_blank" rel="noopener">privacy notice</a>.</span></label>
+      <button id="signup-submit" type="submit">Create account</button>
+    </form>
+    <form id="confirmation-form" hidden>
+      <label for="signup-code">Email verification code</label>
+      <input id="signup-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required>
+      <button type="submit">Verify email</button>
+      <button type="button" id="resend-code" class="secondary-btn">Resend code</button>
+    </form>
+    <p id="signup-status" role="status" aria-live="polite"></p>
+    <p id="signup-complete" hidden>Account verified. <a href="index.html">Return to Knovi and sign in.</a></p>
+  </section>
+  <p><a href="index.html">Already have an account? Sign in</a></p>
+</main><script src="signup.js" defer></script></body></html>
