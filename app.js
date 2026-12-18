@@ -19,8 +19,16 @@
 
   let creditStatus = null;
   let creditRequest = 0;
+  let creditLoading = false;
+  let creditCheckedAt = 0;
+  let creditMessage = "";
+  const utcResetLabel = value => new Date(value).toLocaleDateString(undefined, {timeZone:"UTC", month:"long", day:"numeric", year:"numeric"});
   function updateCreditPreview() {
     const globalCredit=$("workspace-credit"),tutorTile=$("dashboard-tutor-cost");
+    const accountPlan=$("account-plan-status");
+    if(accountPlan)accountPlan.textContent=creditStatus ? (creditStatus.tier === "unlimited" ? "Unlimited credits · account-assigned access" : creditStatus.tier[0].toUpperCase()+creditStatus.tier.slice(1)+" plan · "+creditStatus.remaining.toLocaleString()+" of "+creditStatus.allowance.toLocaleString()+" monthly credits remaining") : creditLoading ? "Checking your credit balance…" : "Balance unavailable.";
+    const accountDetail=$("account-plan-detail");
+    if(accountDetail)accountDetail.textContent=creditStatus ? (creditStatus.tier==="unlimited" ? "No monthly credit cap. Provider and hourly generation limits still apply." : "Allowance resets "+utcResetLabel(creditStatus.resetAt)+" (UTC).") : creditLoading ? "Retrieving the current account allowance." : creditMessage || "Refresh plan to check your current allowance.";
     const unlimited = creditStatus?.tier === "unlimited";
     if(globalCredit)globalCredit.textContent=unlimited ? "∞ credits" : creditStatus?creditStatus.remaining.toLocaleString()+" credits remaining":"Credits unavailable";
     if(tutorTile)tutorTile.textContent=creditStatus?.tutorAvailable?creditStatus.tutorCost+" credits per response":creditStatus?"Not yet enabled":"Availability unverified";
@@ -54,6 +62,8 @@
   updateCreditPreview();
 
   function renderCreditStatus(message, loading = false) {
+    creditLoading = loading;
+    creditMessage = creditStatus ? "" : message || "";
     const balance = $("credit-balance"), tier = $("credit-tier"), reset = $("credit-reset"), bar = $("credit-progress");
     if (!balance || !tier || !reset || !bar) return;
     if (creditStatus?.tier === "unlimited") {
@@ -64,7 +74,7 @@
     } else if (creditStatus) {
       balance.textContent = creditStatus.remaining.toLocaleString() + " / " + creditStatus.allowance.toLocaleString() + " credits remaining";
       tier.textContent = creditStatus.tier[0].toUpperCase() + creditStatus.tier.slice(1);
-      reset.textContent = "Resets " + new Date(creditStatus.resetAt).toLocaleDateString(undefined, {timeZone: "UTC", month: "long", day: "numeric", year: "numeric"}) + " (UTC)";
+      reset.textContent = "Resets " + utcResetLabel(creditStatus.resetAt) + " (UTC)";
       bar.max = creditStatus.allowance; bar.value = creditStatus.remaining; bar.hidden = false;
     } else {
       balance.textContent = loading ? "Checking balance…" : "Balance unavailable"; tier.textContent = loading ? "Loading" : "Not verified"; reset.textContent = message || "Refresh balance to retry."; bar.hidden = true;
@@ -91,10 +101,10 @@
 
   async function refreshCredits() {
     const request = ++creditRequest;
-    const button = $("credit-refresh");
+    const buttons = [$("credit-refresh"),$("account-plan-refresh")].filter(Boolean);
     const signIn = "Sign in again to check your balance.";
     creditStatus = null;
-    if (button) button.disabled = true;
+    for(const button of buttons)button.disabled=true;
     renderCreditStatus("Checking your balance…", true);
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -108,13 +118,14 @@
           if (response.status === 403) return renderCreditStatus("Credit access denied (403). Sign out and sign back in.");
           if (response.ok) {
             creditStatus = parseCredits(data?.credits);
+            if(creditStatus)creditCheckedAt=Date.now();
             return renderCreditStatus("Incomplete balance data. Refresh your balance.");
           }
           if (attempt || (response.status !== 429 && response.status < 500))
             return renderCreditStatus("Balance request failed (" + response.status + "). Try again shortly.");
         } catch (error) {
           if (request !== creditRequest) return;
-          if (!ownsStorage()) return renderCreditStatus(signIn);
+          if (!ownsStorage() || error.sessionChanged) return renderCreditStatus(signIn);
           if (error instanceof SyntaxError) return renderCreditStatus("Unexpected balance response. Reload Knovi.");
           if (error.identityStatus && error.identityStatus < 500 && error.identityStatus !== 429)
             return renderCreditStatus("Account verification failed (" + error.identityStatus + "). Sign in again.");
@@ -124,10 +135,16 @@
         await new Promise(resolve => setTimeout(resolve, 800));
       }
     } finally {
-      if (request === creditRequest && button) button.disabled = false;
+      if (request === creditRequest) {
+        for(const button of buttons)button.disabled=false;
+      }
     }
   }
   $("credit-refresh")?.addEventListener("click", refreshCredits);
+  $("account-plan-refresh")?.addEventListener("click", refreshCredits);
+  document.querySelector('[data-tab="account-tab"]')?.addEventListener("click",()=>{
+    if(ownsStorage()&&!creditLoading&&(!creditStatus||Date.now()-creditCheckedAt>=60000||Date.parse(creditStatus.resetAt)<=Date.now()))void refreshCredits();
+  });
 
   const setStatus = (message, kind) => {
     if (!els.status) return;
@@ -195,9 +212,22 @@
   }
   let pendingIdentity;
   async function signedAwsRequest(payload, service = "lambda", action = "") {
-    let session;
-    try { session = JSON.parse(sessionStorage.getItem("estudioso.session")); } catch {}
-    if (!session?.idToken || session.expires <= Date.now()) throw new Error("Sign in to Knovi before generating a quiz.");
+    const readSession = () => {
+      try { return JSON.parse(sessionStorage.getItem("estudioso.session")); } catch { return null; }
+    };
+    const isActiveSession = value => typeof value?.idToken === "string" && !!value.idToken &&
+      Number.isFinite(value.expires) && value.expires > Date.now() && ownsStorage();
+    const session = readSession();
+    if (!isActiveSession(session)) throw new Error("Sign in to Knovi before accessing study tools.");
+    // Keep the request bound to its original live session, including when the
+    // same account has signed in again. Never use or display an old response
+    // after the token is replaced, the session expires, or the account changes.
+    const assertSession = () => {
+      const current = readSession();
+      if (!isActiveSession(current) || current.idToken !== session.idToken ||
+          current.expires !== session.expires)
+        throw Object.assign(new Error("Your session changed. Sign in again."), {sessionChanged:true});
+    };
     const region = "us-east-2";
     const logins = {"cognito-idp.us-east-2.amazonaws.com/us-east-2_cdV52773x": session.idToken};
     async function identityCall(action, data) {
@@ -214,13 +244,14 @@
       pendingIdentity = entry;
       entry.promise = (async () => {
         const identity = await identityCall("GetId", {IdentityPoolId:"us-east-2:bfaeb922-43f1-40ac-a3d9-0eb7302c5595",Logins:logins});
+        assertSession();
         const result = await identityCall("GetCredentialsForIdentity",{IdentityId:identity.IdentityId,Logins:logins});
         return {identity, credentials:result.Credentials};
       })().finally(() => { if (pendingIdentity === entry) pendingIdentity = undefined; });
     }
     const {identity, credentials} = await pendingIdentity.promise;
     if (!credentials?.AccessKeyId || !credentials.SecretKey || !credentials.SessionToken) throw new Error("AWS credentials unavailable.");
-    if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
+    assertSession();
     const url = new URL(service === "dynamodb" ? "https://dynamodb.us-east-2.amazonaws.com/" : "https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
     const body = JSON.stringify(service === "dynamodb" ? payload(identity.IdentityId) : { ...payload, idToken: session.idToken });
     const enc = new TextEncoder();
@@ -242,11 +273,11 @@
     const signature = hex(await hmac(signingKey,stringToSign));
     delete headers.host;
     headers.authorization = "AWS4-HMAC-SHA256 Credential="+credentials.AccessKeyId+"/"+scope+", SignedHeaders="+signed+", Signature="+signature;
-    if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
+    assertSession();
     let response;
     try{response=await fetch(url,{method:"POST",headers,body,credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(service==="lambda" && payload.action!=="credit_status"?45000:15000)});}
     catch{throw new Error(service==="lambda"?"Connection interrupted. Generation and credit status may be uncertain. Refresh your balance before retrying.":"Cloud request interrupted. Refresh saved data before retrying.");}
-    if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
+    assertSession();
     return response;
   }
 
@@ -260,6 +291,44 @@
   const cloudKey = (id,item) => ({userId:{S:id},itemId:{S:item}});
   const cloudPut = (item,value) => db("PutItem", id => ({Item:{...cloudKey(id,item),data:{S:JSON.stringify(value)}}}));
   const cloudDelete = item => db("DeleteItem", id => ({Key:cloudKey(id,item)}));
+  // Export only the current account's study records. Each query uses the already
+  // authenticated identity and an explicit study-data prefix; never export credentials.
+  const exportPrefixes = ["quiz#", "flashcards#", "summary#", "exam#", "aiplan#", "result#", "plan#"];
+  const exportLocalBases = ["studyPlatform.savedQuizzes.v1", "noteToQuizPlanProgressV6"];
+  $("account-export")?.addEventListener("click", async () => {
+    const button=$("account-export"), status=$("account-export-status");
+    if (!ownsStorage() || button.disabled) return;
+    button.disabled=true; status.textContent="Collecting your saved study data…";
+    try {
+      const records=[];
+      for (const prefix of exportPrefixes) {
+        let cursor;
+        do {
+          if (!ownsStorage()) throw new Error("Session changed.");
+          const page=await db("Query",id=>({KeyConditionExpression:"userId = :u AND begins_with(itemId, :p)",ExpressionAttributeValues:{":u":{S:id},":p":{S:prefix}},ConsistentRead:true,...(cursor?{ExclusiveStartKey:cursor}:{})}));
+          for (const item of page.Items||[]) {
+            if (typeof item.itemId?.S!=="string" || !item.itemId.S.startsWith(prefix) || typeof item.data?.S!=="string") throw new Error("Invalid saved record.");
+            records.push({key:item.itemId.S,data:JSON.parse(item.data.S)});
+          }
+          cursor=page.LastEvaluatedKey;
+        } while (cursor && Object.keys(cursor).length);
+      }
+      if (!ownsStorage()) throw new Error("Session changed.");
+      const device={};
+      for (const base of exportLocalBases) {
+        const key=window.estudiosoStorageKey(base);
+        const value=key && localStorage.getItem(key);
+        if (value!==null && value!==false && value!==undefined) device[base]=JSON.parse(value);
+      }
+      const deviceDaily=localStorage.getItem(STORAGE_KEY+".daily.v1");
+      if(deviceDaily!==null)device.daily=JSON.parse(deviceDaily);
+      if (!ownsStorage()) throw new Error("Session changed.");
+      const file=new Blob([JSON.stringify({format:"knovi-study-export-v1",exportedAt:new Date().toISOString(),records,device},null,2)],{type:"application/json"});
+      const url=URL.createObjectURL(file), link=document.createElement("a");link.href=url;link.download="knovi-study-data-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      status.textContent="Study data export prepared ("+records.length+" saved cloud records).";
+    } catch (_) {status.textContent="Could not complete your export. No partial file was downloaded. Check your connection, sign in again and retry, or contact support.";}
+    finally {button.disabled=false;}
+  });
   let cloudQuizzes = [];
   let cloudReady = false;
   async function loadCloudQuizzes() {
