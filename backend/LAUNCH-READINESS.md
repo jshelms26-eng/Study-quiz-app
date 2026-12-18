@@ -30,6 +30,7 @@ The proposed prices are intentionally student-friendly. Before the responsible o
 
 ## Reproducible tests
 - `node tests/memberships.test.cjs` runs actual app credit-status and quiz guard code against dummy responses.
+- `node tests/session-isolation.test.cjs` runs the actual signed study-service request code with mock identity and study-service responses. It checks account/session changes, missing or expired sessions, concurrent identity lookup behavior, and rejection of old-session responses. It does not validate deployed IAM policies or backend authorization.
 - `node tests/export.test.cjs` runs the actual export handler against mocked records, including pagination and failure/session isolation.
 - `node tests/deletion-dry-run.test.cjs` checks a synthetic deletion workflow only.
 - `tests/mobile-preview.html` renders real public pages and static, script-free narrow workspace copies. It is a visual fixture, not a substitute for authenticated behavior testing. Exclude the test harness from the public release if desired.

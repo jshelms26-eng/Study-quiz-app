@@ -89,6 +89,11 @@ const {parse,refresh,requestQuiz,current,setCurrent}=context;
   responses.push(payload(balance("free",50,51)));await refresh();assert.equal(current(),null);
   responses.push(payload(null,401));await refresh();assert.equal(current(),null);
   assert.match(node("account-plan-detail").textContent,/Sign in again/);
+  const beforeSessionChange=requests.length;
+  responses.push(()=>{throw Object.assign(new Error("Session changed"),{sessionChanged:true});});
+  await refresh();assert.equal(current(),null);
+  assert.equal(requests.length,beforeSessionChange+1,"Do not retry a request after its session changes");
+  assert.match(node("account-plan-detail").textContent,/Sign in again/);
   responses.push(payload(null,503),payload(balance("free",50,20)));await refresh();assert.equal(current().remaining,20);
   owned=false;await refresh();assert.equal(current(),null);owned=true;
   // An older response arriving after a newer refresh can't overwrite it.

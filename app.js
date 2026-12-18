@@ -125,7 +125,7 @@
             return renderCreditStatus("Balance request failed (" + response.status + "). Try again shortly.");
         } catch (error) {
           if (request !== creditRequest) return;
-          if (!ownsStorage()) return renderCreditStatus(signIn);
+          if (!ownsStorage() || error.sessionChanged) return renderCreditStatus(signIn);
           if (error instanceof SyntaxError) return renderCreditStatus("Unexpected balance response. Reload Knovi.");
           if (error.identityStatus && error.identityStatus < 500 && error.identityStatus !== 429)
             return renderCreditStatus("Account verification failed (" + error.identityStatus + "). Sign in again.");
@@ -212,9 +212,22 @@
   }
   let pendingIdentity;
   async function signedAwsRequest(payload, service = "lambda", action = "") {
-    let session;
-    try { session = JSON.parse(sessionStorage.getItem("estudioso.session")); } catch {}
-    if (!session?.idToken || session.expires <= Date.now()) throw new Error("Sign in to Knovi before generating a quiz.");
+    const readSession = () => {
+      try { return JSON.parse(sessionStorage.getItem("estudioso.session")); } catch { return null; }
+    };
+    const isActiveSession = value => typeof value?.idToken === "string" && !!value.idToken &&
+      Number.isFinite(value.expires) && value.expires > Date.now() && ownsStorage();
+    const session = readSession();
+    if (!isActiveSession(session)) throw new Error("Sign in to Knovi before accessing study tools.");
+    // Keep the request bound to its original live session, including when the
+    // same account has signed in again. Never use or display an old response
+    // after the token is replaced, the session expires, or the account changes.
+    const assertSession = () => {
+      const current = readSession();
+      if (!isActiveSession(current) || current.idToken !== session.idToken ||
+          current.expires !== session.expires)
+        throw Object.assign(new Error("Your session changed. Sign in again."), {sessionChanged:true});
+    };
     const region = "us-east-2";
     const logins = {"cognito-idp.us-east-2.amazonaws.com/us-east-2_cdV52773x": session.idToken};
     async function identityCall(action, data) {
@@ -231,13 +244,14 @@
       pendingIdentity = entry;
       entry.promise = (async () => {
         const identity = await identityCall("GetId", {IdentityPoolId:"us-east-2:bfaeb922-43f1-40ac-a3d9-0eb7302c5595",Logins:logins});
+        assertSession();
         const result = await identityCall("GetCredentialsForIdentity",{IdentityId:identity.IdentityId,Logins:logins});
         return {identity, credentials:result.Credentials};
       })().finally(() => { if (pendingIdentity === entry) pendingIdentity = undefined; });
     }
     const {identity, credentials} = await pendingIdentity.promise;
     if (!credentials?.AccessKeyId || !credentials.SecretKey || !credentials.SessionToken) throw new Error("AWS credentials unavailable.");
-    if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
+    assertSession();
     const url = new URL(service === "dynamodb" ? "https://dynamodb.us-east-2.amazonaws.com/" : "https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
     const body = JSON.stringify(service === "dynamodb" ? payload(identity.IdentityId) : { ...payload, idToken: session.idToken });
     const enc = new TextEncoder();
@@ -259,11 +273,11 @@
     const signature = hex(await hmac(signingKey,stringToSign));
     delete headers.host;
     headers.authorization = "AWS4-HMAC-SHA256 Credential="+credentials.AccessKeyId+"/"+scope+", SignedHeaders="+signed+", Signature="+signature;
-    if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
+    assertSession();
     let response;
     try{response=await fetch(url,{method:"POST",headers,body,credentials:"omit",cache:"no-store",signal:AbortSignal.timeout(service==="lambda" && payload.action!=="credit_status"?45000:15000)});}
     catch{throw new Error(service==="lambda"?"Connection interrupted. Generation and credit status may be uncertain. Refresh your balance before retrying.":"Cloud request interrupted. Refresh saved data before retrying.");}
-    if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
+    assertSession();
     return response;
   }
 
