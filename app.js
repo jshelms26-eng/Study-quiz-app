@@ -18,6 +18,8 @@
   };
 
   let creditStatus = null;
+  // Feature presentation only; the credit API remains the authority for charged actions.
+  window.knoviVerifiedTier = () => ownsStorage() && creditStatus && Date.parse(creditStatus.resetAt) > Date.now() ? creditStatus.tier : null;
   let creditRequest = 0;
   function updateCreditPreview() {
     const globalCredit=$("workspace-credit"),tutorTile=$("dashboard-tutor-cost");
