@@ -1,0 +1,56 @@
+/* Winter 2026 — opt-in via a date-controlled attribute. All selectors are scoped. */
+.winter-greeting { display:none; }
+:root[data-season="winter"] {
+  --bg-canvas:#f0f6f7;
+  --sidebar-bg:#fbfdfd; --surface-elevated:#f0f6f7; --surface-hover:#e7f2f1;
+  --border:#d9e5e7; --border-strong:#8fb9b8;
+  --accent:#256d68; --accent-bright:#185d58; --accent-hover:#194d51;
+  --accent-gradient:linear-gradient(135deg,#286e69,#21506a); --accent-soft:#e2f2ef;
+  --winter-ink:#123d49; --winter-soft:#e3f0ef;
+}
+:root[data-season="winter"][data-theme="dark"] {
+  --bg-canvas:#101d26; --sidebar-bg:#172832; --surface:#1b2c37;
+  --surface-elevated:#243944; --surface-hover:#2a424b;
+  --border:#3b515d; --border-strong:#6b999b;
+  --accent:#78bab5; --accent-bright:#a1dad0; --accent-hover:#337b75;
+  --accent-gradient:linear-gradient(135deg,#2c746c,#23566c); --accent-soft:#28494a;
+  --winter-ink:#e3f6f2; --winter-soft:#28494a;
+}
+@media(prefers-color-scheme:dark){
+  :root[data-season="winter"]:not([data-theme]),:root[data-season="winter"][data-theme="system"]{
+    --bg-canvas:#101d26; --sidebar-bg:#172832; --surface:#1b2c37;
+    --surface-elevated:#243944; --surface-hover:#2a424b;
+    --border:#3b515d; --border-strong:#6b999b;
+    --accent:#78bab5; --accent-bright:#a1dad0; --accent-hover:#337b75;
+    --accent-gradient:linear-gradient(135deg,#2c746c,#23566c); --accent-soft:#28494a;
+    --winter-ink:#e3f6f2; --winter-soft:#28494a;
+  }
+}
+:root[data-season="winter"] body {
+  background-color:var(--bg-canvas);
+  background-image:radial-gradient(ellipse at 100% 0%,#9bd9df20,transparent 48%);
+}
+:root[data-season="winter"] .winter-greeting{
+  display:flex;align-items:center;gap:7px;color:var(--accent-bright);font-size:.78rem;font-weight:700;
+}
+:root[data-season="winter"] .winter-flake{font-size:1.15rem;line-height:1;color:var(--accent-bright)}
+:root[data-season="winter"] .knovi-intro .winter-greeting{margin:0 0 11px}
+:root[data-season="winter"] .knovi-demo,
+:root[data-season="winter"] .today-goal{
+  background:
+    radial-gradient(circle at 14px 25px,#fff8 0 1px,transparent 2px) 0 0/63px 77px,
+    radial-gradient(circle at 49px 12px,#d6fbf75c 0 1.5px,transparent 2.5px) 0 0/101px 109px,
+    radial-gradient(ellipse at 100% 0%,#398e8f,transparent 70%),
+    linear-gradient(145deg,#164856,#234660);
+}
+:root[data-season="winter"] .knovi-demo .sample-card{box-shadow:0 18px 50px #092d3b50}
+:root[data-season="winter"] .sidebar{border-top:3px solid transparent;border-image:linear-gradient(90deg,#27685e,#c6e6e9,#bd5b62,#27685e) 1}
+:root[data-season="winter"] .workspace-brand .brand-mark svg rect:first-child{fill:#256d68}
+:root[data-season="winter"] .today-goal button,:root[data-season="winter"] .today-goal select{color:#164856}
+:root[data-season="winter"] .today-goal progress::-webkit-progress-value{background:#c6eee6}
+:root[data-season="winter"] .today-goal progress::-moz-progress-bar{background:#c6eee6}
+:root[data-season="winter"] .workspace-topbar .winter-greeting{font-size:.7rem}
+:root[data-season="winter"] .workspace-topbar .winter-flake{font-size:.9rem}
+@media(max-width:480px){
+  :root[data-season="winter"] .workspace-topbar .winter-greeting{font-size:.66rem}
+}
