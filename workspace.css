@@ -355,3 +355,12 @@ progress{accent-color:var(--accent)!important}
  .workspace-topbar:has(#timer-link:not([hidden]))>div{display:none}
  .workspace-topbar #timer-link{margin-right:auto}
 }
+
+/* Separate destinations, grouped for scan-friendly navigation. */
+.nav-group-label{font-size:.68rem;font-weight:650;color:var(--muted);padding:10px 11px 3px;letter-spacing:.025em;line-height:1.4}
+.sidebar:not(.collapsed) .nav-btn{min-height:40px;padding-top:8px;padding-bottom:8px}
+.nav-list #nav-analytics{margin-top:0}
+.sidebar.collapsed .nav-group-label{font-size:0;padding:0;margin:7px 8px;border-top:1px solid var(--border)}
+@media(max-width:760px){
+ .sidebar .nav-group-label,.sidebar.collapsed .nav-group-label{grid-column:1/-1;padding:8px 4px 2px;margin:0;font-size:.68rem;border:0}
+}
