@@ -75,7 +75,7 @@ export function createBilling({stripe, repository, allowedSubjects, sandboxAccou
         if (op.tier!==tier) throw new Error("A different checkout is already open");
         if (op.sessionId) {
           const previous=testObject(await stripe.checkout.sessions.retrieve(op.sessionId));
-          if (previous.status==="open") return {url:hosted(previous.url,"checkout.stripe.com")};
+          if (previous.status==="open") return {sandbox:true,url:hosted(previous.url,"checkout.stripe.com")};
           throw new Error("Checkout already closed; refresh sandbox status");
         }
         const session=testObject(await stripe.checkout.sessions.create({
@@ -84,7 +84,7 @@ export function createBilling({stripe, repository, allowedSubjects, sandboxAccou
           managed_payments:{enabled:false},integration_identifier:"knovi_sandbox_qhzpmwue"
         },{idempotencyKey:"knovi-sandbox-checkout-"+op.id}));
         await tx.attachSession(op.id,session.id);
-        return {url:hosted(session.url,"checkout.stripe.com")};
+        return {sandbox:true,url:hosted(session.url,"checkout.stripe.com")};
       });
     },
     async portal(subject) {
@@ -94,7 +94,7 @@ export function createBilling({stripe, repository, allowedSubjects, sandboxAccou
       const session=testObject(await stripe.billingPortal.sessions.create({
         customer:row.customer,configuration:portalConfiguration,return_url:returnUrl
       }));
-      return {url:hosted(session.url,"billing.stripe.com")};
+      return {sandbox:true,url:hosted(session.url,"billing.stripe.com")};
     },
     async webhook(raw,signature,secret) {
       const event=testObject(stripe.webhooks.constructEvent(raw,signature,secret));
