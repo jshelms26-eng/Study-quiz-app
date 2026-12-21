@@ -45,7 +45,7 @@ test("checkout retry returns the original session and portal is scoped to the bo
 });
 test("webhook rejects invalid signature and refreshes current state on duplicate or late delivery",async()=>{
   let state=[sub("plus")];const events=new Map();
-  const stripe={webhooks:{constructEvent:(raw,sig)=>{if(sig!=="verified") throw Error("signature");return JSON.parse(raw);}},subscriptions:{list:async()=>({data:state,has_more:false})}};
+  const stripe={accounts:{retrieve:async()=>({id:"acct_expected"})},webhooks:{constructEvent:(raw,sig)=>{if(sig!=="verified") throw Error("signature");return JSON.parse(raw);}},subscriptions:{list:async()=>({data:state,has_more:false})}};
   const repository={subjectForCustomer:async()=> "authorized",withUserLock:async(s,fn)=>fn({read:async()=>({customer:"cus_test"}),recordEvent:async(id,value)=>{if(!events.has(id))events.set(id,value);}})};
   const billing=createBilling({stripe,repository,sandboxAccount:"acct_expected",allowedSubjects:new Set(["authorized"])});
   const event=(id,type)=>JSON.stringify({id,type,livemode:false,data:{object:{id:"sub_test",customer:"cus_test"}}});
