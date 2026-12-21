@@ -64,6 +64,7 @@ export function createBilling({stripe, repository, allowedSubjects, sandboxAccou
       // withUserLock must persist the pending checkout operation BEFORE any Stripe write.
       return repository.withUserLock(subject,async tx => {
         let row=await tx.read();
+        if(row?.blocked)throw Error("Test billing under review");
         if (!row?.customer) {
           const customer=testObject(await stripe.customers.create({}, {idempotencyKey:"knovi-sandbox-customer-"+subject}));
           await tx.bindCustomer(customer.id);
@@ -72,10 +73,12 @@ export function createBilling({stripe, repository, allowedSubjects, sandboxAccou
         const subscriptions=await stripe.subscriptions.list({customer:row.customer,status:"all",limit:100});
         if (subscriptions.has_more || subscriptions.data.some(s=>testObject(s).status!=="canceled" && s.status!=="incomplete_expired")) throw new Error("Manage the existing subscription in the billing portal");
         const op=await tx.reserveCheckout(tier);
+        if(!op.sessionId && Number.isFinite(op.createdAt) && Date.now()-op.createdAt>22*3600000)throw Error("Uncertain checkout requires reconciliation");
         if (op.tier!==tier) throw new Error("A different checkout is already open");
         if (op.sessionId) {
           const previous=testObject(await stripe.checkout.sessions.retrieve(op.sessionId));
           if (previous.status==="open") return {sandbox:true,url:hosted(previous.url,"checkout.stripe.com")};
+          await tx.clearCheckout(op.id);
           throw new Error("Checkout already closed; refresh sandbox status");
         }
         const session=testObject(await stripe.checkout.sessions.create({
@@ -98,18 +101,28 @@ export function createBilling({stripe, repository, allowedSubjects, sandboxAccou
     },
     async webhook(raw,signature,secret) {
       const event=testObject(stripe.webhooks.constructEvent(raw,signature,secret));
+      const acct=await stripe.accounts.retrieve();
+      if(acct.id!==sandboxAccount)throw Error("Wrong Stripe account");
       const types=new Set(["checkout.session.completed","checkout.session.async_payment_succeeded","checkout.session.async_payment_failed","checkout.session.expired","customer.subscription.created","customer.subscription.updated","customer.subscription.deleted","invoice.paid","invoice.payment_failed"]);
-      if (!types.has(event.type)) return {ignored:true};
-      const customer=event.data.object.customer;
+      const riskTypes=new Set(["charge.dispute.created","charge.refunded","radar.early_fraud_warning.created"]);
+      const risk=riskTypes.has(event.type);
+      if (!types.has(event.type) && !risk) return {ignored:true};
+      let customer=event.data.object.customer;
+      if(risk){
+        const chargeId=event.type==="charge.refunded"?event.data.object.id:event.data.object.charge;
+        if(typeof chargeId!=="string")throw Error("Missing risk charge");
+        const charge=testObject(await stripe.charges.retrieve(chargeId));
+        customer=charge.customer;
+      }
       if (typeof customer!=="string") throw new Error("Missing event customer");
       const subject=await repository.subjectForCustomer(customer);
-      if (!subject) return {ignored:true};
+      if (!subject || !allowedSubjects.has(subject)) return {ignored:true};
       return repository.withUserLock(subject,async tx=>{
         const row=await tx.read();
         if (row?.customer!==customer) throw new Error("Customer mismatch");
         // Refresh authoritative current state rather than treating an old event as latest.
-        const state=await current(row);
-        await tx.recordEvent(event.id,state,event.type,event.data.object.id);
+        const state=risk?{tier:"free",allowance:50}:await current(row);
+        await tx.recordEvent(event.id,state,event.type,event.data.object.id,risk);
         return {received:true};
       });
     }
