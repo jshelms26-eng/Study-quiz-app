@@ -1,0 +1,415 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Knovi sandbox-only billing; no production credit access. Disabled on initial deployment.",
+  "Parameters": {
+    "ArtifactBucket": {
+      "Type": "String"
+    },
+    "ArtifactKey": {
+      "Type": "String"
+    },
+    "SecretArn": {
+      "Type": "String",
+      "AllowedPattern": "arn:[^:]+:secretsmanager:us-east-2:[0-9]{12}:secret:knovi/billing-sandbox-.+"
+    },
+    "SandboxAccount": {
+      "Type": "String",
+      "AllowedPattern": "acct_[A-Za-z0-9]+"
+    },
+    "CognitoIssuer": {
+      "Type": "String",
+      "AllowedPattern": "https://cognito-idp\\.us-east-2\\.amazonaws\\.com/[^/]+"
+    },
+    "CognitoClientId": {
+      "Type": "String"
+    },
+    "CognitoAuthRoleArn": {
+      "Type": "String",
+      "AllowedPattern": "arn:[^:]+:iam::[0-9]{12}:role/.+"
+    },
+    "PreviewOrigin": {
+      "Type": "String",
+      "Default": "https://example.invalid",
+      "AllowedPattern": "https://[A-Za-z0-9.-]+"
+    },
+    "TestSubjects": {
+      "Type": "String",
+      "Default": ""
+    },
+    "Enabled": {
+      "Type": "String",
+      "Default": "false",
+      "AllowedValues": [
+        "false",
+        "true"
+      ]
+    }
+  },
+  "Resources": {
+    "SandboxTable": {
+      "Type": "AWS::DynamoDB::Table",
+      "Properties": {
+        "TableName": "knovi-billing-sandbox",
+        "BillingMode": "PAY_PER_REQUEST",
+        "AttributeDefinitions": [
+          {
+            "AttributeName": "pk",
+            "AttributeType": "S"
+          }
+        ],
+        "KeySchema": [
+          {
+            "AttributeName": "pk",
+            "KeyType": "HASH"
+          }
+        ],
+        "SSESpecification": {
+          "SSEEnabled": true
+        }
+      }
+    },
+    "ApiLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": "/aws/lambda/knovi-billing-sandbox-api",
+        "RetentionInDays": 14
+      }
+    },
+    "ApiRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "SandboxOnly",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:UpdateItem",
+                    "dynamodb:PutItem"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "SandboxTable",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "secretsmanager:GetSecretValue",
+                  "Resource": {
+                    "Ref": "SecretArn"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/knovi-billing-sandbox-api:*"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "ApiFunction": {
+      "Type": "AWS::Lambda::Function",
+      "DependsOn": "ApiLogs",
+      "Properties": {
+        "FunctionName": "knovi-billing-sandbox-api",
+        "Runtime": "nodejs26.x",
+        "Handler": "lambda.api",
+        "Role": {
+          "Fn::GetAtt": [
+            "ApiRole",
+            "Arn"
+          ]
+        },
+        "Code": {
+          "S3Bucket": {
+            "Ref": "ArtifactBucket"
+          },
+          "S3Key": {
+            "Ref": "ArtifactKey"
+          }
+        },
+        "Timeout": 30,
+        "MemorySize": 256,
+        "ReservedConcurrentExecutions": 2,
+        "Environment": {
+          "Variables": {
+            "KNOVI_SANDBOX_ENABLED": {
+              "Ref": "Enabled"
+            },
+            "KNOVI_SANDBOX_ACCOUNT": {
+              "Ref": "SandboxAccount"
+            },
+            "KNOVI_COGNITO_ISSUER": {
+              "Ref": "CognitoIssuer"
+            },
+            "KNOVI_COGNITO_CLIENT_ID": {
+              "Ref": "CognitoClientId"
+            },
+            "KNOVI_SANDBOX_ORIGIN": {
+              "Ref": "PreviewOrigin"
+            },
+            "KNOVI_SANDBOX_SUBJECTS": {
+              "Ref": "TestSubjects"
+            }
+          }
+        }
+      }
+    },
+    "ApiUrl": {
+      "Type": "AWS::Lambda::Url",
+      "Properties": {
+        "TargetFunctionArn": {
+          "Fn::GetAtt": [
+            "ApiFunction",
+            "Arn"
+          ]
+        },
+        "AuthType": "AWS_IAM",
+        "Cors": {
+          "AllowOrigins": [
+            {
+              "Ref": "PreviewOrigin"
+            }
+          ],
+          "AllowMethods": [
+            "POST"
+          ],
+          "AllowHeaders": [
+            "content-type",
+            "authorization",
+            "x-amz-date",
+            "x-amz-security-token",
+            "x-amz-content-sha256"
+          ],
+          "MaxAge": 300
+        }
+      }
+    },
+    "ApiInvokeUrl": {
+      "Type": "AWS::Lambda::Permission",
+      "DependsOn": "ApiUrl",
+      "Properties": {
+        "Action": "lambda:InvokeFunctionUrl",
+        "FunctionName": {
+          "Ref": "ApiFunction"
+        },
+        "Principal": {
+          "Ref": "CognitoAuthRoleArn"
+        },
+        "FunctionUrlAuthType": "AWS_IAM"
+      }
+    },
+    "ApiInvokeViaUrl": {
+      "Type": "AWS::Lambda::Permission",
+      "DependsOn": "ApiUrl",
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": {
+          "Ref": "ApiFunction"
+        },
+        "Principal": {
+          "Ref": "CognitoAuthRoleArn"
+        },
+        "InvokedViaFunctionUrl": true
+      }
+    },
+    "WebhookLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": "/aws/lambda/knovi-billing-sandbox-webhook",
+        "RetentionInDays": 14
+      }
+    },
+    "WebhookRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "SandboxOnly",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:UpdateItem",
+                    "dynamodb:PutItem"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "SandboxTable",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "secretsmanager:GetSecretValue",
+                  "Resource": {
+                    "Ref": "SecretArn"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/knovi-billing-sandbox-webhook:*"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "WebhookFunction": {
+      "Type": "AWS::Lambda::Function",
+      "DependsOn": "WebhookLogs",
+      "Properties": {
+        "FunctionName": "knovi-billing-sandbox-webhook",
+        "Runtime": "nodejs26.x",
+        "Handler": "lambda.webhook",
+        "Role": {
+          "Fn::GetAtt": [
+            "WebhookRole",
+            "Arn"
+          ]
+        },
+        "Code": {
+          "S3Bucket": {
+            "Ref": "ArtifactBucket"
+          },
+          "S3Key": {
+            "Ref": "ArtifactKey"
+          }
+        },
+        "Timeout": 30,
+        "MemorySize": 256,
+        "ReservedConcurrentExecutions": 2,
+        "Environment": {
+          "Variables": {
+            "KNOVI_SANDBOX_ENABLED": {
+              "Ref": "Enabled"
+            },
+            "KNOVI_SANDBOX_ACCOUNT": {
+              "Ref": "SandboxAccount"
+            },
+            "KNOVI_COGNITO_ISSUER": {
+              "Ref": "CognitoIssuer"
+            },
+            "KNOVI_COGNITO_CLIENT_ID": {
+              "Ref": "CognitoClientId"
+            },
+            "KNOVI_SANDBOX_ORIGIN": {
+              "Ref": "PreviewOrigin"
+            },
+            "KNOVI_SANDBOX_SUBJECTS": {
+              "Ref": "TestSubjects"
+            }
+          }
+        }
+      }
+    },
+    "WebhookUrl": {
+      "Type": "AWS::Lambda::Url",
+      "Properties": {
+        "TargetFunctionArn": {
+          "Fn::GetAtt": [
+            "WebhookFunction",
+            "Arn"
+          ]
+        },
+        "AuthType": "NONE"
+      }
+    },
+    "WebhookInvokeUrl": {
+      "Type": "AWS::Lambda::Permission",
+      "DependsOn": "WebhookUrl",
+      "Properties": {
+        "Action": "lambda:InvokeFunctionUrl",
+        "FunctionName": {
+          "Ref": "WebhookFunction"
+        },
+        "Principal": "*",
+        "FunctionUrlAuthType": "NONE"
+      }
+    },
+    "WebhookInvokeViaUrl": {
+      "Type": "AWS::Lambda::Permission",
+      "DependsOn": "WebhookUrl",
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": {
+          "Ref": "WebhookFunction"
+        },
+        "Principal": "*",
+        "InvokedViaFunctionUrl": true
+      }
+    }
+  },
+  "Outputs": {
+    "ApiUrl": {
+      "Value": {
+        "Fn::GetAtt": [
+          "ApiUrl",
+          "FunctionUrl"
+        ]
+      }
+    },
+    "WebhookUrl": {
+      "Value": {
+        "Fn::GetAtt": [
+          "WebhookUrl",
+          "FunctionUrl"
+        ]
+      }
+    },
+    "BillingEnabled": {
+      "Value": {
+        "Ref": "Enabled"
+      }
+    }
+  }
+}
