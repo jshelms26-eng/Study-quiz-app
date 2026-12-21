@@ -206,7 +206,8 @@
     const quiz = field.id === "notes-input", plan = field.id === "plan-notes-input";
     const el = tag => document.createElement(tag);
     const zone = quiz ? document.getElementById("drop-zone") : plan ? document.getElementById("plan-drop-zone") : el("div");
-    if (!quiz && !plan) field.before(zone);
+    // Keep the picker outside the textarea label: nested labels can forward unrelated clicks.
+    if (!quiz && !plan) (field.closest("label") || field).before(zone);
     zone.classList.add("drop-zone","note-import");
     const label = zone.querySelector("label") || el("label");
     const input = zone.querySelector("input") || el("input");
@@ -217,7 +218,7 @@
     input.multiple = true;
     input.accept = ".pdf,.txt,.md,.csv,application/pdf";
     label.htmlFor = input.id;
-    label.textContent = "Drop files here or browse";
+    label.textContent = "Drop files here or choose files";
     hint.className = "credit-muted";
     hint.textContent = "PDF, TXT, MD or CSV · 5 files max · 10 MB each";
     status.classList.remove("hidden");
