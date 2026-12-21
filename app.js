@@ -194,7 +194,11 @@
     window.knoviNotes?.($(id));
   }
   let pendingIdentity;
+  // Set only on the isolated sandbox preview after its IAM endpoint is verified.
+  const SANDBOX_BILLING_URL = null;
   async function signedAwsRequest(payload, service = "lambda", action = "") {
+    const sandboxRequest=service==="lambda" && typeof payload?.action==="string" && payload.action.startsWith("billing_sandbox_");
+    if(sandboxRequest && !SANDBOX_BILLING_URL) throw new Error("Sandbox billing is not deployed.");
     let session;
     try { session = JSON.parse(sessionStorage.getItem("estudioso.session")); } catch {}
     if (!session?.idToken || session.expires <= Date.now()) throw new Error("Sign in to Knovi before generating a quiz.");
@@ -221,7 +225,7 @@
     const {identity, credentials} = await pendingIdentity.promise;
     if (!credentials?.AccessKeyId || !credentials.SecretKey || !credentials.SessionToken) throw new Error("AWS credentials unavailable.");
     if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
-    const url = new URL(service === "dynamodb" ? "https://dynamodb.us-east-2.amazonaws.com/" : "https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
+    const url = new URL(sandboxRequest ? SANDBOX_BILLING_URL : service === "dynamodb" ? "https://dynamodb.us-east-2.amazonaws.com/" : "https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
     const body = JSON.stringify(service === "dynamodb" ? payload(identity.IdentityId) : { ...payload, idToken: session.idToken });
     const enc = new TextEncoder();
     const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,"0")).join("");
