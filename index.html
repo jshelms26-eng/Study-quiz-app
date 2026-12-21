@@ -321,7 +321,7 @@ if (params.has("code") || params.has("error")) {
             <progress id="credit-progress" max="1" value="0" hidden aria-label="Remaining monthly credits"></progress>
             <p class="credit-muted" id="credit-reset">Sign in to check your credit balance.</p>
             <button type="button" id="credit-refresh" class="secondary-btn small-btn">Refresh balance</button>
-            <details><summary>Plans and feature pricing</summary><div class="credit-plans"><span>Free <strong>50</strong></span><span>Plus <strong>500</strong></span><span>Pro <strong>2,000</strong></span></div>
+            <details><summary>Plans and feature pricing</summary><div class="credit-plans" id="billing-panel"><span>Free <strong>50 credits</strong><small>$0/month</small></span><span>Plus <strong>500 credits</strong><small>$2.99/month</small><button type="button" class="secondary-btn small-btn" data-billing="plus" disabled>Choose Plus</button></span><span>Pro <strong>2,000 credits</strong><small>$5.99/month</small><button type="button" class="secondary-btn small-btn" data-billing="pro" disabled>Choose Pro</button></span><button type="button" class="secondary-btn small-btn" data-billing="portal" disabled>Manage membership</button><p class="credit-muted" id="billing-status" role="status">Membership checkout is not available yet.</p></div>
             <p class="credit-muted">Monthly plan allowances · Resets on the first of each month (UTC).</p>
             
               <dl class="credit-prices"><dt>5-question quiz</dt><dd>2</dd><dt>8-question quiz</dt><dd>4</dd><dt>10-question quiz</dt><dd>5</dd><dt>20-question quiz</dt><dd>8</dd><dt>Flashcards (10–20 cards)</dt><dd>4</dd><dt>Note summary</dt><dd>4</dd><dt>Basic study plan</dt><dd>Free</dd><dt>AI study plan</dt><dd>6</dd><dt>AI tutor message (when enabled)</dt><dd>2</dd><dt>Practice exam</dt><dd>10</dd><dt>Saved quiz retakes</dt><dd>Free</dd></dl>
@@ -1288,5 +1288,6 @@ if (params.has("code") || params.has("error")) {
     })();
   </script>
   <script src="app.js?v=layout3" defer></script>
+  <script src="billing-ui.js?v=1" defer></script>
 </body>
 </html>
