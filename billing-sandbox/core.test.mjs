@@ -27,3 +27,34 @@ test("wrong account blocks checkout",async()=>{
   const billing=createBilling({stripe:{accounts:{retrieve:async()=>({id:"acct_other"})}},repository:{},sandboxAccount:"acct_expected",allowedSubjects:new Set(["authorized"])});
   await assert.rejects(billing.checkout("authorized","pro"),/Wrong Stripe account/);
 });
+test("checkout retry returns the original session and portal is scoped to the bound customer",async()=>{
+  let row={customer:"cus_test"}, op, created=0, portalCount=0;
+  const session={id:"cs_test_demo",livemode:false,status:"open",url:"https://checkout.stripe.com/c/pay/cs_test_demo"};
+  const stripe={accounts:{retrieve:async()=>({id:"acct_expected"})},subscriptions:{list:async()=>({data:[],has_more:false})},
+    checkout:{sessions:{create:async(p,opts)=>{assert.equal(p.customer,"cus_test");assert.equal(p.line_items[0].price,plans.plus.price);assert.equal(opts.idempotencyKey,"knovi-sandbox-checkout-operation");created++;return session;},retrieve:async id=>{assert.equal(id,session.id);return session;}}},
+    billingPortal:{sessions:{create:async p=>{assert.equal(p.customer,"cus_test");portalCount++;return {livemode:false,url:"https://billing.stripe.com/p/session/test"};}}}};
+  const tx={read:async()=>row,reserveCheckout:async tier=>op??=( {id:"operation",tier}),attachSession:async(id,sessionId)=>{assert.equal(id,op.id);op.sessionId=sessionId;}};
+  const repository={read:async()=>row,withUserLock:async (subject,fn)=>{assert.equal(subject,"authorized");return fn(tx);}};
+  const billing=createBilling({stripe,repository,sandboxAccount:"acct_expected",allowedSubjects:new Set(["authorized"])});
+  assert.deepEqual(await billing.checkout("authorized","plus"),{sandbox:true,url:session.url});
+  assert.deepEqual(await billing.checkout("authorized","plus"),{sandbox:true,url:session.url});
+  assert.equal(created,1);
+  await assert.rejects(billing.checkout("authorized","pro"),/different checkout/);
+  assert.equal((await billing.portal("authorized")).sandbox,true);
+  assert.equal(portalCount,1);
+});
+test("webhook rejects invalid signature and refreshes current state on duplicate or late delivery",async()=>{
+  let state=[sub("plus")];const events=new Map();
+  const stripe={webhooks:{constructEvent:(raw,sig)=>{if(sig!=="verified") throw Error("signature");return JSON.parse(raw);}},subscriptions:{list:async()=>({data:state,has_more:false})}};
+  const repository={subjectForCustomer:async()=> "authorized",withUserLock:async(s,fn)=>fn({read:async()=>({customer:"cus_test"}),recordEvent:async(id,value)=>{if(!events.has(id))events.set(id,value);}})};
+  const billing=createBilling({stripe,repository,sandboxAccount:"acct_expected",allowedSubjects:new Set(["authorized"])});
+  const event=(id,type)=>JSON.stringify({id,type,livemode:false,data:{object:{id:"sub_test",customer:"cus_test"}}});
+  await assert.rejects(billing.webhook(event("e1","invoice.paid"),"invalid","secret"),/signature/);
+  await billing.webhook(event("e1","invoice.paid"),"verified","secret");
+  await billing.webhook(event("e1","invoice.paid"),"verified","secret");
+  assert.equal(events.size,1);assert.equal(events.get("e1").tier,"plus");
+  state=[sub("plus","canceled")];
+  await billing.webhook(event("e2","customer.subscription.deleted"),"verified","secret");
+  await billing.webhook(event("e3","invoice.paid"),"verified","secret");
+  assert.equal(events.get("e3").tier,"free");
+});
