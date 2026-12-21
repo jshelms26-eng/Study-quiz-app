@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {QUESTIONS,COURSES,WRITING} from './bank.mjs';
+import {DIAGRAMS} from './diagrams.mjs';
+import {review,record,priority,scenes,calendarICS,monthDays,parsePack} from './engine.mjs';
+test('original AP bank and written prompts consistent',()=>{assert.equal(COURSES.length,7);assert.equal(QUESTIONS.length,56);assert.equal(new Set(QUESTIONS.map(q=>q.id)).size,56);for(const q of QUESTIONS){assert.equal(new Set(q.choices).size,4);assert(q.choices.includes(q.answer));assert(q.explain)}for(const c of COURSES)assert.equal(WRITING[c].length,2)});
+test('diagram markers resolve all questions',()=>{assert.equal(DIAGRAMS.length,6);for(const d of DIAGRAMS)for(const [i,p,e] of d.questions){assert(d.spots[i]);assert(p&&e)}});
+test('spacing and weak topics',()=>{let c=review({interval:4},'good','2026-12-21');assert.equal(c.due,'2026-12-29');assert.equal(review(c,'again','2026-12-21').due,'2026-12-21');let a=record({},'a',false);a=record(a,'b',true);assert.equal(priority([{id:'b'},{id:'a'}],a)[0].id,'a')});
+test('calendar handles leap days and ICS escapes',()=>{assert(monthDays(2028,1).includes('2028-02-29'));let x=calendarICS([{id:'id',title:'A,B;C',kind:'Exam',date:'2028-02-29'}]);assert(x.includes('DTEND;VALUE=DATE:20280301'));assert(x.includes('SUMMARY:A\\,B\\;C'))});
+test('note scenes preserve source wording and sharing validates',()=>{let x=scenes('Mitochondria produce ATP. Photosynthesis stores energy.');assert.equal(x.length,2);assert.equal(x[0].body,'Mitochondria produce ATP.');assert.throws(()=>parsePack('{"format":"bad"}'));assert.deepEqual(parsePack('{"format":"knovi-study-pack-v1","cards":[{"front":"Q","back":"A","id":"private"}]}'),[{front:'Q',back:'A'}])});
