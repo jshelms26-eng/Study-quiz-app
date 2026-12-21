@@ -155,7 +155,7 @@
   <link rel="stylesheet" href="workspace.css?v=uploadfix1" />
   <link rel="stylesheet" href="sat-prep/style.css?v=1" />
   <link rel="stylesheet" href="scioly/style.css?v=1" />
-  <link rel="stylesheet" href="academy/style.css?v=1" />
+  <link rel="stylesheet" href="academy/style.css?v=lesson3" />
   <link rel="stylesheet" href="winter-theme.css?v=20261221" />
 </head>
 <body>
@@ -324,7 +324,7 @@ if (params.has("code") || params.has("error")) {
                 <button class="workspace-tool" type="button" data-open-tab="academy-calendar-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v15H4z M8 3v6M16 3v6M4 11h16M8 15h2m4 0h2"/></svg></span><strong>Academic Calendar</strong><span class="tool-cost">Organize exams, assignments and study dates.</span></button>
                 <button class="workspace-tool" type="button" data-open-tab="academy-diagrams-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18H5z M8 15l4-7 4 7z M12 15v3"/></svg></span><strong>Diagram Quizzes</strong><span class="tool-cost">Identify structures using interactive diagrams.</span></button>
                 <button class="workspace-tool" type="button" data-open-tab="academy-sheet-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5z M14 3v5h5M8 12h8M8 16h8"/></svg></span><strong>Reference Sheets</strong><span class="tool-cost">Build a concise review sheet from your notes.</span></button>
-                <button class="workspace-tool" type="button" data-open-tab="academy-video-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3z M10 9l5 3-5 3z"/></svg></span><strong>Animated Lessons</strong><span class="tool-cost">Convert notes into captioned animated lessons.</span></button>
+                <button class="workspace-tool" type="button" data-open-tab="academy-video-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3z M10 9l5 3-5 3z"/></svg></span><strong>Animated Lessons</strong><span class="tool-cost">Pro · Concept explanations and animated examples.</span></button>
                 <button class="workspace-tool" type="button" data-open-tab="academy-packs-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16v13H4z M3 3h18v4H3z M9 11h6M12 11v6"/></svg></span><strong>Study Packs</strong><span class="tool-cost">Share and import flashcard packs.</span></button>
                 <button class="workspace-tool" type="button" data-open-tab="sat-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m2 10 10-5 10 5-10 5-10-5Zm4 2v6c4 3 8 3 12 0v-6m4-2v7"/></svg></span><strong>SAT / PSAT Prep</strong><span class="tool-cost">Practice questions and timed diagnostics.</span></button>
                 <button class="workspace-tool" type="button" data-open-tab="scioly-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3h6m-5 0v7l-5 7a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-7V3M7 14h10m-6 3h.01m3-2h.01"/></svg></span><strong>Science Olympiad</strong><span class="tool-cost">Division B and C event practice.</span></button>
@@ -354,7 +354,7 @@ if (params.has("code") || params.has("error")) {
             <p class="credit-muted" id="credit-reset">Sign in to check your credit balance.</p>
             <button type="button" id="credit-refresh" class="secondary-btn small-btn">Refresh balance</button>
             <details><summary>Plans and feature pricing</summary><div class="credit-plans"><span>Free <strong>50</strong></span><span>Plus <strong>500</strong></span><span>Pro <strong>2,000</strong></span></div>
-            <p class="credit-muted">Monthly plan allowances · Resets on the first of each month (UTC).</p>
+            <p class="credit-muted">Monthly plan allowances · Resets on the first of each month (UTC).</p><div class="credit-muted"><p><strong>Free:</strong> core study tools, SAT/PSAT drills, Science Olympiad study mode, AP and diagram samples, academic calendar.</p><p><strong>Plus:</strong> full AP and diagram libraries, timed SAT/PSAT modules and Science Olympiad practice, reference sheets, study packs, extended adaptive sessions.</p><p><strong>Pro:</strong> everything in Plus, full SAT/PSAT practice tests and AI animated lessons (credit limits apply).</p></div>
             
               <dl class="credit-prices"><dt>5-question quiz</dt><dd>2</dd><dt>8-question quiz</dt><dd>4</dd><dt>10-question quiz</dt><dd>5</dd><dt>20-question quiz</dt><dd>8</dd><dt>Flashcards (10–20 cards)</dt><dd>4</dd><dt>Note summary</dt><dd>4</dd><dt>Basic study plan</dt><dd>Free</dd><dt>AI study plan</dt><dd>6</dd><dt>AI tutor message (when enabled)</dt><dd>2</dd><dt>Practice exam</dt><dd>10</dd><dt>Saved quiz retakes</dt><dd>Free</dd></dl>
             </details>
@@ -1349,10 +1349,10 @@ if (params.has("code") || params.has("error")) {
       }
     })();
   </script>
-  <script src="app.js?v=academy1" defer></script>
+  <script src="app.js?v=lesson3" defer></script>
   <script src="practice-bank.js?v=1" defer></script>
-  <script type="module" src="sat-prep/ui.mjs?v=1"></script>
-  <script type="module" src="scioly/ui.mjs?v=1"></script>
-  <script type="module" src="academy/ui.mjs?v=sidebar2"></script>
+  <script type="module" src="sat-prep/ui.mjs?v=tier2"></script>
+  <script type="module" src="scioly/ui.mjs?v=tier2"></script>
+  <script type="module" src="academy/ui.mjs?v=lesson3"></script>
 </body>
 </html>

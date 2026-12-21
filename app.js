@@ -95,38 +95,39 @@
     const request = ++creditRequest;
     const button = $("credit-refresh");
     const signIn = "Sign in again to check your balance.";
-    creditStatus = null;
+    if (!window.knoviVerifiedTier()) creditStatus=null;
+    const fail=message=>{creditStatus=null;renderCreditStatus(message);};
     if (button) button.disabled = true;
     renderCreditStatus("Checking your balance…", true);
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
         if (request !== creditRequest) return;
-        if (!ownsStorage()) return renderCreditStatus(signIn);
+        if (!ownsStorage()) return fail(signIn);
         try {
           const response = await signedQuizRequest({action:"credit_status"});
           const data = response.ok ? await response.json() : null;
           if (request !== creditRequest) return;
-          if (!ownsStorage() || response.status === 401) return renderCreditStatus(signIn);
-          if (response.status === 403) return renderCreditStatus("Credit access denied (403). Sign out and sign back in.");
+          if (!ownsStorage() || response.status === 401) return fail(signIn);
+          if (response.status === 403) return fail("Credit access denied (403). Sign out and sign back in.");
           if (response.ok) {
             creditStatus = parseCredits(data?.credits);
             return renderCreditStatus("Incomplete balance data. Refresh your balance.");
           }
           if (attempt || (response.status !== 429 && response.status < 500))
-            return renderCreditStatus("Balance request failed (" + response.status + "). Try again shortly.");
+            return fail("Balance request failed (" + response.status + "). Try again shortly.");
         } catch (error) {
           if (request !== creditRequest) return;
-          if (!ownsStorage()) return renderCreditStatus(signIn);
-          if (error instanceof SyntaxError) return renderCreditStatus("Unexpected balance response. Reload Knovi.");
+          if (!ownsStorage()) return fail(signIn);
+          if (error instanceof SyntaxError) return fail("Unexpected balance response. Reload Knovi.");
           if (error.identityStatus && error.identityStatus < 500 && error.identityStatus !== 429)
-            return renderCreditStatus("Account verification failed (" + error.identityStatus + "). Sign in again.");
-          if (attempt) return renderCreditStatus("Couldn’t reach the credit service. Check your connection and refresh.");
+            return fail("Account verification failed (" + error.identityStatus + "). Sign in again.");
+          if (attempt) return fail("Couldn’t reach the credit service. Check your connection and refresh.");
         }
         // Only retry the read-only status action. Generation can spend credits.
         await new Promise(resolve => setTimeout(resolve, 800));
       }
     } finally {
-      if (request === creditRequest && button) button.disabled = false;
+      if (request === creditRequest) {if(button) button.disabled=false;window.dispatchEvent(new Event("knovi-credit-updated"));}
     }
   }
   $("credit-refresh")?.addEventListener("click", refreshCredits);
@@ -855,6 +856,30 @@
       try{await saveGuide();sumStatus("Study guide generated and saved.");}catch{sumStatus("Guide generated, but cloud save failed. Retry saving without spending more credits.");}
     }catch(error){sumStatus(error.message||"Unable to generate study guide.");}
     finally{guideBusy=false;$("sum-generate").disabled=false;if(ownsStorage())void refreshCredits();}
+  };
+
+  // Animated Lessons uses one existing metered tutor request, with the same safety policy.
+  window.knoviLessonQuote = () => {
+    if (!window.knoviVerifiedTier()) return "Membership unavailable. Refresh your balance on Overview.";
+    if (!creditStatus.tutorAvailable) return "AI lesson generation unavailable.";
+    return creditStatus.tier === "unlimited" ? "Unlimited credits · Provider limits apply" :
+      creditStatus.tutorCost + " credits per lesson · " + creditStatus.remaining + " remaining";
+  };
+  let lessonBusy=false;
+  window.knoviRequestLesson = async (notes,question) => {
+    if(lessonBusy)throw new Error("A lesson is already being generated.");
+    if(!ownsStorage()||!["pro","unlimited"].includes(window.knoviVerifiedTier()))throw new Error("A verified Pro membership is required.");
+    if(typeof notes!=="string"||notes.trim().length<80||notes.length>12000)throw new Error("Add 80–12,000 characters of study notes. Select a shorter topic from larger PDFs.");
+    if(!creditStatus.tutorAvailable||!creditStatus.tutorCost)throw new Error("AI lesson generation is unavailable.");
+    if(creditStatus.remaining<creditStatus.tutorCost)throw new Error("Not enough credits for a lesson.");
+    lessonBusy=true;
+    try {
+      const response=await signedQuizRequest({action:"tutor",question,notes,mode:"explain",history:[],requestId:crypto.randomUUID()});
+      const result=await response.json();
+      if(!response.ok)throw new Error(typeof result?.error==="string"?result.error:"Lesson service unavailable.");
+      if(!ownsStorage()||!["pro","unlimited"].includes(window.knoviVerifiedTier()))throw new Error("Membership or session changed.");
+      return result.answer;
+    } finally {lessonBusy=false;if(ownsStorage())setTimeout(()=>void refreshCredits(),0);}
   };
 
   // Tutor history is intentionally held in memory only; no automatic cloud storage.
