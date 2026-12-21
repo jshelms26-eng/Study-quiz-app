@@ -152,6 +152,7 @@
 .ap-task small{display:block}
 </style>
   <link rel="stylesheet" href="workspace.css?v=3" />
+  <link rel="stylesheet" href="sat-prep/style.css?v=1" />
 </head>
 <body>
   <div class="app-shell">
@@ -170,6 +171,7 @@
         <button id="nav-summary" class="nav-btn" type="button" data-tab="summary-tab" role="tab" aria-selected="false" aria-controls="summary-tab" tabindex="-1" title="Note Summarizer"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h9l5 5v13H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M14 3v6h6M8 13h8M8 17h6"/></svg><span class="nav-label">Note Summarizer</span></button>
         <button id="nav-tutor" class="nav-btn" type="button" data-tab="tutor-tab" role="tab" aria-selected="false" aria-controls="tutor-tab" tabindex="-1" title="AI Tutor"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H9l-5 2 1.5-5A8.5 8.5 0 1 1 21 11.5Z M8 11h.01M12 11h.01M16 11h.01"/></svg><span class="nav-label">AI Tutor</span></button>
         <button id="nav-exam" class="nav-btn" type="button" data-tab="exam-tab" role="tab" aria-selected="false" aria-controls="exam-tab" tabindex="-1" title="Practice Exams"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="13" r="8"/><path d="M12 9v5l3 2M9 2h6M12 2v3M19 5l2 2"/></svg><span class="nav-label">Practice Exams</span></button>
+        <button id="nav-sat" class="nav-btn" type="button" data-tab="sat-tab" role="tab" aria-selected="false" aria-controls="sat-tab" tabindex="-1" title="SAT / PSAT Prep"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m2 10 10-5 10 5-10 5-10-5Zm4 2v6c4 3 8 3 12 0v-6m4-2v7"/></svg><span class="nav-label">SAT / PSAT Prep</span></button>
         <button id="nav-analytics" class="nav-btn" type="button" data-tab="analytics-tab" role="tab" aria-selected="false" aria-controls="analytics-tab" tabindex="-1" title="Performance"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3v18h18M7 17v-4M12 17V8M17 17V4"/></svg><span class="nav-label">Performance</span></button>
       </nav>
 
@@ -675,6 +677,7 @@ if (params.has("code") || params.has("error")) {
           <p class="credit-muted">Practice only. AI-generated questions can contain errors. Exam attempts and scores are held in this page session; the question set is saved separately. Leaving or reloading the page ends the attempt.</p>
         </div>
       </section>
+      <section id="sat-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-sat"><div id="sat-prep-root"></div></section>
       <section id="analytics-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-analytics">
         <div class="container">
           <h1>Performance Analytics</h1>
@@ -1288,5 +1291,6 @@ if (params.has("code") || params.has("error")) {
     })();
   </script>
   <script src="app.js?v=layout3" defer></script>
+  <script type="module" src="sat-prep/ui.mjs?v=1"></script>
 </body>
 </html>
