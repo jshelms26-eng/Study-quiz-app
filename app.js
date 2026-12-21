@@ -194,7 +194,11 @@
     window.knoviNotes?.($(id));
   }
   let pendingIdentity;
+  // Set only on the isolated sandbox preview after its IAM endpoint is verified.
+  const SANDBOX_BILLING_URL = null;
   async function signedAwsRequest(payload, service = "lambda", action = "") {
+    const sandboxRequest=service==="lambda" && typeof payload?.action==="string" && payload.action.startsWith("billing_sandbox_");
+    if(sandboxRequest && !SANDBOX_BILLING_URL) throw new Error("Sandbox billing is not deployed.");
     let session;
     try { session = JSON.parse(sessionStorage.getItem("estudioso.session")); } catch {}
     if (!session?.idToken || session.expires <= Date.now()) throw new Error("Sign in to Knovi before generating a quiz.");
@@ -221,7 +225,7 @@
     const {identity, credentials} = await pendingIdentity.promise;
     if (!credentials?.AccessKeyId || !credentials.SecretKey || !credentials.SessionToken) throw new Error("AWS credentials unavailable.");
     if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
-    const url = new URL(service === "dynamodb" ? "https://dynamodb.us-east-2.amazonaws.com/" : "https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
+    const url = new URL(sandboxRequest ? SANDBOX_BILLING_URL : service === "dynamodb" ? "https://dynamodb.us-east-2.amazonaws.com/" : "https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
     const body = JSON.stringify(service === "dynamodb" ? payload(identity.IdentityId) : { ...payload, idToken: session.idToken });
     const enc = new TextEncoder();
     const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,"0")).join("");
@@ -251,6 +255,54 @@
   }
 
   const signedQuizRequest = payload => signedAwsRequest(payload);
+  // Sandbox UI is hidden by default and remains hidden unless the authenticated
+  // backend explicitly enables it. URL parameters never authorize access.
+  const sandboxOptIn = new URLSearchParams(location.search).has("billing_sandbox") ||
+    new URLSearchParams(location.search).has("sandbox_checkout");
+  let sandboxBusy=false;
+  async function refreshSandboxBilling() {
+    const panel=$("sandbox-billing");
+    if (!panel) return;
+    panel.hidden=true;
+    if(!sandboxOptIn || !ownsStorage()) return;
+    const session=sessionStorage.getItem("estudioso.session");
+    try {
+      const response=await signedQuizRequest({action:"billing_sandbox_status"});
+      if(!response.ok) return;
+      const data=await response.json();
+      if(data.sandbox!==true || !["free","plus","pro"].includes(data.tier) ||
+          sessionStorage.getItem("estudioso.session")!==session || !ownsStorage()) return;
+      panel.hidden=false;
+      $("sandbox-billing-status").textContent="Test tier: "+data.tier+" · "+data.allowance+" simulated credits";
+      $("sandbox-portal").hidden=data.customer!==true;
+      $("sandbox-plus").disabled=data.tier!=="free";
+      $("sandbox-pro").disabled=data.tier!=="free";
+    } catch { /* Disabled or unreachable sandbox must never affect existing features. */ }
+  }
+  async function openSandboxBilling(tier) {
+    if(sandboxBusy || $("sandbox-billing")?.hidden || !ownsStorage()) return;
+    sandboxBusy=true;
+    const session=sessionStorage.getItem("estudioso.session");
+    const status=$("sandbox-billing-status");
+    try {
+      const action=tier==="portal"?"billing_sandbox_portal":"billing_sandbox_checkout";
+      const response=await signedQuizRequest({action,...(tier==="portal"?{}:{tier})});
+      if(!response.ok) throw new Error("Test checkout unavailable");
+      const data=await response.json();
+      if(data.sandbox!==true || sessionStorage.getItem("estudioso.session")!==session || !ownsStorage()) return;
+      const target=new URL(data.url);
+      const host=tier==="portal"?"billing.stripe.com":"checkout.stripe.com";
+      if(target.protocol!=="https:" || target.hostname!==host || target.username || target.password) throw new Error("Invalid checkout destination");
+      location.assign(target.href);
+    } catch { if(status) status.textContent="Test billing unavailable. Refresh before retrying."; }
+    finally { sandboxBusy=false; }
+  }
+  $("workspace-credit-link")?.addEventListener("click",refreshSandboxBilling);
+  $("credit-refresh")?.addEventListener("click",refreshSandboxBilling);
+  $("sandbox-plus")?.addEventListener("click",()=>openSandboxBilling("plus"));
+  $("sandbox-pro")?.addEventListener("click",()=>openSandboxBilling("pro"));
+  $("sandbox-portal")?.addEventListener("click",()=>openSandboxBilling("portal"));
+
   async function db(action, params) {
     if(!["GetItem","PutItem","DeleteItem","Query"].includes(action))throw new Error("Unsupported storage action.");
     const response = await signedAwsRequest(id => ({TableName:"EstudiosoUserData", ...params(id)}), "dynamodb", action);

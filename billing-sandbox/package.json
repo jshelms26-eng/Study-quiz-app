@@ -1,0 +1,1 @@
+{"name":"knovi-billing-sandbox","private":true,"type":"module","scripts":{"test":"node --test core.test.mjs repository.test.mjs"},"dependencies":{"stripe":"23.2.0","@aws-sdk/client-secrets-manager":"^3.0.0","@aws-sdk/client-dynamodb":"^3.0.0","@aws-sdk/lib-dynamodb":"^3.0.0"}}
