@@ -1,0 +1,82 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Knovi live Stripe billing; disabled by default; uses existing credit table.
+Parameters:
+  StripeSecretArn:
+    Type: String
+    Description: ARN of the existing Secrets Manager secret containing stripeSecretKey and stripeWebhookSecret
+  BillingEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+  PlusPriceId:
+    Type: String
+    Default: price_1UoxFD3L2VZ6ULvznCbYfJW2
+  ProPriceId:
+    Type: String
+    Default: price_1UoxHh3L2VZ6ULvzD7dh9SpP
+Resources:
+  BillingApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: prod
+      CorsConfiguration:
+        AllowOrigins: ['https://studyknovi.app']
+        AllowMethods: [POST, OPTIONS]
+        AllowHeaders: [authorization, content-type]
+      Auth:
+        DefaultAuthorizer: CognitoJwt
+        Authorizers:
+          CognitoJwt:
+            IdentitySource: '$request.header.Authorization'
+            JwtConfiguration:
+              issuer: 'https://cognito-idp.us-east-2.amazonaws.com/us-east-2_cdV52773x'
+              audience: ['3rnfhleib6217ns4gdoit1edb1']
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 10
+        ThrottlingRateLimit: 5
+  BillingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: index.handler
+      Runtime: nodejs22.x
+      Timeout: 29
+      MemorySize: 256
+      Environment:
+        Variables:
+          BILLING_ENABLED: !Ref BillingEnabled
+          STRIPE_SECRET_ARN: !Ref StripeSecretArn
+          PLUS_PRICE_ID: !Ref PlusPriceId
+          PRO_PRICE_ID: !Ref ProPriceId
+          COGNITO_ISSUER: 'https://cognito-idp.us-east-2.amazonaws.com/us-east-2_cdV52773x'
+          COGNITO_CLIENT_ID: '3rnfhleib6217ns4gdoit1edb1'
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/estudioso-credits'
+            - Effect: Allow
+              Action: secretsmanager:GetSecretValue
+              Resource: !Ref StripeSecretArn
+      Events:
+        Checkout:
+          Type: HttpApi
+          Properties: {ApiId: !Ref BillingApi, Path: /checkout, Method: POST, PayloadFormatVersion: '2.0'}
+        Portal:
+          Type: HttpApi
+          Properties: {ApiId: !Ref BillingApi, Path: /portal, Method: POST, PayloadFormatVersion: '2.0'}
+        Status:
+          Type: HttpApi
+          Properties: {ApiId: !Ref BillingApi, Path: /status, Method: POST, PayloadFormatVersion: '2.0'}
+        Webhook:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BillingApi
+            Path: /webhook
+            Method: POST
+            PayloadFormatVersion: '2.0'
+            Auth: {Authorizer: NONE}
+Outputs:
+  BillingBaseUrl:
+    Value: !Sub 'https://${BillingApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/prod'
