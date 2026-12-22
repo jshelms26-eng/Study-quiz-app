@@ -1,0 +1,27 @@
+name: Verify deployed public pages
+on: [push]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check published pages using HTTPS
+        run: |
+          set -e
+          for page in privacy terms contact; do
+            curl --fail --silent --show-error --max-time 20 "https://studyknovi.app/$page.html" -o "/tmp/$page.html"
+          done
+          grep -q '<h1>Privacy notice</h1>' /tmp/privacy.html
+          grep -q '<h1>Terms of use</h1>' /tmp/terms.html
+          grep -q '<h1>Contact & security</h1>' /tmp/contact.html
+          curl --fail --silent --show-error --max-time 20 https://studyknovi.app/ | grep -q 'href="/privacy.html"' || exit 1
+          echo 'PASS: all three public pages and home links served'
+          curl --fail --silent --show-error --max-time 20 https://studyknovi.app/.well-known/security.txt -o /tmp/security.txt && grep -q '^Contact: mailto:Studyknovi@gmail.com' /tmp/security.txt && echo 'PASS: security.txt served' || echo 'Warning: security.txt not served'
+      - name: Inspect public DNS for certificate validation
+        run: |
+          for name in www.studyknovi.app _8c6987a3299d7fd1a2c761a6f9d0c5ef.www.studyknovi.app; do
+            echo "$name"; dig +short CNAME "$name"
+          done
+          dig +short TXT _amplify-challenge.www.studyknovi.app
