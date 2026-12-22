@@ -59,3 +59,15 @@ test("production integration preserves hidden panel, signed routing and logout r
  assert.ok(html.indexOf('src="billing-ui.js?')<html.indexOf('src="app.js?'));
  assert.doesNotMatch(app,/rk_live_|sk_live_|whsec_/);
 });
+test("public option is explicit and still rejects wrong origin, endpoint or signed-out use",()=>{
+ assert.equal(ui.pilotRequested(make({publicEnabled:true})),true);
+ assert.equal(ui.pilotRequested(make({publicEnabled:"true"})),false);
+ assert.equal(ui.pilotRequested(make({publicEnabled:true,account:null})),false);
+ assert.equal(ui.pilotRequested(make({publicEnabled:true,origin:"https://preview.example.com"})),false);
+});
+test("manual membership cannot accidentally initiate paid checkout",async()=>{
+ let checkout=0;
+ const panel=node(),status=node(),plus=node(),pro=node(),portal=node(),refresh=node(),open=node(),dialog=node();
+ const ctl=ui.bind({panel,status,plus,pro,portal,refresh,open,dialog,request:async p=>{if(p.action==="billing_checkout")checkout++;return {sandbox:false,tier:"free",allowance:50,customer:false}},active:()=>true,session:()=>"fixture",canCheckout:()=>false,redirect:()=>{}});
+ await ctl.reload();assert.equal(plus.disabled,true);assert.equal(pro.disabled,true);await ctl.start("plus");assert.equal(checkout,0);
+});

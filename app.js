@@ -198,6 +198,8 @@
   }
   // Restricted production pilot only. The server remains disabled until owner approval
   // and rejects all unselected subjects, regardless of this client-side preference.
+  // Merge this review branch only after authorized public rollout.
+  const PRODUCTION_PUBLIC_BILLING_ENABLED = true;
   const PRODUCTION_BILLING_URL = "https://e5wsyc5iw2fujvaxcdqne5cmni0ccatq.lambda-url.us-east-2.on.aws/";
   const productionUI = window.knoviBillingCandidate;
   const pilotStorageKey="knovi.billing.pilot";
@@ -205,8 +207,8 @@
     if(!ownsStorage()||!productionUI)return false;
     try{
       const account=window.estudiosoAccount();
-      const active=productionUI.pilotRequested({origin:location.origin,endpoint:PRODUCTION_BILLING_URL,search:location.search,account,storedAccount:sessionStorage.getItem(pilotStorageKey)});
-      if(active)sessionStorage.setItem(pilotStorageKey,account);
+      const active=productionUI.pilotRequested({origin:location.origin,endpoint:PRODUCTION_BILLING_URL,search:location.search,account,storedAccount:sessionStorage.getItem(pilotStorageKey),publicEnabled:PRODUCTION_PUBLIC_BILLING_ENABLED});
+      if(active&&!PRODUCTION_PUBLIC_BILLING_ENABLED)sessionStorage.setItem(pilotStorageKey,account);
       return active;
     }catch{return false;}
   }
@@ -280,15 +282,15 @@
         if(payload.action==="billing_checkout"){
           const tier=window.knoviVerifiedTier();
           if(!tier)throw Error("Refresh your verified credit balance before checkout.");
-          if(tier==="unlimited")throw Error("This account already has unlimited access");
+          if(tier!=="free")throw Error("This account already has membership access. Use support or manage subscription.");
         }
         const response=await signedQuizRequest(payload);
         if(!response.ok)throw Error("Billing unavailable");
         const result=await response.json();
-        if(payload.action==="billing_status")void refreshCredits();
+        if(payload.action==="billing_status")await refreshCredits();
         return result;
       },
-      session:()=>sessionStorage.getItem("estudioso.session"),active:productionActive,
+      session:()=>sessionStorage.getItem("estudioso.session"),active:productionActive,canCheckout:()=>window.knoviVerifiedTier()==="free",
       redirect:url=>location.assign(url),returned:new URLSearchParams(location.search).get("checkout")
     });
     // The return query only opens the dialog. It never grants access.
