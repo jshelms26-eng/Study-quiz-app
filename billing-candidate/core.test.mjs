@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {membership as rawMembership,createBilling as rawBilling} from "./core.mjs";
+import {membership as rawMembership,createBilling as rawBilling,createPilotGate} from "./core.mjs";
 const plans={plus:{price:"price_plus",amount:299,allowance:500},pro:{price:"price_pro",amount:599,allowance:2000}};
 const membership=(rows,customer,blocked=false)=>rawMembership(rows,customer,blocked,plans,false);
 const createBilling=({allowedSubjects,sandboxAccount,...rest})=>rawBilling({...rest,allowSubject:s=>allowedSubjects.has(s),expectedAccount:sandboxAccount,origin:"https://preview.example.com",config:{live:false,plans,portalConfiguration:"bpc_test",taxEnabled:false}});
@@ -60,4 +60,14 @@ test("webhook rejects invalid signature and refreshes current state on duplicate
   await billing.webhook(event("e2","customer.subscription.deleted"),"verified","secret");
   await billing.webhook(event("e3","invoice.paid"),"verified","secret");
   assert.equal(events.get("e3").tier,"free");
+});
+
+test("live pilot permits only explicitly approved Cognito subjects and rejects empty or malformed allowlists",()=>{
+ const approved="00000000-0000-4000-8000-000000000001",other="00000000-0000-4000-8000-000000000002";
+ const gate=(subjects,mode="live",origin="https://studyknovi.app")=>createPilotGate({mode,origin,subjects});
+ for(const subjects of ["",undefined,"*",approved+",invalid"]){const g=gate(subjects);assert.equal(g.ready,false);assert.equal(g.allowSubject(approved),false);}
+ const g=gate(approved);assert.equal(g.ready,true);assert.equal(g.allowSubject(approved),true);assert.equal(g.allowSubject(other),false);
+ assert.equal(gate(approved,"live","https://example.invalid").ready,false);
+ assert.equal(gate(approved,"sandbox").ready,false);
+ assert.equal(gate(approved,"sandbox","https://preview.example.invalid").allowSubject(approved),true);
 });
