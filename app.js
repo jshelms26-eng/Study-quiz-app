@@ -201,10 +201,16 @@
   const SANDBOX_BILLING_URL = "https://mgotp5daqneh5nvjyn4o3nmnma0xnmyv.lambda-url.us-east-2.on.aws/";
   const sandboxUI = window.knoviSandboxBilling;
   const sandboxActive = () => Boolean(ownsStorage() && sandboxUI?.enabled({origin:location.origin,previewOrigin:SANDBOX_PREVIEW_ORIGIN,search:location.search}));
+  // No production endpoint is configured in this review branch.
+  const PRODUCTION_BILLING_URL = null;
+  const productionUI = window.knoviBillingCandidate;
+  const productionActive = () => Boolean(ownsStorage() && productionUI?.enabled({origin:location.origin,endpoint:PRODUCTION_BILLING_URL}));
   let pendingIdentity;
   async function signedAwsRequest(payload, service = "lambda", action = "") {
     const sandboxRequest=service==="lambda" && typeof payload?.action==="string" && payload.action.startsWith("billing_sandbox_");
     if(sandboxRequest && (!sandboxActive() || !sandboxUI.actions.has(payload.action))) throw new Error("Sandbox billing unavailable.");
+    const productionRequest=service==="lambda" && !sandboxRequest && typeof payload?.action==="string" && payload.action.startsWith("billing_");
+    if(productionRequest && (!productionActive() || !productionUI.actions.has(payload.action))) throw new Error("Billing unavailable.");
     let session;
     try { session = JSON.parse(sessionStorage.getItem("estudioso.session")); } catch {}
     if (!session?.idToken || session.expires <= Date.now()) throw new Error("Sign in to Knovi before generating a quiz.");
@@ -231,7 +237,7 @@
     const {identity, credentials} = await pendingIdentity.promise;
     if (!credentials?.AccessKeyId || !credentials.SecretKey || !credentials.SessionToken) throw new Error("AWS credentials unavailable.");
     if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
-    const url = new URL(sandboxRequest ? SANDBOX_BILLING_URL : service === "dynamodb" ? "https://dynamodb.us-east-2.amazonaws.com/" : "https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
+    const url = new URL(sandboxRequest ? SANDBOX_BILLING_URL : productionRequest ? PRODUCTION_BILLING_URL : service === "dynamodb" ? "https://dynamodb.us-east-2.amazonaws.com/" : "https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
     const body = JSON.stringify(service === "dynamodb" ? payload(identity.IdentityId) : { ...payload, idToken: session.idToken });
     const enc = new TextEncoder();
     const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,"0")).join("");
@@ -273,6 +279,30 @@
     });
     // On a verified sandbox return, show membership without relying on URL state as proof.
     if(sandboxActive() && ["complete","cancelled"].includes(new URLSearchParams(location.search).get("sandbox_checkout"))){
+      $("workspace-credit-link")?.click();
+      controller.reload();
+    }
+  }
+
+  const productionPanel=$("production-billing");
+  if(productionPanel && productionUI){
+    const controller=productionUI.bind({
+      panel:productionPanel,status:$("production-billing-status"),plus:$("production-plus"),
+      pro:$("production-pro"),portal:$("production-portal"),refresh:$("production-refresh"),
+      open:$("workspace-credit-link"),dialog:$("credit-dialog"),
+      request:async(payload)=>{
+        if(payload.action==="billing_checkout" && window.knoviVerifiedTier()==="unlimited") throw Error("This account already has unlimited access");
+        const response=await signedQuizRequest(payload);
+        if(!response.ok)throw Error("Billing unavailable");
+        const result=await response.json();
+        if(payload.action==="billing_status")void refreshCredits();
+        return result;
+      },
+      session:()=>sessionStorage.getItem("estudioso.session"),active:productionActive,
+      redirect:url=>location.assign(url),returned:new URLSearchParams(location.search).get("checkout")
+    });
+    // The return query only opens the dialog. It never grants access.
+    if(productionActive() && ["complete","cancelled"].includes(new URLSearchParams(location.search).get("checkout"))){
       $("workspace-credit-link")?.click();
       controller.reload();
     }
