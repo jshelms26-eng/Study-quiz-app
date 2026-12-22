@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 test('UI controller renders and completes sessions, saves state, and resumes',async()=>{
- const listeners={}, storage=new Map();
+ const listeners={}, storage=new Map();let tier="free";
  let root={innerHTML:'',textContent:'',querySelector:()=>null,closest:()=>({classList:{contains:()=>true}}),addEventListener:(type,fn)=>listeners[type]=fn};
- globalThis.window={estudiosoStorageKey:x=>x+':fixture'};
+ globalThis.window={estudiosoStorageKey:x=>x+':fixture',knoviVerifiedTier:()=>tier};
  globalThis.document={getElementById:id=>id==='sat-prep-root'?root:null};
  globalThis.localStorage={getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)};
  globalThis.confirm=()=>true;globalThis.alert=()=>{};const originalInterval=globalThis.setInterval;globalThis.setInterval=()=>0;
@@ -12,7 +12,7 @@ test('UI controller renders and completes sessions, saves state, and resumes',as
  try{
   await import('./ui.mjs?initial');
   assert.match(root.innerHTML,/SAT \/ PSAT Prep/);
-  act('diagnostic');assert.equal(state().active.items.length,16);
+  assert.match(root.innerHTML,/Full practice test · Pro/);act('full');assert.equal(storage.size,0);act('module:reading');assert.equal(storage.size,0);tier='pro';act('diagnostic');assert.equal(state().active.items.length,16);
   let first=state().active.items[0];if(first.options.length){act('option:0');assert.equal(state().active.answers[first.id],first.options[0]);}
   act('bookmark');assert.ok(state().bookmarks.includes(first.id));
   act('next');assert.equal(state().active.index,1);

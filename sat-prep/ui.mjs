@@ -6,6 +6,8 @@ const root=document.getElementById('sat-prep-root');
 if(root)setup(root);
 function setup(root){
  const key=window.estudiosoStorageKey?.('knovi.satprep.v1');
+ const pro=()=>["pro","unlimited"].includes(window.knoviVerifiedTier?.());
+ const plus=()=>["plus","pro","unlimited"].includes(window.knoviVerifiedTier?.());
  const owns=()=>key&&key===window.estudiosoStorageKey?.('knovi.satprep.v1');
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const defaults=()=>({exam:'SAT',attempts:{},bookmarks:[],history:[],active:null,examDate:'',minutes:25});
@@ -31,7 +33,7 @@ function setup(root){
  function home(){
  const m=metrics(data.attempts), rec=recommendedDomains(data.attempts)[0], last=data.history[0];
  shell(header('SAT / PSAT Prep','Build test-ready skills with independent, original practice.')+tabs()+activeCard()+`
- <section class="sat-hero"><div><span class="sat-kicker">YOUR TEST PREP WORKSPACE</span><h2>Practice with a purpose.</h2><p>Learn each skill, build accuracy, and rehearse the digital test under realistic time limits.</p><div class="sat-actions">${button('Start full practice test','full','primary')}${button('Quick diagnostic','diagnostic')}</div><small>98 questions · 134 minutes · optional 10-minute break</small></div><div class="sat-hero-aside"><span>YOUR ACCURACY</span><strong>${m.accuracy===null?'—':m.accuracy+'%'}</strong>${prog(m.accuracy)}<p>${m.total?m.total+' graded answers':'Complete a practice session to establish a baseline.'}</p></div></section>
+ <section class="sat-hero"><div><span class="sat-kicker">YOUR TEST PREP WORKSPACE</span><h2>Practice with a purpose.</h2><p>Learn each skill, build accuracy, and rehearse the digital test under realistic time limits.</p><div class="sat-actions">${button(pro()?'Start full practice test':'Full practice test · Pro','full','primary',pro()?'':'disabled')}${button('Quick diagnostic','diagnostic')}</div><small>98 questions · 134 minutes · optional 10-minute break</small></div><div class="sat-hero-aside"><span>YOUR ACCURACY</span><strong>${m.accuracy===null?'—':m.accuracy+'%'}</strong>${prog(m.accuracy)}<p>${m.total?m.total+' graded answers':'Complete a practice session to establish a baseline.'}</p></div></section>
  <div class="sat-stat-grid"><div class="sat-card"><small>Original question bank</small><strong>${BANK.length}</strong><p>76 Reading & Writing · 432 Math variants</p></div><div class="sat-card"><small>Practice sessions</small><strong>${data.history.length}</strong><p>${last?'Last: '+dateLabel(last.date):'No completed practice yet'}</p></div><div class="sat-card"><small>Needs attention</small><strong class="sat-stat-text">${esc(rec)}</strong><p>${m.total?'Based on your practice history':'Start with a quick diagnostic'}</p></div></div>
  <div class="sat-two"><section class="sat-card"><h3>Practice by section</h3><div class="sat-section-link"><div><strong>Reading & Writing</strong><p>4 domains · 27 questions per timed module</p></div>${button('Practice','section:reading')}</div><div class="sat-section-link"><div><strong>Math</strong><p>4 domains · multiple choice and numeric responses</p></div>${button('Practice','section:math')}</div></section>
  <section class="sat-card"><h3>Plan your preparation</h3><label class="sat-label">Test date<input id="sat-date" type="date" value="${esc(data.examDate)}"></label><label class="sat-label">Study time per day<select id="sat-minutes">${[15,25,40,60].map(n=>`<option value="${n}" ${data.minutes===n?'selected':''}>${n} minutes</option>`).join('')}</select></label>${button('Generate study plan','plan','primary')}</section></div>
@@ -44,7 +46,7 @@ function setup(root){
  <label class="sat-label">Skill domain<select id="sat-domain"><option value="all">All domains</option>${Object.entries(DOMAINS).filter(([s])=>section==='both'||s===section).flatMap(([,ds])=>ds).map(d=>`<option>${esc(d)}</option>`).join('')}</select></label>
  <div class="sat-two sat-small-gap"><label class="sat-label">Difficulty<select id="sat-difficulty"><option value="mixed">Mixed</option><option value="easy">Foundational</option><option value="medium">Intermediate</option><option value="hard">Challenging</option></select></label><label class="sat-label">Questions<select id="sat-count"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label></div>
  ${button('Start skill drill','drill','primary')}</section>
- <section class="sat-card"><h3>Timed practice</h3><p>Train your pacing. Answers and detailed review appear when you finish.</p><div class="sat-section-link"><div><strong>Reading & Writing module</strong><p>27 questions · 32 minutes</p></div>${button('Start','module:reading')}</div><div class="sat-section-link"><div><strong>Math module</strong><p>22 questions · 35 minutes</p></div>${button('Start','module:math')}</div><div class="sat-section-link"><div><strong>Full digital practice</strong><p>4 modules · adaptive-style difficulty · 98 questions</p></div>${button('Start','full')}</div><div class="sat-section-link"><div><strong>Quick diagnostic</strong><p>16 mixed questions · check all eight domains</p></div>${button('Start','diagnostic')}</div></section></div>`);
+ <section class="sat-card"><h3>Timed practice</h3><p>Train your pacing. Answers and detailed review appear when you finish.</p><div class="sat-section-link"><div><strong>Reading & Writing module</strong><p>27 questions · 32 minutes</p></div>${button(plus()?'Start':'Plus','module:reading','secondary',plus()?'':'disabled')}</div><div class="sat-section-link"><div><strong>Math module</strong><p>22 questions · 35 minutes</p></div>${button(plus()?'Start':'Plus','module:math','secondary',plus()?'':'disabled')}</div><div class="sat-section-link"><div><strong>Full digital practice</strong><p>4 modules · adaptive-style difficulty · 98 questions</p></div>${button(pro()?'Start':'Pro','full','secondary',pro()?'':'disabled')}</div><div class="sat-section-link"><div><strong>Quick diagnostic</strong><p>16 mixed questions · check all eight domains</p></div>${button('Start','diagnostic')}</div></section></div>`);
  }
  function guides(){
  const g=GUIDE[guideDomain];
@@ -151,8 +153,8 @@ function setup(root){
   if(k==='domain'){startDrill(v);return;}
   if(k==='drill'){startDrill();return;}
   if(k==='diagnostic'){startDiagnostic();return;}
-  if(k==='full'){startFull();return;}
-  if(k==='module'){create('module',buildModule(v,[], 'mixed',data.exam),v,FORMATS[v].minutes);return;}
+  if(k==='full'){if(pro())startFull();return;}
+  if(k==='module'){if(!plus())return;create('module',buildModule(v,[], 'mixed',data.exam),v,FORMATS[v].minutes);return;}
   if(k==='plan'){if(!data.examDate||Date.parse(data.examDate+'T23:59:59')<Date.now()){alert('Choose a future test date first.');return;}page='plan';planPage();return;}
   if(k==='resume'){page='session';session();return;}
   if(k==='discard'){if(confirm('Discard this unfinished session?')){data.active=null;save();renderPage();}return;}
