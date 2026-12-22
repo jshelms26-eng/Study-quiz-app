@@ -32,7 +32,7 @@ test("wrong account blocks checkout",async()=>{
 });
 test("checkout retry returns the original session and portal is scoped to the bound customer",async()=>{
   let row={customer:"cus_test"}, op, created=0, portalCount=0;
-  const session={id:"cs_test_demo",livemode:false,status:"open",url:"https://checkout.stripe.com/c/pay/cs_test_demo"};
+  const session={id:"cs_test_demo",livemode:false,customer:"cus_test",mode:"subscription",payment_status:"unpaid",status:"open",url:"https://checkout.stripe.com/c/pay/cs_test_demo"};
   const stripe={accounts:{retrieve:async()=>({id:"acct_expected"})},subscriptions:{list:async()=>({data:[],has_more:false})},
     checkout:{sessions:{create:async(p,opts)=>{assert.equal(p.customer,"cus_test");assert.equal(p.line_items[0].price,plans.plus.price);assert.equal(opts.idempotencyKey,"knovi-test-billing-checkout-operation");created++;return session;},retrieve:async id=>{assert.equal(id,session.id);return session;}}},
     billingPortal:{sessions:{create:async p=>{assert.equal(p.customer,"cus_test");portalCount++;return {livemode:false,url:"https://billing.stripe.com/p/session/test"};}}}};
@@ -42,7 +42,7 @@ test("checkout retry returns the original session and portal is scoped to the bo
   assert.deepEqual(await billing.checkout("authorized","plus"),{sandbox:true,url:session.url});
   assert.deepEqual(await billing.checkout("authorized","plus"),{sandbox:true,url:session.url});
   assert.equal(created,1);
-  await assert.rejects(billing.checkout("authorized","pro"),/different checkout/);
+  await assert.rejects(billing.checkout("authorized","pro"),/expire/);
   assert.equal((await billing.portal("authorized")).sandbox,true);
   assert.equal(portalCount,1);
 });
@@ -70,4 +70,34 @@ test("live pilot permits only explicitly approved Cognito subjects and rejects e
  assert.equal(gate(approved,"live","https://example.invalid").ready,false);
  assert.equal(gate(approved,"sandbox").ready,false);
  assert.equal(gate(approved,"sandbox","https://preview.example.invalid").allowSubject(approved),true);
+});
+
+test("public rollout is explicit and accepts only authenticated UUID subjects under live production origin",()=>{
+ const owner="00000000-0000-4000-8000-000000000001",other="00000000-0000-4000-8000-000000000002";
+ const gate=(extra={})=>createPilotGate({mode:"live",origin:"https://studyknovi.app",subjects:owner,rollout:"public",...extra});
+ assert.equal(gate().publicMode,true);assert.equal(gate().allowSubject(other),true);
+ assert.equal(gate().allowSubject("invalid"),false);
+ for(const extra of [{subjects:""},{mode:"sandbox"},{origin:"https://wrong.example"},{rollout:"anything"}])assert.equal(gate(extra).ready,false);
+ assert.equal(gate({rollout:"pilot"}).allowSubject(other),false);
+});
+function switchFixture(previous){
+ let op={id:"old",tier:"plus",sessionId:"cs_test_old"},created=0,expired=0,cleared=0;
+ const s={id:"cs_test_old",customer:"cus_test",mode:"subscription",payment_status:"unpaid",subscription:null,payment_intent:null,livemode:false,status:"open",url:"https://checkout.stripe.com/c/pay/cs_test_old",...previous};
+ const stripe={accounts:{retrieve:async()=>({id:"acct_expected"})},subscriptions:{list:async()=>({data:[],has_more:false})},checkout:{sessions:{
+   retrieve:async()=>s,expire:async()=>{expired++;return {...s,status:"expired",url:null}},create:async(p,opts)=>{created++;assert.equal(p.line_items[0].price,plans.pro.price);assert.equal(opts.idempotencyKey,"knovi-test-billing-checkout-new");return {id:"cs_test_new",livemode:false,url:"https://checkout.stripe.com/c/pay/cs_test_new"};}}}};
+ const tx={read:async()=>({customer:"cus_test"}),reserveCheckout:async tier=>op??={id:"new",tier},clearCheckout:async id=>{assert.equal(id,"old");cleared++;op=null;},attachSession:async(id,sessionId)=>{assert.equal(id,"new");op.sessionId=sessionId;}};
+ const repository={withUserLock:async(s,fn)=>fn(tx)};
+ const b=createBilling({stripe,repository,sandboxAccount:"acct_expected",allowedSubjects:new Set(["authorized"])});
+ return {b,counts:()=>({created,expired,cleared})};
+}
+test("plan switch expires only the unpaid old session and creates one new checkout",async()=>{
+ const f=switchFixture({});assert.equal((await f.b.checkout("authorized","pro")).url,"https://checkout.stripe.com/c/pay/cs_test_new");assert.deepEqual(f.counts(),{created:1,expired:1,cleared:1});
+});
+test("an expired unpaid reservation can switch without another expire call",async()=>{
+ const f=switchFixture({status:"expired"});await f.b.checkout("authorized","pro");assert.deepEqual(f.counts(),{created:1,expired:0,cleared:1});
+});
+test("a paid, complete, mismatched or started checkout blocks switching",async()=>{
+ for(const prev of [{payment_status:"paid"},{status:"complete"},{customer:"cus_other"},{subscription:"sub_started"},{payment_intent:"pi_started"}]){
+ const f=switchFixture(prev);await assert.rejects(f.b.checkout("authorized","pro"));assert.deepEqual(f.counts(),{created:0,expired:0,cleared:0});
+ }
 });

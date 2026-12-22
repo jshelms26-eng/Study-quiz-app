@@ -1,0 +1,7 @@
+# Owner-reviewed public launch
+The existing production account allowlist remains intact. Public mode is not enabled by leaving the allowlist empty.
+1. Run `python3 billing-candidate/prepare-public-review.py` as the adult account owner. It tests and prepares a private artifact/change set; it preserves the current Enabled value and sets Rollout=pilot. Review proposed changes before executing. Actual AWS packaging may incur nominal S3 costs.
+2. Verify the deployed Lambda resource identities, enabled state and pilot gate; verify the sandbox checkout, paid event, credit tier and cancellation, including failed/duplicate events. Do not simulate payments with real payment details in live mode.
+3. Owner reviews proposed public subscription terms, cancellation timing, refunds/tax policy, privacy notice, support information, manual grant writers and operational monitoring.
+4. After explicit approval, create a new change set changing ONLY Rollout from pilot to public. Inspect expected Lambda environment edits and ARN dependency warnings; execute only after approval. Confirm public authenticated gate and no resource replacement. The frontend release branch stays origin-gated and must be merged with owner approval.
+5. Monitor the first genuine customer payment, verified Stripe webhooks, account grant, credit usage, complaints, cancellation and errors; disable public checkout on unexpected failures. Retain the prior artifact and rollout=pilot for rollback. Do not disable webhook processing for existing paying subscribers during a rollback.

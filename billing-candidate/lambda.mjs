@@ -11,7 +11,7 @@ const clientId=process.env.KNOVI_COGNITO_CLIENT_ID;
 const origin=process.env.KNOVI_BILLING_ORIGIN;
 const account=process.env.KNOVI_BILLING_ACCOUNT;
 const mode=process.env.KNOVI_BILLING_MODE;
-const pilot=createPilotGate({mode,origin,subjects:process.env.KNOVI_BILLING_TEST_SUBJECTS});
+const pilot=createPilotGate({mode,origin,subjects:process.env.KNOVI_BILLING_TEST_SUBJECTS,rollout:process.env.KNOVI_BILLING_ROLLOUT??"pilot"});
 const allowSubject=pilot.allowSubject;
 let cache, expires=0, jwks, jwksExpiry=0;
 const respond=(statusCode,body)=>({statusCode,headers:{"content-type":"application/json","cache-control":"no-store","x-content-type-options":"nosniff"},body:JSON.stringify(body)});
@@ -53,7 +53,7 @@ async function authenticate(token){
   if(!key||!verify("RSA-SHA256",Buffer.from(parts[0]+"."+parts[1]),key,Buffer.from(parts[2],"base64url")))throw Error("Invalid session");
   const claims=JSON.parse(Buffer.from(parts[1],"base64url"));
   const now=Math.floor(Date.now()/1000);
-  if(claims.iss!==issuer||claims.token_use!=="id"||claims.aud!==clientId||!Number.isFinite(claims.exp)||claims.exp<=now||claims.nbf!==undefined&&(!Number.isFinite(claims.nbf)||claims.nbf>now)||!allowSubject(claims.sub))throw Error("Invalid session");
+  if((pilot.publicMode&&claims.email_verified!==true)||claims.iss!==issuer||claims.token_use!=="id"||claims.aud!==clientId||!Number.isFinite(claims.exp)||claims.exp<=now||claims.nbf!==undefined&&(!Number.isFinite(claims.nbf)||claims.nbf>now)||!allowSubject(claims.sub))throw Error("Invalid session");
   return claims.sub;
 }
 function rawBody(event,limit){

@@ -59,6 +59,15 @@
         "false",
         "true"
       ]
+    },
+    "Rollout": {
+      "Type": "String",
+      "Default": "pilot",
+      "AllowedValues": [
+        "pilot",
+        "public"
+      ],
+      "Description": "Owner-approved release mode. Public remains explicit; pilot is default."
     }
   },
   "Resources": {
@@ -212,8 +221,16 @@
             },
             "KNOVI_COGNITO_CLIENT_ID": {
               "Ref": "CognitoClientId"
+            },
+            "KNOVI_BILLING_ROLLOUT": {
+              "Ref": "Rollout"
             }
           }
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Explicit rollout gate preserves owner-approved restricted pilot by default."
         }
       }
     },
@@ -440,8 +457,16 @@
             },
             "KNOVI_COGNITO_CLIENT_ID": {
               "Ref": "CognitoClientId"
+            },
+            "KNOVI_BILLING_ROLLOUT": {
+              "Ref": "Rollout"
             }
           }
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Explicit rollout gate preserves owner-approved restricted pilot by default."
         }
       }
     },
@@ -598,6 +623,11 @@
           "AssertDescription": "Configure reviewed routes before enabling billing."
         }
       ]
+    }
+  },
+  "Metadata": {
+    "AWSToolsMetrics": {
+      "AWSAgentToolkit": "aws-cloudformation@3"
     }
   }
 }

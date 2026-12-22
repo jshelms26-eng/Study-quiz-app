@@ -1,11 +1,13 @@
-// Pilot only: never interpret live mode as permission for an arbitrary account.
-export function createPilotGate({mode,origin,subjects}) {
+// Public billing requires explicit owner rollout; empty lists always fail closed.
+export function createPilotGate({mode,origin,subjects,rollout="pilot"}) {
   const list=typeof subjects==="string"?subjects.split(",").map(s=>s.trim()).filter(Boolean):[];
   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const allow=new Set(list);
-  const ready=list.length>0 && list.every(s=>uuid.test(s)) &&
+  const publicMode=rollout==="public"&&mode==="live";
+  const ready=list.length>0&&list.every(s=>uuid.test(s))&&
+    (rollout==="pilot"||publicMode)&&
     (mode==="live"?origin==="https://studyknovi.app":mode==="sandbox"&&typeof origin==="string"&&origin.startsWith("https://")&&origin!=="https://studyknovi.app");
-  return Object.freeze({ready,allowSubject:s=>ready&&typeof s==="string"&&allow.has(s)});
+  return Object.freeze({ready,publicMode:ready&&publicMode,allowSubject:s=>ready&&typeof s==="string"&&uuid.test(s)&&(publicMode||allow.has(s))});
 }
 function modeObject(value, live) {
   if (!value || value.livemode !== live) throw new Error("Unexpected billing environment");
@@ -82,15 +84,22 @@ export function createBilling({stripe, repository, allowSubject, expectedAccount
         }
         const subscriptions=await stripe.subscriptions.list({customer:row.customer,status:"all",limit:100});
         if (subscriptions.has_more || subscriptions.data.some(s=>testObject(s).status!=="canceled" && s.status!=="incomplete_expired")) throw new Error("Manage the existing subscription in the billing portal");
-        const op=await tx.reserveCheckout(tier);
+        let op=await tx.reserveCheckout(tier);
         if(!op.sessionId && Number.isFinite(op.createdAt) && Date.now()-op.createdAt>22*3600000)throw Error("Uncertain checkout requires reconciliation");
-        if (op.tier!==tier) throw new Error("A different checkout is already open");
         if (op.sessionId) {
-          const previous=testObject(await stripe.checkout.sessions.retrieve(op.sessionId));
-          if (previous.status==="open") return {...modeStatus(),url:hosted(previous.url,"checkout.stripe.com")};
+          let previous=testObject(await stripe.checkout.sessions.retrieve(op.sessionId));
+          if(previous.id!==op.sessionId||previous.customer!==row.customer||previous.mode!=="subscription")throw Error("Checkout identity mismatch");
+          if(previous.status==="open"&&op.tier===tier)return {...modeStatus(),url:hosted(previous.url,"checkout.stripe.com")};
+          // A requested plan switch may close only an unpaid, unstarted checkout.
+          const unpaid=s=>s.id===op.sessionId&&s.customer===row.customer&&s.mode==="subscription"&&s.payment_status==="unpaid"&&!s.subscription&&!s.payment_intent;
+          if(!unpaid(previous))throw Error("Existing checkout requires reconciliation");
+          if(previous.status==="open")previous=testObject(await stripe.checkout.sessions.expire(op.sessionId));
+          if(previous.status!=="expired"||!unpaid(previous))throw Error("Could not verify checkout expiration");
           await tx.clearCheckout(op.id);
-          throw new Error("Checkout already closed; refresh billing status");
+          op=await tx.reserveCheckout(tier);
+          if(op.sessionId||op.tier!==tier)throw Error("Checkout reservation changed");
         }
+        if (op.tier!==tier) throw new Error("A different checkout is pending recovery");
         const session=testObject(await stripe.checkout.sessions.create({
           customer:row.customer,mode:"subscription",line_items:[{price:plans[tier].price,quantity:1}],
           success_url:returnUrl+(live?"?checkout=complete":"?sandbox_checkout=complete"),cancel_url:returnUrl+(live?"?checkout=cancelled":"?sandbox_checkout=cancelled"),
