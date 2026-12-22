@@ -2,7 +2,7 @@ name: Public site trust checks
 on:
   push:
     branches: [knovi-public-trust, main]
-    paths: ['index.html', 'privacy.html', 'terms.html', 'contact.html', 'trust.css', '.well-known/security.txt', '.github/workflows/public-site-trust.yml']
+    paths: ['index.html', 'app.js', 'billing-ui.js', 'tests/production-billing.test.cjs', 'privacy.html', 'terms.html', 'contact.html', 'trust.css', '.well-known/security.txt', '.github/workflows/public-site-trust.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,6 +12,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - name: Check restricted billing client
+        run: |
+          node --check app.js
+          node --check billing-ui.js
+          node --test tests/production-billing.test.cjs
       - name: Verify public pages and scan current source
         run: |
           python3 - <<'PY'

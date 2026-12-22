@@ -233,6 +233,7 @@ login.onclick = async () => {
 logout.onclick = () => {
   sessionStorage.removeItem(key);
   sessionStorage.removeItem('estudioso.pkce');
+  sessionStorage.removeItem('knovi.billing.pilot');
   showSession();
   location.replace(domain+"/logout?"+new URLSearchParams({client_id:client,logout_uri:redirect}));
 };
@@ -358,6 +359,16 @@ if (params.has("code") || params.has("error")) {
             <progress id="credit-progress" max="1" value="0" hidden aria-label="Remaining monthly credits"></progress>
             <p class="credit-muted" id="credit-reset">Sign in to check your credit balance.</p>
             <button type="button" id="credit-refresh" class="secondary-btn small-btn">Refresh balance</button>
+            <section id="production-billing" hidden aria-label="Manage membership">
+              <h3>Membership</h3>
+              <p id="production-billing-status" role="status" class="credit-muted"></p>
+              <div class="fc-controls">
+                <button type="button" id="production-plus" class="secondary-btn small-btn" disabled>Plus · $2.99/month</button>
+                <button type="button" id="production-pro" class="secondary-btn small-btn" disabled>Pro · $5.99/month</button>
+                <button type="button" id="production-portal" class="secondary-btn small-btn" hidden>Manage subscription</button>
+                <button type="button" id="production-refresh" class="secondary-btn small-btn">Refresh membership</button>
+              </div>
+            </section>
             <details><summary>Plans and feature pricing</summary><div class="credit-plans"><span>Free <strong>50</strong></span><span>Plus <strong>500</strong></span><span>Pro <strong>2,000</strong></span></div>
             <p class="credit-muted">Monthly plan allowances · Resets on the first of each month (UTC).</p><div class="credit-muted"><p><strong>Free:</strong> core study tools, SAT/PSAT drills, Science Olympiad study mode, AP and diagram samples, academic calendar.</p><p><strong>Plus:</strong> full AP and diagram libraries, timed SAT/PSAT modules and Science Olympiad practice, reference sheets, study packs, extended adaptive sessions.</p><p><strong>Pro:</strong> everything in Plus, full SAT/PSAT practice tests and AI animated lessons (credit limits apply).</p></div>
             
@@ -1354,7 +1365,8 @@ if (params.has("code") || params.has("error")) {
       }
     })();
   </script>
-  <script src="app.js?v=lesson3" defer></script>
+  <script src="billing-ui.js?v=pilot1" defer></script>
+  <script src="app.js?v=pilot1" defer></script>
   <script src="practice-bank.js?v=1" defer></script>
   <script type="module" src="sat-prep/ui.mjs?v=tier2"></script>
   <script type="module" src="scioly/ui.mjs?v=tier2"></script>

@@ -196,8 +196,24 @@
   for (const id of ["notes-input","plan-notes-input","ap-notes","fc-notes","sum-notes","tutor-notes","exam-notes"]) {
     window.knoviNotes?.($(id));
   }
+  // Restricted production pilot only. The server remains disabled until owner approval
+  // and rejects all unselected subjects, regardless of this client-side preference.
+  const PRODUCTION_BILLING_URL = "https://e5wsyc5iw2fujvaxcdqne5cmni0ccatq.lambda-url.us-east-2.on.aws/";
+  const productionUI = window.knoviBillingCandidate;
+  const pilotStorageKey="knovi.billing.pilot";
+  function productionActive(){
+    if(!ownsStorage()||!productionUI)return false;
+    try{
+      const account=window.estudiosoAccount();
+      const active=productionUI.pilotRequested({origin:location.origin,endpoint:PRODUCTION_BILLING_URL,search:location.search,account,storedAccount:sessionStorage.getItem(pilotStorageKey)});
+      if(active)sessionStorage.setItem(pilotStorageKey,account);
+      return active;
+    }catch{return false;}
+  }
   let pendingIdentity;
   async function signedAwsRequest(payload, service = "lambda", action = "") {
+    const productionRequest=service==="lambda" && typeof payload?.action==="string" && payload.action.startsWith("billing_");
+    if(productionRequest && (!productionActive() || !productionUI.actions.has(payload.action))) throw new Error("Billing unavailable.");
     let session;
     try { session = JSON.parse(sessionStorage.getItem("estudioso.session")); } catch {}
     if (!session?.idToken || session.expires <= Date.now()) throw new Error("Sign in to Knovi before generating a quiz.");
@@ -224,7 +240,7 @@
     const {identity, credentials} = await pendingIdentity.promise;
     if (!credentials?.AccessKeyId || !credentials.SecretKey || !credentials.SessionToken) throw new Error("AWS credentials unavailable.");
     if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
-    const url = new URL(service === "dynamodb" ? "https://dynamodb.us-east-2.amazonaws.com/" : "https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
+    const url = new URL(productionRequest ? PRODUCTION_BILLING_URL : service === "dynamodb" ? "https://dynamodb.us-east-2.amazonaws.com/" : "https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
     const body = JSON.stringify(service === "dynamodb" ? payload(identity.IdentityId) : { ...payload, idToken: session.idToken });
     const enc = new TextEncoder();
     const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,"0")).join("");
@@ -254,6 +270,33 @@
   }
 
   const signedQuizRequest = payload => signedAwsRequest(payload);
+  const productionPanel=$("production-billing");
+  if(productionPanel && productionUI){
+    const controller=productionUI.bind({
+      panel:productionPanel,status:$("production-billing-status"),plus:$("production-plus"),
+      pro:$("production-pro"),portal:$("production-portal"),refresh:$("production-refresh"),
+      open:$("workspace-credit-link"),dialog:$("credit-dialog"),
+      request:async(payload)=>{
+        if(payload.action==="billing_checkout"){
+          const tier=window.knoviVerifiedTier();
+          if(!tier)throw Error("Refresh your verified credit balance before checkout.");
+          if(tier==="unlimited")throw Error("This account already has unlimited access");
+        }
+        const response=await signedQuizRequest(payload);
+        if(!response.ok)throw Error("Billing unavailable");
+        const result=await response.json();
+        if(payload.action==="billing_status")void refreshCredits();
+        return result;
+      },
+      session:()=>sessionStorage.getItem("estudioso.session"),active:productionActive,
+      redirect:url=>location.assign(url),returned:new URLSearchParams(location.search).get("checkout")
+    });
+    // The return query only opens the dialog. It never grants access.
+    if(productionActive() && ["complete","cancelled"].includes(new URLSearchParams(location.search).get("checkout"))){
+      $("workspace-credit-link")?.click();
+      controller.reload();
+    }
+  }
   async function db(action, params) {
     if(!["GetItem","PutItem","DeleteItem","Query"].includes(action))throw new Error("Unsupported storage action.");
     const response = await signedAwsRequest(id => ({TableName:"EstudiosoUserData", ...params(id)}), "dynamodb", action);
