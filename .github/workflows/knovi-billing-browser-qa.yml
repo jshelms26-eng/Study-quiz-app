@@ -1,0 +1,29 @@
+name: Knovi isolated billing browser QA
+on:
+  push:
+    branches: [knovi-billing-preview-qa]
+    paths:
+      - 'billing-candidate/browser-journey.test.cjs'
+      - '.github/workflows/knovi-billing-browser-qa.yml'
+      - 'app.js'
+      - 'index.html'
+      - 'billing-candidate/billing-ui.js'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated browser tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/knovi-qa" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/knovi-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run mocked desktop and mobile browser journeys
+        run: NODE_PATH="$RUNNER_TEMP/knovi-qa/node_modules" node billing-candidate/browser-journey.test.cjs
