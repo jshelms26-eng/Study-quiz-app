@@ -18,6 +18,50 @@ def stack():
         raise ValueError("Expected disabled reviewed pilot")
     return p
 
+def review_changes(cs):
+    """Accept only in-place environment edits and their exact ARN dependency warnings."""
+    if cs.get("Status")!="CREATE_COMPLETE" or cs.get("ExecutionStatus")!="AVAILABLE":
+        return False
+    entries=[v.get("ResourceChange",{}) for v in cs.get("Changes",[])]
+    by_id={v.get("LogicalResourceId"):v for v in entries}
+    functions={"ApiFunction","WebhookFunction"}
+    urls={"ApiUrl":"ApiFunction","WebhookUrl":"WebhookFunction"}
+    if not entries or len(by_id)!=len(entries) or not functions.issubset(by_id) or set(by_id)-functions-set(urls):
+        return False
+    for resource,v in by_id.items():
+        if v.get("Action")!="Modify" or set(v.get("Scope",[]))!={"Properties"} or not v.get("Details"):
+            return False
+        if resource in functions:
+            if v.get("ResourceType")!="AWS::Lambda::Function" or v.get("Replacement")!="False":
+                return False
+            found_subject=False
+            for d in v["Details"]:
+                t=d.get("Target",{})
+                if t.get("Attribute")!="Properties" or t.get("Name")!="Environment" or t.get("RequiresRecreation")!="Never":
+                    return False
+                if d.get("ChangeSource")=="ParameterReference" and d.get("Evaluation")=="Static" and d.get("CausingEntity")=="TestSubjects":
+                    found_subject=True
+                elif not (d.get("ChangeSource")=="DirectModification" and d.get("Evaluation")=="Dynamic"):
+                    return False
+            if not found_subject:
+                return False
+        else:
+            if v.get("ResourceType")!="AWS::Lambda::Url" or v.get("Replacement") not in {"Conditional","False"}:
+                return False
+            for d in v["Details"]:
+                t=d.get("Target",{})
+                if not (t.get("Attribute")=="Properties" and t.get("Name")=="TargetFunctionArn" and t.get("RequiresRecreation")=="Always" and d.get("Evaluation")=="Dynamic" and d.get("ChangeSource")=="ResourceAttribute" and d.get("CausingEntity")==urls[resource]+".Arn"):
+                    return False
+    return True
+
+def physical_ids():
+    resources=aws("cloudformation","describe-stack-resources","--stack-name",STACK)["StackResources"]
+    expected={"ApiFunction","WebhookFunction","ApiUrl","WebhookUrl"}
+    ids={x["LogicalResourceId"]:x.get("PhysicalResourceId") for x in resources if x["LogicalResourceId"] in expected}
+    if set(ids)!=expected or not all(ids.values()):
+        raise ValueError("Could not verify existing resource identities")
+    return ids
+
 def main():
     p=stack()
     print("This step ONLY selects the account; no payment or live access will be enabled.")
@@ -46,22 +90,25 @@ def main():
         aws("cloudformation","wait","change-set-create-complete","--stack-name",STACK,"--change-set-name",name)
         cs=aws("cloudformation","describe-change-set","--stack-name",STACK,"--change-set-name",name)
         changes=[(v["ResourceChange"].get("Action"),v["ResourceChange"].get("LogicalResourceId"),v["ResourceChange"].get("Replacement")) for v in cs.get("Changes",[])]
-        if cs.get("Status")!="CREATE_COMPLETE" or cs.get("ExecutionStatus")!="AVAILABLE" or not changes or any(a!="Modify" or i not in {"ApiFunction","WebhookFunction","ApiUrl","WebhookUrl"} or r not in {"False",None} for a,i,r in changes):
+        if not review_changes(cs):
             print("Unexpected change set; do not execute.");return 1
         actual={x["ParameterKey"]:x.get("ParameterValue") for x in cs.get("Parameters",[])}
-        if actual.get("Enabled")!="false" or actual.get("TestSubjects")!=sub:
+        expected={**p,"Enabled":"false","TestSubjects":sub}
+        if actual!=expected:
             print("Could not verify disabled configuration; do not execute.");return 1
         print("Reviewed resource changes:",", ".join(i for _,i,_ in changes))
+        before_ids=physical_ids()
+        print("Reviewed URL warnings: unchanged Lambda ARN dependencies only.")
         print("Change set:",name)
         print("It will modify only the selected pilot account, and billing will stay OFF.")
         if input("Account owner: type APPLY to apply this disabled update: ")!="APPLY":
             print("Prepared but not executed.");return 0
-        if stack()!=p:
+        if stack()!=p or physical_ids()!=before_ids:
             print("Stack parameters changed since review. Stopped.");return 1
         aws("cloudformation","execute-change-set","--stack-name",STACK,"--change-set-name",name)
         aws("cloudformation","wait","stack-update-complete","--stack-name",STACK)
-        if stack().get("TestSubjects")!=sub:
-            print("Account selection could not be verified.");return 1
+        if stack()!=expected or physical_ids()!=before_ids:
+            print("Account selection or resource identities could not be verified. Keep billing disabled.");return 1
         print("PASS: pilot account selected; live billing remains disabled.")
         return 0
 if __name__=="__main__":
