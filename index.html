@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <style>.knovi-trust-links{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:.82rem;margin-top:14px}.knovi-trust-links a{color:inherit;text-underline-offset:3px}.knovi-trust-links a:focus-visible{outline:2px solid currentColor;outline-offset:3px}</style>
   <title>Knovi — AI Quiz Generator</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgYXJpYS1oaWRkZW49InRydWUiPjxyZWN0IHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgcng9IjE0IiBmaWxsPSIjMzczMGEzIi8+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTExIDEwaDd2MTNsMTEtMTJoOUwyNiAyNGwxMiAxNGgtOUwxOCAyNXYxM2gtN3oiLz48cGF0aCBmaWxsPSIjOTNmNWNjIiBkPSJtMzYgMTkgMiA1IDUgMi01IDItMiA1LTItNS01LTIgNS0yeiIvPjwvc3ZnPg==">
   <style>
@@ -264,6 +267,7 @@ if (params.has("code") || params.has("error")) {
           <select id="theme-select" aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
         </div>
         <button id="toggle-sidebar-btn" class="secondary-btn small-btn" type="button" aria-expanded="true" aria-label="Collapse sidebar">Collapse sidebar</button>
+        <nav class="knovi-trust-links" aria-label="Knovi information"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms of use</a><a href="/contact.html">Contact &amp; security</a></nav>
       </div>
     </aside>
 
@@ -276,6 +280,7 @@ if (params.has("code") || params.has("error")) {
           <p>Build quizzes from your notes, prepare for SAT, PSAT, AP and Science Olympiad, and organize your study schedule.</p>
           <button type="button" id="welcome-signin">Sign in to Knovi →</button>
           <p class="credit-muted">AI tools send relevant notes to an external service. Leave out private information.</p>
+          <nav class="knovi-trust-links" aria-label="Knovi information"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms of use</a><a href="/contact.html">Contact &amp; security</a></nav>
         </div>
         <div class="knovi-demo">
           <div class="knovi-paper">
