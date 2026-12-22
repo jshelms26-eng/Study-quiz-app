@@ -4,21 +4,21 @@ import {SecretsManagerClient,GetSecretValueCommand} from "@aws-sdk/client-secret
 import {DynamoDBClient} from "@aws-sdk/client-dynamodb";
 import {DynamoDBDocumentClient,GetCommand,UpdateCommand,TransactWriteCommand} from "@aws-sdk/lib-dynamodb";
 import {createPublicKey,verify} from "node:crypto";
-import {createBilling} from "./core.mjs";
+import {createBilling,createPilotGate} from "./core.mjs";
 import {createRepository} from "./repository.mjs";
 const issuer=process.env.KNOVI_COGNITO_ISSUER;
 const clientId=process.env.KNOVI_COGNITO_CLIENT_ID;
 const origin=process.env.KNOVI_BILLING_ORIGIN;
 const account=process.env.KNOVI_BILLING_ACCOUNT;
 const mode=process.env.KNOVI_BILLING_MODE;
-const allow=new Set((process.env.KNOVI_BILLING_TEST_SUBJECTS||"").split(",").map(x=>x.trim()).filter(Boolean));
-const allowSubject=s=>typeof s==="string"&&s.length>0&&s.length<=128&&(mode==="live"||allow.has(s));
+const pilot=createPilotGate({mode,origin,subjects:process.env.KNOVI_BILLING_TEST_SUBJECTS});
+const allowSubject=pilot.allowSubject;
 let cache, expires=0, jwks, jwksExpiry=0;
 const respond=(statusCode,body)=>({statusCode,headers:{"content-type":"application/json","cache-control":"no-store","x-content-type-options":"nosniff"},body:JSON.stringify(body)});
 function enabled(){return process.env.KNOVI_BILLING_ENABLED==="true" && ["sandbox","live"].includes(mode) &&
   /^https:\/\/cognito-idp\.[a-z0-9-]+\.amazonaws\.com\/[\w-]+$/.test(issuer||"") &&
   !!clientId && !!origin && /^acct_[A-Za-z0-9]+$/.test(account||"") &&
-  (mode==="live"?origin==="https://studyknovi.app":allow.size>0&&origin!=="https://studyknovi.app");}
+  pilot.ready;}
 async function services(){
   if(!enabled())throw Error("Billing disabled");
   if(cache&&expires>Date.now())return cache;
