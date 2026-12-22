@@ -196,9 +196,8 @@
   for (const id of ["notes-input","plan-notes-input","ap-notes","fc-notes","sum-notes","tutor-notes","exam-notes"]) {
     window.knoviNotes?.($(id));
   }
-  // Non-production preview must be explicitly configured with its verified HTTPS origin.
-  // Null is deliberate: hosting access is currently unavailable; fail closed.
-  const SANDBOX_PREVIEW_ORIGIN = null;
+  // Use only the verified, existing non-production Amplify environment alias.
+  const SANDBOX_PREVIEW_ORIGIN = "https://preview-sczd--estudioso.amplify.app";
   const SANDBOX_BILLING_URL = "https://mgotp5daqneh5nvjyn4o3nmnma0xnmyv.lambda-url.us-east-2.on.aws/";
   const sandboxUI = window.knoviSandboxBilling;
   const sandboxActive = () => Boolean(ownsStorage() && sandboxUI?.enabled({origin:location.origin,previewOrigin:SANDBOX_PREVIEW_ORIGIN,search:location.search}));
