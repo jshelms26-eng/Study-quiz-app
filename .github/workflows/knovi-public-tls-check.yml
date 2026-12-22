@@ -1,0 +1,25 @@
+name: Knovi public TLS diagnostic
+on:
+  push:
+    branches: [knovi-billing-preview-qa]
+    paths: ['.github/workflows/knovi-public-tls-check.yml']
+permissions:
+  contents: read
+jobs:
+  tls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify public DNS and HTTPS without bypassing certificates
+        shell: bash
+        run: |
+          set +e
+          for host in studyknovi.app www.studyknovi.app; do
+            echo "=== ${host} ==="
+            getent ahosts "${host}" | head -6
+            timeout 20 openssl s_client -connect "${host}:443" -servername "${host}" -verify_hostname "${host}" -verify_return_error -brief </dev/null 2>&1
+            echo "TLS command status=$?"
+            curl --max-time 20 --proto '=https' --silent --show-error --output /dev/null --write-out 'HTTPS status=%{http_code}; verify=%{ssl_verify_result}; remote=%{remote_ip}\n' "https://${host}/"
+            echo "HTTPS command status=$?"
+          done
+          exit 0
