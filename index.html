@@ -202,6 +202,8 @@
 const domain = "https://us-east-2cdv52773x.auth.us-east-2.amazoncognito.com";
 const client = "3rnfhleib6217ns4gdoit1edb1";
 const redirect = location.origin + "/";
+const billingPreviewOrigin = "https://preview-sczd--estudioso.amplify.app";
+const previewOptIn = location.origin === billingPreviewOrigin && new URLSearchParams(location.search).get("billing_sandbox") === "1";
 const encode = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const status = document.getElementById("account-status");
 const login = document.getElementById("account-login");
@@ -223,7 +225,7 @@ login.onclick = async () => {
     const state = encode(crypto.getRandomValues(new Uint8Array(24)));
     const nonce = encode(crypto.getRandomValues(new Uint8Array(24)));
     const challenge = encode(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))));
-    sessionStorage.setItem("estudioso.pkce",JSON.stringify({verifier,state,nonce,started:Date.now()}));
+    sessionStorage.setItem("estudioso.pkce",JSON.stringify({verifier,state,nonce,started:Date.now(),billingPreview:previewOptIn}));
     location.assign(domain+"/oauth2/authorize?"+new URLSearchParams({client_id:client,response_type:"code",scope:"openid email",redirect_uri:redirect,state,nonce,code_challenge:challenge,code_challenge_method:"S256"}));
   } catch { status.textContent = "Unable to start sign-in."; }
 };
@@ -240,6 +242,7 @@ function checkSessionExpiry(){if(initialAccount&&window.estudiosoAccount()!==ini
 setInterval(checkSessionExpiry,15000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkSessionExpiry();});
 if (params.has("code") || params.has("error")) {
+  let returnLocation = redirect;
   try {
     const pending = JSON.parse(sessionStorage.getItem("estudioso.pkce"));
     sessionStorage.removeItem("estudioso.pkce");
@@ -253,10 +256,12 @@ if (params.has("code") || params.has("error")) {
     if(claims.nonce!==pending.nonce)throw Error("Invalid sign-in response");
     sessionStorage.setItem(key,JSON.stringify({idToken:tokens.id_token,expires:Date.now()+Number(tokens.expires_in)*1000}));
     if(!window.estudiosoAccount()){sessionStorage.removeItem(key);throw Error("Invalid session");}
-    history.replaceState(null,"",redirect);
+    // Preserve explicit sandbox opt-in across the OAuth round trip, only on the approved preview.
+    if(pending.billingPreview===true && location.origin===billingPreviewOrigin) returnLocation += "?billing_sandbox=1";
+    history.replaceState(null,"",returnLocation);
     location.reload();
   } catch { status.textContent = "Sign-in failed. Please try again."; }
-  finally { history.replaceState(null,"",redirect); }
+  finally { history.replaceState(null,"",returnLocation); }
 }
 </script>
         <div class="workspace-preferences">
