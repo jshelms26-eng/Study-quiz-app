@@ -196,8 +196,16 @@
   for (const id of ["notes-input","plan-notes-input","ap-notes","fc-notes","sum-notes","tutor-notes","exam-notes"]) {
     window.knoviNotes?.($(id));
   }
+  // Non-production preview must be explicitly configured with its verified HTTPS origin.
+  // Null is deliberate: hosting access is currently unavailable; fail closed.
+  const SANDBOX_PREVIEW_ORIGIN = null;
+  const SANDBOX_BILLING_URL = "https://mgotp5daqneh5nvjyn4o3nmnma0xnmyv.lambda-url.us-east-2.on.aws/";
+  const sandboxUI = window.knoviSandboxBilling;
+  const sandboxActive = () => Boolean(ownsStorage() && sandboxUI?.enabled({origin:location.origin,previewOrigin:SANDBOX_PREVIEW_ORIGIN,search:location.search}));
   let pendingIdentity;
   async function signedAwsRequest(payload, service = "lambda", action = "") {
+    const sandboxRequest=service==="lambda" && typeof payload?.action==="string" && payload.action.startsWith("billing_sandbox_");
+    if(sandboxRequest && (!sandboxActive() || !sandboxUI.actions.has(payload.action))) throw new Error("Sandbox billing unavailable.");
     let session;
     try { session = JSON.parse(sessionStorage.getItem("estudioso.session")); } catch {}
     if (!session?.idToken || session.expires <= Date.now()) throw new Error("Sign in to Knovi before generating a quiz.");
@@ -224,7 +232,7 @@
     const {identity, credentials} = await pendingIdentity.promise;
     if (!credentials?.AccessKeyId || !credentials.SecretKey || !credentials.SessionToken) throw new Error("AWS credentials unavailable.");
     if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
-    const url = new URL(service === "dynamodb" ? "https://dynamodb.us-east-2.amazonaws.com/" : "https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
+    const url = new URL(sandboxRequest ? SANDBOX_BILLING_URL : service === "dynamodb" ? "https://dynamodb.us-east-2.amazonaws.com/" : "https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
     const body = JSON.stringify(service === "dynamodb" ? payload(identity.IdentityId) : { ...payload, idToken: session.idToken });
     const enc = new TextEncoder();
     const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,"0")).join("");
@@ -254,6 +262,23 @@
   }
 
   const signedQuizRequest = payload => signedAwsRequest(payload);
+  const sandboxPanel=$("sandbox-billing");
+  if(sandboxPanel && sandboxUI){
+    const controller=sandboxUI.bind({
+      panel:sandboxPanel,status:$("sandbox-billing-status"),plus:$("sandbox-plus"),
+      pro:$("sandbox-pro"),portal:$("sandbox-portal"),refresh:$("sandbox-refresh"),
+      open:$("workspace-credit-link"),dialog:$("credit-dialog"),
+      request:async(payload)=>{const response=await signedQuizRequest(payload);if(!response.ok)throw Error("Sandbox unavailable");return response.json();},
+      session:()=>sessionStorage.getItem("estudioso.session"),active:sandboxActive,
+      redirect:url=>location.assign(url),returned:new URLSearchParams(location.search).get("sandbox_checkout")
+    });
+    // On a verified sandbox return, show membership without relying on URL state as proof.
+    if(sandboxActive() && ["complete","cancelled"].includes(new URLSearchParams(location.search).get("sandbox_checkout"))){
+      $("workspace-credit-link")?.click();
+      controller.reload();
+    }
+  }
+
   async function db(action, params) {
     if(!["GetItem","PutItem","DeleteItem","Query"].includes(action))throw new Error("Unsupported storage action.");
     const response = await signedAwsRequest(id => ({TableName:"EstudiosoUserData", ...params(id)}), "dynamodb", action);
