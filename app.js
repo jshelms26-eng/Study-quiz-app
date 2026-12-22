@@ -201,10 +201,11 @@
   const SANDBOX_BILLING_URL = "https://mgotp5daqneh5nvjyn4o3nmnma0xnmyv.lambda-url.us-east-2.on.aws/";
   const sandboxUI = window.knoviSandboxBilling;
   const sandboxActive = () => Boolean(ownsStorage() && sandboxUI?.enabled({origin:location.origin,previewOrigin:SANDBOX_PREVIEW_ORIGIN,search:location.search}));
-  // No production endpoint is configured in this review branch.
-  const PRODUCTION_BILLING_URL = null;
+  // Staged production endpoint; the review branch must not start billing.
+  const PRODUCTION_BILLING_ENABLED = false;
+  const PRODUCTION_BILLING_URL = "https://e5wsyc5iw2fujvaxcdqne5cmni0ccatq.lambda-url.us-east-2.on.aws/";
   const productionUI = window.knoviBillingCandidate;
-  const productionActive = () => Boolean(ownsStorage() && productionUI?.enabled({origin:location.origin,endpoint:PRODUCTION_BILLING_URL}));
+  const productionActive = () => Boolean(PRODUCTION_BILLING_ENABLED && ownsStorage() && productionUI?.enabled({origin:location.origin,endpoint:PRODUCTION_BILLING_URL}));
   let pendingIdentity;
   async function signedAwsRequest(payload, service = "lambda", action = "") {
     const sandboxRequest=service==="lambda" && typeof payload?.action==="string" && payload.action.startsWith("billing_sandbox_");
