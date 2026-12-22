@@ -1,3 +1,12 @@
+// Pilot only: never interpret live mode as permission for an arbitrary account.
+export function createPilotGate({mode,origin,subjects}) {
+  const list=typeof subjects==="string"?subjects.split(",").map(s=>s.trim()).filter(Boolean):[];
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const allow=new Set(list);
+  const ready=list.length>0 && list.every(s=>uuid.test(s)) &&
+    (mode==="live"?origin==="https://studyknovi.app":mode==="sandbox"&&typeof origin==="string"&&origin.startsWith("https://")&&origin!=="https://studyknovi.app");
+  return Object.freeze({ready,allowSubject:s=>ready&&typeof s==="string"&&allow.has(s)});
+}
 function modeObject(value, live) {
   if (!value || value.livemode !== live) throw new Error("Unexpected billing environment");
   return value;
