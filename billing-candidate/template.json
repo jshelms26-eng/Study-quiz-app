@@ -1,0 +1,603 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Knovi billing candidate; disabled by default. Separate billing ledger and owner-reviewed credentials.",
+  "Parameters": {
+    "ArtifactBucket": {
+      "Type": "String"
+    },
+    "ArtifactKey": {
+      "Type": "String"
+    },
+    "SecretArn": {
+      "Type": "String",
+      "AllowedPattern": "arn:[^:]+:secretsmanager:us-east-2:[0-9]{12}:secret:knovi/billing-(production|sandbox-candidate)-.+"
+    },
+    "CognitoIssuer": {
+      "Type": "String",
+      "AllowedPattern": "https://cognito-idp\\.us-east-2\\.amazonaws\\.com/[^/]+"
+    },
+    "CognitoClientId": {
+      "Type": "String"
+    },
+    "CognitoAuthRoleArn": {
+      "Type": "String",
+      "AllowedPattern": "arn:[^:]+:iam::[0-9]{12}:role/.+"
+    },
+    "TestSubjects": {
+      "Type": "String",
+      "Default": ""
+    },
+    "Enabled": {
+      "Type": "String",
+      "Default": "false",
+      "AllowedValues": [
+        "false",
+        "true"
+      ]
+    },
+    "BillingMode": {
+      "Type": "String",
+      "AllowedValues": [
+        "sandbox",
+        "live"
+      ],
+      "Default": "sandbox"
+    },
+    "ExpectedAccount": {
+      "Type": "String",
+      "AllowedPattern": "acct_[A-Za-z0-9]+"
+    },
+    "Origin": {
+      "Type": "String",
+      "Default": "https://example.invalid",
+      "AllowedPattern": "https://[A-Za-z0-9.-]+"
+    },
+    "CreateRoutes": {
+      "Type": "String",
+      "Default": "false",
+      "AllowedValues": [
+        "false",
+        "true"
+      ]
+    }
+  },
+  "Resources": {
+    "SandboxTable": {
+      "Type": "AWS::DynamoDB::Table",
+      "Properties": {
+        "TableName": {
+          "Fn::If": [
+            "Live",
+            "knovi-billing-production",
+            "knovi-billing-candidate"
+          ]
+        },
+        "BillingMode": "PAY_PER_REQUEST",
+        "AttributeDefinitions": [
+          {
+            "AttributeName": "pk",
+            "AttributeType": "S"
+          }
+        ],
+        "KeySchema": [
+          {
+            "AttributeName": "pk",
+            "KeyType": "HASH"
+          }
+        ],
+        "SSESpecification": {
+          "SSEEnabled": true
+        }
+      }
+    },
+    "ApiLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/aws/lambda/knovi-billing-${BillingMode}-candidate-api"
+        },
+        "RetentionInDays": 14
+      }
+    },
+    "ApiRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "BillingLedger",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:UpdateItem",
+                    "dynamodb:PutItem"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "SandboxTable",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Fn::If": [
+                    "BillingEnabled",
+                    {
+                      "Effect": "Allow",
+                      "Action": "secretsmanager:GetSecretValue",
+                      "Resource": {
+                        "Ref": "SecretArn"
+                      }
+                    },
+                    {
+                      "Ref": "AWS::NoValue"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/knovi-billing-${BillingMode}-candidate-api:*"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "ApiFunction": {
+      "Type": "AWS::Lambda::Function",
+      "DependsOn": "ApiLogs",
+      "Properties": {
+        "FunctionName": {
+          "Fn::Sub": "knovi-billing-${BillingMode}-candidate-api"
+        },
+        "Runtime": "nodejs26.x",
+        "Handler": "lambda.api",
+        "Role": {
+          "Fn::GetAtt": [
+            "ApiRole",
+            "Arn"
+          ]
+        },
+        "Code": {
+          "S3Bucket": {
+            "Ref": "ArtifactBucket"
+          },
+          "S3Key": {
+            "Ref": "ArtifactKey"
+          }
+        },
+        "Timeout": 30,
+        "MemorySize": 256,
+        "Environment": {
+          "Variables": {
+            "KNOVI_BILLING_ENABLED": {
+              "Ref": "Enabled"
+            },
+            "KNOVI_BILLING_MODE": {
+              "Ref": "BillingMode"
+            },
+            "KNOVI_BILLING_ACCOUNT": {
+              "Ref": "ExpectedAccount"
+            },
+            "KNOVI_BILLING_ORIGIN": {
+              "Ref": "Origin"
+            },
+            "KNOVI_BILLING_TEST_SUBJECTS": {
+              "Ref": "TestSubjects"
+            },
+            "KNOVI_COGNITO_ISSUER": {
+              "Ref": "CognitoIssuer"
+            },
+            "KNOVI_COGNITO_CLIENT_ID": {
+              "Ref": "CognitoClientId"
+            }
+          }
+        }
+      }
+    },
+    "ApiUrl": {
+      "Type": "AWS::Lambda::Url",
+      "Properties": {
+        "TargetFunctionArn": {
+          "Fn::GetAtt": [
+            "ApiFunction",
+            "Arn"
+          ]
+        },
+        "AuthType": "AWS_IAM",
+        "Cors": {
+          "AllowOrigins": [
+            {
+              "Ref": "Origin"
+            }
+          ],
+          "AllowMethods": [
+            "POST"
+          ],
+          "AllowHeaders": [
+            "content-type",
+            "authorization",
+            "x-amz-date",
+            "x-amz-security-token",
+            "x-amz-content-sha256"
+          ],
+          "MaxAge": 300
+        }
+      },
+      "Condition": "Active"
+    },
+    "ApiInvokeUrl": {
+      "Type": "AWS::Lambda::Permission",
+      "DependsOn": "ApiUrl",
+      "Properties": {
+        "Action": "lambda:InvokeFunctionUrl",
+        "FunctionName": {
+          "Ref": "ApiFunction"
+        },
+        "Principal": {
+          "Ref": "CognitoAuthRoleArn"
+        },
+        "FunctionUrlAuthType": "AWS_IAM"
+      },
+      "Condition": "Active"
+    },
+    "ApiInvokeViaUrl": {
+      "Type": "AWS::Lambda::Permission",
+      "DependsOn": "ApiUrl",
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": {
+          "Ref": "ApiFunction"
+        },
+        "Principal": {
+          "Ref": "CognitoAuthRoleArn"
+        },
+        "InvokedViaFunctionUrl": true
+      },
+      "Condition": "Active"
+    },
+    "WebhookLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/aws/lambda/knovi-billing-${BillingMode}-candidate-webhook"
+        },
+        "RetentionInDays": 14
+      }
+    },
+    "WebhookRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "BillingLedger",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:UpdateItem",
+                    "dynamodb:PutItem"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "SandboxTable",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Fn::If": [
+                    "BillingEnabled",
+                    {
+                      "Effect": "Allow",
+                      "Action": "secretsmanager:GetSecretValue",
+                      "Resource": {
+                        "Ref": "SecretArn"
+                      }
+                    },
+                    {
+                      "Ref": "AWS::NoValue"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/knovi-billing-${BillingMode}-candidate-webhook:*"
+                  }
+                },
+                {
+                  "Fn::If": [
+                    "BillingEnabled",
+                    {
+                      "Effect": "Allow",
+                      "Action": [
+                        "dynamodb:GetItem",
+                        "dynamodb:UpdateItem"
+                      ],
+                      "Resource": {
+                        "Fn::If": [
+                          "Live",
+                          {
+                            "Fn::Sub": "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/estudioso-credits"
+                          },
+                          {
+                            "Fn::GetAtt": [
+                              "CandidateCreditTable",
+                              "Arn"
+                            ]
+                          }
+                        ]
+                      },
+                      "Condition": {
+                        "ForAllValues:StringEquals": {
+                          "dynamodb:Attributes": [
+                            "userId",
+                            "recordType",
+                            "tier",
+                            "manualTier",
+                            "subscriptionTier"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "Ref": "AWS::NoValue"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "WebhookFunction": {
+      "Type": "AWS::Lambda::Function",
+      "DependsOn": "WebhookLogs",
+      "Properties": {
+        "FunctionName": {
+          "Fn::Sub": "knovi-billing-${BillingMode}-candidate-webhook"
+        },
+        "Runtime": "nodejs26.x",
+        "Handler": "lambda.webhook",
+        "Role": {
+          "Fn::GetAtt": [
+            "WebhookRole",
+            "Arn"
+          ]
+        },
+        "Code": {
+          "S3Bucket": {
+            "Ref": "ArtifactBucket"
+          },
+          "S3Key": {
+            "Ref": "ArtifactKey"
+          }
+        },
+        "Timeout": 30,
+        "MemorySize": 256,
+        "Environment": {
+          "Variables": {
+            "KNOVI_BILLING_ENABLED": {
+              "Ref": "Enabled"
+            },
+            "KNOVI_BILLING_MODE": {
+              "Ref": "BillingMode"
+            },
+            "KNOVI_BILLING_ACCOUNT": {
+              "Ref": "ExpectedAccount"
+            },
+            "KNOVI_BILLING_ORIGIN": {
+              "Ref": "Origin"
+            },
+            "KNOVI_BILLING_TEST_SUBJECTS": {
+              "Ref": "TestSubjects"
+            },
+            "KNOVI_COGNITO_ISSUER": {
+              "Ref": "CognitoIssuer"
+            },
+            "KNOVI_COGNITO_CLIENT_ID": {
+              "Ref": "CognitoClientId"
+            }
+          }
+        }
+      }
+    },
+    "WebhookUrl": {
+      "Type": "AWS::Lambda::Url",
+      "Properties": {
+        "TargetFunctionArn": {
+          "Fn::GetAtt": [
+            "WebhookFunction",
+            "Arn"
+          ]
+        },
+        "AuthType": "NONE"
+      },
+      "Condition": "Active"
+    },
+    "WebhookInvokeUrl": {
+      "Type": "AWS::Lambda::Permission",
+      "DependsOn": "WebhookUrl",
+      "Properties": {
+        "Action": "lambda:InvokeFunctionUrl",
+        "FunctionName": {
+          "Ref": "WebhookFunction"
+        },
+        "Principal": "*",
+        "FunctionUrlAuthType": "NONE"
+      },
+      "Condition": "Active"
+    },
+    "WebhookInvokeViaUrl": {
+      "Type": "AWS::Lambda::Permission",
+      "DependsOn": "WebhookUrl",
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": {
+          "Ref": "WebhookFunction"
+        },
+        "Principal": "*",
+        "InvokedViaFunctionUrl": true
+      },
+      "Condition": "Active"
+    },
+    "CandidateCreditTable": {
+      "Type": "AWS::DynamoDB::Table",
+      "Condition": "Sandbox",
+      "Properties": {
+        "TableName": "knovi-credits-candidate",
+        "BillingMode": "PAY_PER_REQUEST",
+        "AttributeDefinitions": [
+          {
+            "AttributeName": "userId",
+            "AttributeType": "S"
+          },
+          {
+            "AttributeName": "recordType",
+            "AttributeType": "S"
+          }
+        ],
+        "KeySchema": [
+          {
+            "AttributeName": "userId",
+            "KeyType": "HASH"
+          },
+          {
+            "AttributeName": "recordType",
+            "KeyType": "RANGE"
+          }
+        ],
+        "SSESpecification": {
+          "SSEEnabled": true
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "ApiUrl": {
+      "Value": {
+        "Fn::GetAtt": [
+          "ApiUrl",
+          "FunctionUrl"
+        ]
+      },
+      "Condition": "Active"
+    },
+    "WebhookUrl": {
+      "Value": {
+        "Fn::GetAtt": [
+          "WebhookUrl",
+          "FunctionUrl"
+        ]
+      },
+      "Condition": "Active"
+    },
+    "BillingEnabled": {
+      "Value": {
+        "Ref": "Enabled"
+      }
+    }
+  },
+  "Conditions": {
+    "Live": {
+      "Fn::Equals": [
+        {
+          "Ref": "BillingMode"
+        },
+        "live"
+      ]
+    },
+    "Sandbox": {
+      "Fn::Equals": [
+        {
+          "Ref": "BillingMode"
+        },
+        "sandbox"
+      ]
+    },
+    "Active": {
+      "Fn::Equals": [
+        {
+          "Ref": "CreateRoutes"
+        },
+        "true"
+      ]
+    },
+    "BillingEnabled": {
+      "Fn::Equals": [
+        {
+          "Ref": "Enabled"
+        },
+        "true"
+      ]
+    }
+  },
+  "Rules": {
+    "EnabledRequiresRoutes": {
+      "RuleCondition": {
+        "Fn::Equals": [
+          {
+            "Ref": "Enabled"
+          },
+          "true"
+        ]
+      },
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Equals": [
+              {
+                "Ref": "CreateRoutes"
+              },
+              "true"
+            ]
+          },
+          "AssertDescription": "Configure reviewed routes before enabling billing."
+        }
+      ]
+    }
+  }
+}
