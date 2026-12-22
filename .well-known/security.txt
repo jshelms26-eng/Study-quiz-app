@@ -1,0 +1,4 @@
+Contact: mailto:Studyknovi@gmail.com
+Expires: 2027-12-22T00:00:00Z
+Preferred-Languages: en
+Canonical: https://studyknovi.app/.well-known/security.txt
