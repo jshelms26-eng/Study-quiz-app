@@ -1,0 +1,72 @@
+name: Public site trust checks
+on:
+  push:
+    branches: [knovi-public-trust, main]
+    paths: ['index.html', 'privacy.html', 'terms.html', 'contact.html', 'trust.css', '.well-known/security.txt', '.github/workflows/public-site-trust.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify public pages and scan current source
+        run: |
+          python3 - <<'PY'
+          import re, subprocess, pathlib, urllib.parse
+          from html.parser import HTMLParser
+          class Page(HTMLParser):
+              def __init__(self, path):
+                  super().__init__(); self.links=[]; self.scripts=[]; self.h1=0; self.csp=False; self.feed(path.read_text())
+              def handle_starttag(self, tag, attrs):
+                  a=dict(attrs)
+                  if tag=='a': self.links.append(a.get('href',''))
+                  if tag=='script': self.scripts.append(a.get('src','inline'))
+                  if tag=='h1': self.h1+=1
+                  if tag=='meta' and a.get('http-equiv','').lower()=='content-security-policy': self.csp=True
+          names=['privacy.html','terms.html','contact.html']
+          index=Page(pathlib.Path('index.html'))
+          assert all('/'+n in index.links for n in names)
+          assert index.csp
+          for n in names:
+              p=Page(pathlib.Path(n))
+              assert p.h1==1 and p.csp and not p.scripts
+              assert all('/'+m in p.links for m in names)
+              assert 'mailto:Studyknovi@gmail.com' in p.links
+              for link in p.links:
+                  if link.startswith('/') and link!='/': assert pathlib.Path(link[1:]).is_file()
+          assert pathlib.Path('trust.css').stat().st_size>100
+          assert pathlib.Path('.well-known/security.txt').read_text().startswith('Contact: mailto:')
+          print('PASS: public pages, navigation, support links and CSP')
+          patterns={
+              'AWS access key':r'\b(?:AKIA|ASIA)[A-Z0-9]{16}\b',
+              'private key':r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----',
+              'Groq API key':r'\bgsk_[A-Za-z0-9]{40,}\b',
+              'Stripe live key':r'\b(?:sk|rk)_live_[A-Za-z0-9]{20,}\b',
+              'GitHub token':r'\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{50,})\b',
+          }
+          found=[]
+          for name in subprocess.check_output(['git','ls-files','-z']).decode().split('\0'):
+              if not name or name.startswith('.github/workflows/'): continue
+              p=pathlib.Path(name)
+              if not p.is_file() or p.stat().st_size>2000000: continue
+              try: s=p.read_text()
+              except UnicodeError: continue
+              for label,pattern in patterns.items():
+                  if re.search(pattern,s): found.append((name,label))
+          print('High-confidence credential-pattern matches (paths/types only):',found)
+          assert not found, 'Possible credentials require investigation'
+          for script in index.scripts:
+              if script=='inline': continue
+              parsed=urllib.parse.urlparse(script)
+              assert not parsed.netloc and not parsed.scheme, 'External script tag requires review'
+              assert pathlib.Path(parsed.path.lstrip('/')).is_file(), 'Missing script file'
+          print('PASS: initial script tags reference existing local files')
+          PY
+      - name: Inspect public HTTPS response
+        run: |
+          curl --silent --show-error --fail --max-time 20 --output /dev/null --dump-header /tmp/knovi-headers https://studyknovi.app/
+          grep -iE '^(HTTP/|strict-transport-security:|x-content-type-options:|x-frame-options:|content-security-policy:|referrer-policy:|permissions-policy:)' /tmp/knovi-headers || true
+          echo 'HTTPS request succeeded with certificate validation enabled'
