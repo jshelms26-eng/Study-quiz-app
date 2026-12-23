@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BANK,BY_ID,DOMAINS,FORMATS,buildDrill,grade,nextModule,correct,numeric,metrics,studyPlan} from './engine.mjs';
 import {calculate} from './calculator.mjs';
-test('508 unique, complete, gradeable questions across all eight domains',()=>{
- assert.equal(BANK.length,508);
- assert.equal(new Set(BANK.map(q=>q.id)).size,508);
+test('668 unique, complete, gradeable questions across all eight domains',()=>{
+ assert.equal(BANK.length,668);
+ assert.equal(new Set(BANK.map(q=>q.id)).size,668);
  for(const d of Object.values(DOMAINS).flat()) {
   const qs=BANK.filter(q=>q.domain===d);
   assert.ok(qs.length>=16);
@@ -39,4 +39,14 @@ test('calculator supports operator precedence and safely rejects non-math',()=>{
 test('progress and bounded study plan',()=>{
  const q=BANK[0],m=metrics({[q.id]:{attempts:3,correct:2}});assert.equal(m.accuracy,67);assert.equal(m.byDomain[q.domain].attempted,3);
  assert.equal(studyPlan({},'2027-02-01',25,new Date('2026-12-20T12:00:00')).length,14);
+});
+test('new math families independently checked for all 144 parameter sets',()=>{
+ for(let n=1;n<=12;n++){
+  const a=n+2,b=n+4;
+  const expected=[n+4,2*a,a*(n+5),n+3,n+4,(n+3)*(n+5),13*(n+2),3*(n+1)**2,50,n+8,(a/(a+b))**2,60*(n+4)];
+  for(let j=0;j<expected.length;j++){
+   const item=BY_ID['math-'+(37+j)+'-'+n];assert.ok(item,item?.id);
+   assert.ok(Math.abs(numeric(item.answer)-expected[j])<1e-8,item.id+' '+item.answer+' expected '+expected[j]);
+  }
+ }
 });

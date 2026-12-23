@@ -804,8 +804,8 @@
       const response=await signedQuizRequest({action:"flashcards",notes,count,requestId:crypto.randomUUID()});
       const result=await response.json();
       if (!response.ok) throw new Error(typeof result?.error==="string"?result.error:"Flashcard service unavailable.");
-      const cards=cleanCards(result.cards).slice(0,count);
-      if (!ownsStorage() || !cards.length) throw new Error("No usable cards or session expired.");
+      const cards=window.knoviGenerationQuality.cards(result.cards,count);
+      if (!ownsStorage() || !cards.length) throw new Error("No valid, distinct flashcards were returned or your session expired. Refresh credits before retrying.");
       openDeck({id:crypto.randomUUID(),title,createdAt:new Date().toISOString(),cards},false);
       try {await saveCurrentDeck();fcStatus("Generated and saved "+cards.length+" cards.");}
       catch {fcStatus("Cards generated, but cloud save failed. Retry saving without spending more credits.");}
@@ -1524,8 +1524,8 @@
     try { parsed = await response.json(); } catch (_) { throw new Error("Invalid quiz service response."); }
     if (!response.ok) throw new Error(typeof parsed?.error === "string" ? parsed.error : "Quiz service error (" + response.status + ").");
     const questions = Array.isArray(parsed) ? parsed : parsed.questions;
-    const valid = Array.isArray(questions) ? questions.map(cleanQuestion).filter(Boolean) : [];
-    if (!valid.length) throw new Error("No usable questions were returned. Add more detailed notes and try again.");
+    const valid = window.knoviGenerationQuality.questions(questions,count,type).map(cleanQuestion).filter(Boolean);
+    if (!valid.length) throw new Error("No valid, explained questions were returned. Refresh your credit balance before retrying.");
     return valid.slice(0, count);
   }
 
@@ -1712,7 +1712,7 @@
       const questions = await requestQuestions(notes, count, type, difficulty);
       if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
       if (questions.length < count) {
-        setStatus("Created " + questions.length + " grounded questions. Your notes did not support " + count + " distinct questions without guessing.", "warning");
+        setStatus("Created " + questions.length + " validated questions. The response did not contain " + count + " distinct, usable questions. Review this result before generating again.", "warning");
       } else {
         setStatus("Your practice quiz is ready.", "success");
       }
