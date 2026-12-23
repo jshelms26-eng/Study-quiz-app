@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   study-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -20,7 +20,7 @@ jobs:
           node --test academy/*.test.mjs sat-prep/*.test.mjs scioly/*.test.mjs tests/*.test.cjs
       - name: Install isolated browser test dependencies
         run: |
-          npm install --no-save --no-package-lock playwright@1.58.2
+          npm install --no-save --no-package-lock playwright@1.62.1
           npx playwright install --with-deps chromium
       - name: Real Chromium UI test with isolated API fixtures
         run: node tests/browser-smoke.cjs
