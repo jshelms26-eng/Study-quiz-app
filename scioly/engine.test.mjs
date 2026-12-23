@@ -9,7 +9,7 @@ test('2027 catalog covers both complete event slates',()=>{
  for(const e of EVENTS){assert.ok(available(e.id).length>=4);for(const t of e.topics)assert.ok(available(e.id,t).length>0,e.id+' '+t);}
 });
 test('bank questions are unique, complete and correctly grade their declared answer',()=>{
- assert.equal(BANK.length,487);assert.equal(new Set(BANK.map(q=>q.id)).size,BANK.length);assert.equal(new Set(BANK.map(q=>q.prompt)).size,BANK.length);
+ assert.equal(BANK.length,555);assert.equal(new Set(BANK.map(q=>q.id)).size,BANK.length);assert.equal(new Set(BANK.map(q=>q.prompt)).size,BANK.length);
  for(const q of BANK){assert.ok(BY_EVENT[q.event].topics.includes(q.topic));assert.ok(q.explanation&&q.prompt&&q.answer);assert.ok(correct(q,q.answer),q.id);if(q.type==='choice'){assert.equal(new Set([q.answer,...q.distractors]).size,4,q.id);for(const d of q.distractors)assert.equal(correct(q,d),false);}}
 });
 test('all quiz combinations respect exact event, topic, difficulty and unique IDs',()=>{

@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BANK,BY_ID,DOMAINS,FORMATS,buildDrill,grade,nextModule,correct,numeric,metrics,studyPlan} from './engine.mjs';
 import {calculate} from './calculator.mjs';
-test('508 unique, complete, gradeable questions across all eight domains',()=>{
- assert.equal(BANK.length,508);
- assert.equal(new Set(BANK.map(q=>q.id)).size,508);
+test('668 unique, complete, gradeable questions across all eight domains',()=>{
+ assert.equal(BANK.length,668);
+ assert.equal(new Set(BANK.map(q=>q.id)).size,668);
  for(const d of Object.values(DOMAINS).flat()) {
   const qs=BANK.filter(q=>q.domain===d);
   assert.ok(qs.length>=16);

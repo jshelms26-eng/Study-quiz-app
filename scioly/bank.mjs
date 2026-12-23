@@ -1,3 +1,4 @@
+import {EXTRA} from './extra.mjs';
 import {BY_EVENT} from './catalog.mjs';
 // All prompts and explanations below are original. They are not tournament questions.
 const raw=`
@@ -284,5 +285,6 @@ const templates=[
 const variants=templates.flatMap(([event,topic,difficulty,fn],i)=>Array.from({length:10},(_,j)=>{
  const [prompt,answer,explanation]=fn(j+1);return {id:`variant-${i+1}-${j+1}`,family:`variant-${i+1}`,event,topic,difficulty,prompt,answer:String(answer),explanation,type:typeof answer==='number'?'numeric':'text',distractors:[]};
 }));
-export const BANK=[...fixed,...variants];
+for(const q of EXTRA)if(!BY_EVENT[q.event]?.topics.includes(q.topic))throw Error("Invalid extra event or topic: "+q.id);
+export const BANK=[...fixed,...variants,...EXTRA];
 export const BY_ID=Object.fromEntries(BANK.map(q=>[q.id,q]));

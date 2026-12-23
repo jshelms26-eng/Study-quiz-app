@@ -25,7 +25,7 @@ test('study studio AP, diagram, calendar and tier interface smoke test',async()=
 
 test('each sidebar destination opens its own panel without duplicating shared state',async()=>{
  let html='',handlers={},saved={},vals={};
- const pages=['adaptive','ap','cards','calendar','diagrams','sheet','video','packs'];
+ const pages=['adaptive','ap','cards','calendar','diagrams','geography','sheet','video','packs'];
  const nodes={};
  const root={set innerHTML(x){html=x},get innerHTML(){return html},set textContent(x){html=x},parentElement:null,querySelector(s){return {value:vals[s.slice(1)]||'',addEventListener(){},focus(){}}},addEventListener(e,f){handlers[e]=f}};
  nodes['academy-root']=root;
@@ -35,7 +35,7 @@ test('each sidebar destination opens its own panel without duplicating shared st
  globalThis.document={getElementById:id=>nodes[id]||null,querySelectorAll:()=>Object.values(nodes).filter(n=>n.dataset)};
  globalThis.localStorage={getItem:k=>saved[k],setItem:(k,v)=>saved[k]=v};
  await import('./ui.mjs?sidebar-routing');
- const titles=['Adaptive Practice','AP Prep','Spaced Review','Academic Calendar','Diagram Quizzes','Reference Sheets','Animated Lessons','Study Packs'];
+ const titles=['Adaptive Practice','AP Prep','Spaced Review','Academic Calendar','Diagram Quizzes','Geography Quizzes','Reference Sheets','Animated Lessons','Study Packs'];
  for(let i=0;i<pages.length;i++){const page=pages[i],id=page==='adaptive'?'nav-academy':'nav-academy-'+page,tab=page==='adaptive'?'academy-tab':'academy-'+page+'-tab';nodes[id].click();assert.equal(root.parentElement,nodes[tab]);assert.ok(html.includes('<h1>'+titles[i]+'</h1>'));assert.ok(!html.includes('aria-label="Study Studio"'));}
  nodes['nav-academy'].click();await handlers.click({target:{closest:()=>({dataset:{action:'page:calendar'}})}});assert.equal(root.parentElement,nodes['academy-calendar-tab']);
  vals={'ac-event':'Quiz day','ac-date':'2026-12-23','ac-kind':'Exam'};await handlers.click({target:{closest:()=>({dataset:{action:'add-event'}})}});nodes['nav-academy'].click();assert.match(html,/Quiz day/);
