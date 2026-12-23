@@ -12,3 +12,9 @@ test('flashcards reject repeats and trivial self answers; retain valid explanato
   const c={front:'Why does a higher temperature raise pressure at constant volume?',back:'Molecules move faster and collide with the walls harder and more often.'};
   assert.deepEqual(cards([c,{...c,front:c.front.toUpperCase()},{front:'ATP',back:'ATP'},null],10),[c]);
 });
+
+test('math signs, chemical capitalization and symbols are not treated as duplicates',()=>{
+ const algebra={question:'What is the negative square root of 4?',options:['−2','2','4','−4'],answer:'−2',explanation:'The negative root is the opposite of positive two.'};
+ const chemistry={question:'Which formula represents carbon monoxide?',options:['Co','CO','CO₂','C'],answer:'CO',explanation:'Carbon monoxide contains one carbon atom and one oxygen atom.'};
+ assert.deepEqual(questions([algebra,chemistry],5,'Multiple Choice'),[algebra,chemistry]);
+});

@@ -2,7 +2,12 @@
 (function(root){
   "use strict";
   const text=(v,max)=>typeof v==="string"&&v.trim()&&v.trim().length<=max?v.trim():"";
-  const norm=v=>String(v??"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+  const norm=v=>String(v??"").normalize("NFC").toLowerCase().replace(/\s+/g," ").trim().replace(/[?.!]$/,"");
+  // Do not discard distinct mathematical options like −2 and 2 or chemical symbols Co and CO.
+  const choiceKey=v=>{
+    const s=v.normalize("NFC").replace(/\s+/g," ").trim().replace(/−/g,"-");
+    return /\s/.test(s)?s.toLowerCase():s;
+  };
   const meaningful=(v,answer)=>!!v&&norm(v)!==norm(answer)&&!/^review (?:the|your) (?:related |class )?(?:idea|notes|material)/i.test(v);
   function questions(items,count,type){
     if(!Array.isArray(items)||!Number.isInteger(count)||count<1||count>30)return [];
@@ -12,7 +17,7 @@
       const question=text(raw?.question,800),answer=text(raw?.answer,400),explanation=text(raw?.explanation,1500);
       if(!question||!answer||!meaningful(explanation,answer)||norm(question)===norm(answer)||!Array.isArray(raw.options))continue;
       const opts=raw.options.map(o=>text(o,400));
-      if(opts.some(o=>!o)||new Set(opts.map(norm)).size!==opts.length||!opts.includes(answer))continue;
+      if(opts.some(o=>!o)||new Set(opts.map(choiceKey)).size!==opts.length||!opts.includes(answer))continue;
       const tf=opts.length===2&&opts.includes("True")&&opts.includes("False"),mc=opts.length===4;
       if(!(type==="Mixed"?tf||mc:type==="True / False"?tf:type==="Multiple Choice"?mc:tf||mc))continue;
       const key=norm(question);if(!key||seen.has(key))continue;

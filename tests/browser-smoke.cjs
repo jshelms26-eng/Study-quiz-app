@@ -80,7 +80,7 @@ async function main(){
   console.log('PASS: text upload, generation fixtures, quiz answer/score');
   await nav('flashcards');await fill('#fc-notes',notes);await page.locator('#fc-count').selectOption('10');await click('#fc-generate');await shown('#fc-study');await click('#fc-card');await click('#fc-known');
   await nav('summary');await fill('#sum-notes',notes);await click('#sum-generate');await shown('#sum-result');assert.match(await page.locator('#sum-content').innerText(),/Boyle/);
-  await nav('tutor');await fill('#tutor-notes',notes);await fill('#tutor-question','Why does pressure rise?');await click('#tutor-send');await page.waitForFunction(()=>document.querySelector('#tutor-chat').innerText.includes('warmer particles'));
+  await nav('tutor');await click('#tutor-tab details summary');await fill('#tutor-notes',notes);await fill('#tutor-question','Why does pressure rise?');await click('#tutor-send');await page.waitForFunction(()=>document.querySelector('#tutor-chat').innerText.includes('warmer particles'));
   await nav('exam');await fill('#exam-notes',notes);await click('#exam-generate');await shown('#exam-ready');await click('#exam-start');await shown('#exam-attempt');await click('#exam-options input');await click('#exam-next');await click('#exam-submit');await shown('#exam-results');
   console.log('PASS: flashcard reveal/rate, study guide, tutor, exam attempt and score');
   await nav('plan');await click('#planner-mode-ai');await fill('#ap-notes',notes);await fill('#ap-date',new Date(Date.now()+3*86400000).toISOString().slice(0,10));await click('#ap-generate');await shown('#ap-result');
