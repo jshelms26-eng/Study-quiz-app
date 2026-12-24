@@ -6,7 +6,8 @@
   <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <style>.knovi-trust-links{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:.82rem;margin-top:14px}.knovi-trust-links a{color:inherit;text-underline-offset:3px}.knovi-trust-links a:focus-visible{outline:2px solid currentColor;outline-offset:3px}</style>
-  <title>Knovi — AI Quiz Generator</title>
+  <title>Knovi — Study Tools, AI Quizzes &amp; Flashcards</title>
+  <link rel="canonical" href="https://studyknovi.app/">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgYXJpYS1oaWRkZW49InRydWUiPjxyZWN0IHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgcng9IjE0IiBmaWxsPSIjMzczMGEzIi8+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTExIDEwaDd2MTNsMTEtMTJoOUwyNiAyNGwxMiAxNGgtOUwxOCAyNXYxM2gtN3oiLz48cGF0aCBmaWxsPSIjOTNmNWNjIiBkPSJtMzYgMTkgMiA1IDUgMi01IDItMiA1LTItNS01LTIgNS0yeiIvPjwvc3ZnPg==">
   <style>
     dialog.scan-review { width:min(1120px,95vw); max-height:94dvh; padding:20px; border:1px solid var(--border); border-radius:18px; background:var(--surface,#fff); color:var(--text,#222); overflow:auto; }
@@ -30,7 +31,7 @@
     .note-import .credit-muted {margin:4px 0}
     .drop-zone.note-import.drag-over {border-color:#6366f1;outline:2px solid #818cf8}
   </style>
-  <meta name="description" content="Add your notes and choose how you want to practice.">
+  <meta name="description" content="Turn notes into practice quizzes and flashcards, build study plans, and prepare for SAT, PSAT and Science Olympiad with Knovi.">
   <link rel="stylesheet" href="style.css?v=10" />
   <script>try { const t=localStorage.getItem("estudioso.theme"); if(["light","dark","system"].includes(t))document.documentElement.dataset.theme=t; }catch(_){} </script>
   <script src="winter-theme.js?v=20261221"></script>
@@ -239,6 +240,7 @@ logout.onclick = () => {
   location.replace(domain+"/logout?"+new URLSearchParams({client_id:client,logout_uri:redirect}));
 };
 const params = new URLSearchParams(location.search);
+try { const tool=params.get("tool"); if (["quiz-tab","flashcards-tab","plan-tab","sat-tab","scioly-tab","academy-geography-tab","academy-diagrams-tab"].includes(tool)) sessionStorage.setItem("knovi.entryTool",tool); } catch {}
 showSession();
 const initialAccount=window.estudiosoAccount();
 function checkSessionExpiry(){if(initialAccount&&window.estudiosoAccount()!==initialAccount){sessionStorage.removeItem(key);document.documentElement.classList.add("estudioso-signed-out");location.reload();}}
@@ -269,7 +271,7 @@ if (params.has("code") || params.has("error")) {
           <select id="theme-select" aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
         </div>
         <button id="toggle-sidebar-btn" class="secondary-btn small-btn" type="button" aria-expanded="true" aria-label="Collapse sidebar">Collapse sidebar</button>
-        <nav class="knovi-trust-links" aria-label="Knovi information"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms of use</a><a href="/contact.html">Contact &amp; security</a></nav>
+        <nav class="knovi-trust-links" aria-label="Knovi information"><a href="/study-tools.html">Explore study tools</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms of use</a><a href="/contact.html">Contact &amp; security</a></nav>
       </div>
     </aside>
 
@@ -282,7 +284,7 @@ if (params.has("code") || params.has("error")) {
           <p>Build quizzes from your notes, prepare for SAT, PSAT, AP and Science Olympiad, and organize your study schedule.</p>
           <button type="button" id="welcome-signin">Sign in to Knovi →</button>
           <p class="credit-muted">AI tools send relevant notes to an external service. Leave out private information.</p>
-          <nav class="knovi-trust-links" aria-label="Knovi information"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms of use</a><a href="/contact.html">Contact &amp; security</a></nav>
+          <nav class="knovi-trust-links" aria-label="Knovi information"><a href="/study-tools.html">Explore study tools</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms of use</a><a href="/contact.html">Contact &amp; security</a></nav>
         </div>
         <div class="knovi-demo">
           <div class="knovi-paper">
@@ -879,6 +881,7 @@ if (params.has("code") || params.has("error")) {
           panel.tabIndex=-1;panel.focus({preventScroll:true});
         }
       }));
+      window.addEventListener("load",()=>{try{if(!window.estudiosoAccount())return;const tool=sessionStorage.getItem("knovi.entryTool");sessionStorage.removeItem("knovi.entryTool");if(tool) Array.from(navButtons).find(n=>n.dataset.tab===tool)?.click();}catch{}},{once:true});
       document.querySelector(".nav-list")?.addEventListener("keydown",event=>{
         const index=Array.from(navButtons).indexOf(event.target);
         if(index<0)return;
