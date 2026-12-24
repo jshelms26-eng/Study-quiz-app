@@ -271,7 +271,64 @@
     return response;
   }
 
-  const signedQuizRequest = payload => signedAwsRequest(payload);
+  // A link carries only an opaque referral code; the server verifies eligibility.
+  const referralKey="knovi.pendingReferral";
+  const pendingReferral=()=>{try{const r=JSON.parse(sessionStorage.getItem(referralKey)||"null");if(r&&/^[a-f0-9]{32}$/.test(r.code)&&r.expires>Date.now())return r.code;sessionStorage.removeItem(referralKey);}catch{}return null;};
+  if($("referral-welcome")) $("referral-welcome").hidden=!pendingReferral();
+  let referralClaimFlight;
+  async function submitPendingReferral(){
+    if(!ownsStorage()||!pendingReferral())return;
+    if(referralClaimFlight)return referralClaimFlight;
+    referralClaimFlight=(async()=>{
+      const code=pendingReferral(), node=$("referral-claim-status");
+      try{
+        const response=await signedAwsRequest({action:"referral_claim",code});
+        if(!response.ok)throw Error("Referral verification unavailable.");
+        const data=await response.json();
+        const messages={pending:"Invite accepted. Generate your first AI quiz within 7 days to qualify.",rewarded:"Your referral reward has been granted.",limited:"This inviter reached the monthly limit. No reward was issued.",ineligible:"This account is not eligible for a new-user referral.",invalid:"This referral link is invalid or belongs to you.",expired:"The qualifying period has expired."};
+        if(!messages[data?.status])throw Error("Referral status unavailable.");
+        if(node)node.textContent=messages[data.status];
+        if(pendingReferral()===code)sessionStorage.removeItem(referralKey);
+        return data.status;
+      }catch{if(node)node.textContent="Couldn't verify the invite yet. Refresh referrals before generating a quiz.";return "retry";}
+    })().finally(()=>{referralClaimFlight=null;});
+    return referralClaimFlight;
+  }
+  const signedQuizRequest = async payload => {
+    if(payload.action==="quiz" && pendingReferral()){
+      const status=await submitPendingReferral();
+      if(status==="retry")throw Error("Your referral could not be verified yet. Refresh referrals or try again later.");
+    }
+    return signedAwsRequest(payload);
+  };
+  let referralStatusFlight;
+  async function refreshReferral(){
+    if(!ownsStorage()||!$("referral-progress"))return;
+    if(referralStatusFlight)return referralStatusFlight;
+    referralStatusFlight=(async()=>{
+      const node=$("referral-progress"), link=$("referral-link"),copy=$("referral-copy");
+      copy.disabled=true;link.value="";node.textContent="Checking referral status…";
+      await submitPendingReferral();
+      try{
+        const response=await signedAwsRequest({action:"referral_status"});
+        if(!response.ok)throw Error();
+        const r=await response.json();
+        if(!ownsStorage())return;
+        if(!/^[a-f0-9]{32}$/.test(r.code||"")) {node.textContent="Verify your account email to invite friends.";return;}
+        link.value="https://studyknovi.app/?ref="+r.code;copy.disabled=false;
+        node.textContent=(Number.isInteger(r.successfulThisMonth)?r.successfulThisMonth:0)+" of 5 successful referrals this month.";
+        const statusMessages={pending:"Your invite is awaiting your first generated AI quiz.",rewarded:"Your new-user referral bonus has been granted.",limited:"Your inviter reached the monthly limit; no bonus was granted.",expired:"Your first AI quiz was outside the 7-day qualification period."};
+        if(statusMessages[r.status])$("referral-claim-status").textContent=statusMessages[r.status];
+        if(r.status==="rewarded")void refreshCredits();
+      }catch{node.textContent="Referral service unavailable. Try refreshing again.";}
+    })().finally(()=>{referralStatusFlight=null;});
+    return referralStatusFlight;
+  }
+  $("workspace-credit-link")?.addEventListener("click",()=>void refreshReferral());
+  $("workspace-referral-link")?.addEventListener("click",()=>{const d=$("credit-dialog");if(!d.open)d.showModal();$("referral-panel")?.scrollIntoView({block:"nearest"});void refreshReferral();});
+  $("referral-refresh")?.addEventListener("click",()=>void refreshReferral());
+  $("referral-copy")?.addEventListener("click",async()=>{const link=$("referral-link");if(!link?.value)return;try{await navigator.clipboard.writeText(link.value);$("referral-progress").textContent="Invite link copied.";}catch{link.select();$("referral-progress").textContent="Select and copy the invite link.";}});
+  if(ownsStorage()&&pendingReferral())void submitPendingReferral().then(status=>{if(status)$("workspace-referral-link")?.classList.add("referral-invited");});
   const productionPanel=$("production-billing");
   if(productionPanel && productionUI){
     const controller=productionUI.bind({

@@ -34,6 +34,7 @@
   <meta name="description" content="Turn notes into practice quizzes and flashcards, build study plans, and prepare for SAT, PSAT and Science Olympiad with Knovi.">
   <link rel="stylesheet" href="style.css?v=10" />
   <script>try { const t=localStorage.getItem("estudioso.theme"); if(["light","dark","system"].includes(t))document.documentElement.dataset.theme=t; }catch(_){} </script>
+  <script>try {const ref=new URLSearchParams(location.search).get("ref");if(/^[a-f0-9]{32}$/.test(ref||"")){sessionStorage.setItem("knovi.pendingReferral",JSON.stringify({code:ref,expires:Date.now()+604800000}));const u=new URL(location.href);u.searchParams.delete("ref");history.replaceState(null,"",u); }}catch{}</script>
   <script src="winter-theme.js?v=20261221"></script>
   <script src="notes.js?v=4" defer></script>
 <script>
@@ -236,6 +237,7 @@ logout.onclick = () => {
   sessionStorage.removeItem(key);
   sessionStorage.removeItem('estudioso.pkce');
   sessionStorage.removeItem('knovi.billing.pilot');
+  sessionStorage.removeItem("knovi.pendingReferral");
   showSession();
   location.replace(domain+"/logout?"+new URLSearchParams({client_id:client,logout_uri:redirect}));
 };
@@ -282,7 +284,7 @@ if (params.has("code") || params.has("error")) {
           <div class="winter-greeting"><span class="winter-flake" aria-hidden="true">❄</span> Happy holidays</div>
           <h1 id="welcome-heading">Turn your notes into practice.</h1>
           <p>Build quizzes from your notes, prepare for SAT, PSAT, AP and Science Olympiad, and organize your study schedule.</p>
-          <button type="button" id="welcome-signin">Sign in to Knovi →</button>
+          <p id="referral-welcome" hidden>Invited by a friend? Verify a new account and generate your first AI quiz within 7 days to earn 50 bonus credits each, subject to the monthly referral limit.</p><button type="button" id="welcome-signin">Sign in to Knovi →</button>
           <p class="credit-muted">AI tools send relevant notes to an external service. Leave out private information.</p>
           <nav class="knovi-trust-links" aria-label="Knovi information"><a href="/study-tools.html">Explore study tools</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms of use</a><a href="/contact.html">Contact &amp; security</a></nav>
         </div>
@@ -297,7 +299,7 @@ if (params.has("code") || params.has("error")) {
       </div>
     </section>
     <main class="main-content">
-      <header class="workspace-topbar"><div><span id="workspace-current">Overview</span><span class="winter-greeting"><span class="winter-flake" aria-hidden="true">❄</span> Happy holidays</span></div><button id="timer-link" type="button" data-open-tab="dashboard-tab" hidden></button><button id="workspace-credit-link" class="secondary-btn" type="button" aria-haspopup="dialog" aria-controls="credit-dialog" title="View credit balance and pricing"><span class="workspace-credit-dot" aria-hidden="true"></span><span id="workspace-credit">Credits unavailable</span></button></header>
+      <header class="workspace-topbar"><div><span id="workspace-current">Overview</span><span class="winter-greeting"><span class="winter-flake" aria-hidden="true">❄</span> Happy holidays</span></div><button id="timer-link" type="button" data-open-tab="dashboard-tab" hidden></button><button id="workspace-referral-link" type="button" class="secondary-btn">Invite friends</button><button id="workspace-credit-link" class="secondary-btn" type="button" aria-haspopup="dialog" aria-controls="credit-dialog" title="View credit balance and pricing"><span class="workspace-credit-dot" aria-hidden="true"></span><span id="workspace-credit">Credits unavailable</span></button></header>
       <section id="dashboard-tab" class="tab-panel active" role="tabpanel" aria-labelledby="nav-dashboard">
         <div class="workspace-dashboard">
 <section class="today-grid" aria-label="Today">
@@ -363,6 +365,7 @@ if (params.has("code") || params.has("error")) {
             <progress id="credit-progress" max="1" value="0" hidden aria-label="Remaining monthly credits"></progress>
             <p class="credit-muted" id="credit-reset">Sign in to check your credit balance.</p>
             <button type="button" id="credit-refresh" class="secondary-btn small-btn">Refresh balance</button>
+            <section id="referral-panel" class="credit-overview" aria-labelledby="referral-heading"><h3 id="referral-heading">Invite friends · Earn 50 credits</h3><p>Give a new, email-verified user 50 bonus credits and earn 50 yourself when they generate their first AI quiz within 7 days of claiming your invite. Up to 5 successful referrals per month; bonuses reset with your monthly plan. No self-referrals.</p><p id="referral-progress" class="credit-muted" role="status">Open your credit panel to load your referral link.</p><label for="referral-link">Your invite link</label><input id="referral-link" readonly type="text" autocomplete="off" placeholder="Loading when opened…" /><button id="referral-copy" type="button" class="secondary-btn small-btn" disabled>Copy invite link</button><button id="referral-refresh" type="button" class="secondary-btn small-btn">Refresh referrals</button><p id="referral-claim-status" role="status" class="credit-muted"></p></section>
             <section id="production-billing" hidden aria-label="Manage membership">
               <h3>Membership</h3>
               <p class="credit-muted">Monthly subscriptions renew until canceled. Applicable taxes and the final total are shown at checkout. If you are under 18, have a parent or guardian approve the purchase. <a href="/terms.html">Subscription terms</a>.</p>
@@ -1374,7 +1377,7 @@ if (params.has("code") || params.has("error")) {
   </script>
   <script src="billing-ui.js?v=public1" defer></script>
   <script src="generation-quality.js?v=1" defer></script>
-  <script src="app.js?v=academic4" defer></script>
+  <script src="app.js?v=referrals1" defer></script>
   <script src="practice-bank.js?v=1" defer></script>
   <script type="module" src="sat-prep/ui.mjs?v=academic4"></script>
   <script type="module" src="scioly/ui.mjs?v=academic4"></script>
