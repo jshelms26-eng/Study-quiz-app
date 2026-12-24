@@ -773,8 +773,8 @@ if (params.has("code") || params.has("error")) {
             <section class="owner-card"><h3>New accounts</h3><p>Daily signups · last 30 days (UTC)</p><div id="owner-signups" class="owner-signups" role="group" aria-label="Daily signup graph"></div></section>
             <section class="owner-card"><h3>Membership breakdown</h3><p>Current account tiers</p><div id="owner-breakdown"></div></section>
           </div>
-          <section class="owner-card"><h3>Plus and Pro accounts</h3><p>Membership access, including manual grants. These are not necessarily paying subscribers.</p>
-            <div class="owner-filters"><label for="owner-search" class="sr-only">Search account email</label><input id="owner-search" type="search" placeholder="Search account email" autocomplete="off"><label for="owner-filter" class="sr-only">Filter membership</label><select id="owner-filter"><option value="all">All memberships</option><option value="plus">Plus</option><option value="pro">Pro</option></select></div>
+          <section class="owner-card"><h3>All accounts</h3><p>Every registered account and its current membership. Manual grants are not necessarily paid subscriptions.</p>
+            <div class="owner-filters"><label for="owner-search" class="sr-only">Search account email</label><input id="owner-search" type="search" placeholder="Search account email" autocomplete="off"><label for="owner-filter" class="sr-only">Filter membership</label><select id="owner-filter"><option value="all">All memberships</option><option value="free">Free</option><option value="plus">Plus</option><option value="pro">Pro</option><option value="unlimited">Unlimited</option><option value="unknown">Unknown</option></select></div><p id="owner-result-count" role="status"></p>
             <div class="owner-table-scroll"><table class="owner-table"><thead><tr><th scope="col">Account</th><th scope="col">Tier</th><th scope="col">Access source</th><th scope="col">Joined</th><th scope="col">Status</th></tr></thead><tbody id="owner-rows"></tbody></table></div><p id="owner-empty" hidden></p>
           </section>
         </div>
@@ -1396,7 +1396,7 @@ if (params.has("code") || params.has("error")) {
   </script>
   <script src="billing-ui.js?v=public1" defer></script>
   <script src="generation-quality.js?v=1" defer></script>
-  <script src="owner-dashboard/owner-dashboard.js?v=1" defer></script>
+  <script src="owner-dashboard/owner-dashboard.js?v=2" defer></script>
   <script src="app.js?v=owner1" defer></script>
   <script src="practice-bank.js?v=1" defer></script>
   <script type="module" src="sat-prep/ui.mjs?v=academic4"></script>

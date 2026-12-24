@@ -30,7 +30,7 @@ async function authorize(token,getKeys=keys,now=Date.now()){
 function attr(u,name){return u.Attributes?.find(a=>a.Name===name)?.Value;}
 function summarize(users,records,now=new Date()){
  const counts={free:0,plus:0,pro:0,unlimited:0,unknown:0};
- const paidAccounts=[],signups={}, seen=new Set();let verified=0;
+ const accounts=[],signups={}, seen=new Set();let verified=0;
  for(const u of users){
   const sub=attr(u,"sub");if(!sub||seen.has(sub))continue;seen.add(sub);
   const emailVerified=attr(u,"email_verified")==="true";
@@ -41,14 +41,14 @@ function summarize(users,records,now=new Date()){
   counts[tier]++;
   const date=new Date(u.UserCreateDate);const joined=Number.isFinite(date.getTime())?date.toISOString():null;
   if(joined)signups[joined.slice(0,10)]=(signups[joined.slice(0,10)]||0)+1;
-  if(tier==="plus"||tier==="pro"){
-   const source=item?.subscriptionTier?.S===tier?"Subscription":item?.manualTier?.S===tier?"Manual grant":"Legacy / manual";
-   paidAccounts.push({email:attr(u,"email")||"(no email)",tier,source,joined,verified:emailVerified,enabled:u.Enabled===true});
-  }
+  const source=tier==="free"?"Free plan":tier==="unknown"?"Unknown":tier==="unlimited"?"Unlimited access":item?.subscriptionTier?.S===tier?"Subscription":item?.manualTier?.S===tier?"Manual grant":"Legacy / manual";
+  accounts.push({email:attr(u,"email")||"(no email)",tier,source,joined,verified:emailVerified,enabled:u.Enabled===true});
  }
  const days=[];for(let offset=29;offset>=0;offset--){const d=new Date(now);d.setUTCDate(d.getUTCDate()-offset);const day=d.toISOString().slice(0,10);days.push({day,count:signups[day]||0});}
- paidAccounts.sort((a,b)=>(b.joined||"").localeCompare(a.joined||"")||a.email.localeCompare(b.email));
- return {total:seen.size,verified,counts,days,paidAccounts,asOf:now.toISOString()};
+ accounts.sort((a,b)=>(b.joined||"").localeCompare(a.joined||"")||a.email.localeCompare(b.email));
+ // Maintain compatibility for browser tabs still running the previous dashboard script.
+ const paidAccounts=accounts.filter(a=>a.tier==="plus"||a.tier==="pro");
+ return {total:seen.size,verified,counts,days,accounts,paidAccounts,asOf:now.toISOString()};
 }
 async function readDashboard(){
  const {CognitoIdentityProviderClient,ListUsersCommand,AdminGetUserCommand}=require("@aws-sdk/client-cognito-identity-provider");

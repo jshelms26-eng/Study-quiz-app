@@ -13,10 +13,11 @@ function bind(request){
  function node(tag,txt,cls){const el=document.createElement(tag);if(txt!==undefined)el.textContent=txt;if(cls)el.className=cls;return el;}
  function table(){
   if(!eligible()||!snapshot)return;
-  const q=search.value.trim().toLowerCase(),rows=snapshot.paidAccounts.filter(a=>(select.value==="all"||a.tier===select.value)&&a.email.toLowerCase().includes(q));
+  const q=search.value.trim().toLowerCase(),rows=snapshot.accounts.filter(a=>(select.value==="all"||a.tier===select.value)&&a.email.toLowerCase().includes(q));
   const body=$("owner-rows");body.replaceChildren();
   for(const a of rows){const tr=node("tr");for(const val of [a.email,labels[a.tier],a.source,a.joined?new Date(a.joined).toLocaleDateString():"—",a.enabled?(a.verified?"Verified":"Unverified"):"Disabled"]){tr.append(node("td",val));}body.append(tr);}
-  $("owner-empty").hidden=rows.length>0;$("owner-empty").textContent="No matching Plus or Pro accounts.";
+  $("owner-result-count").textContent=rows.length.toLocaleString()+" of "+snapshot.total.toLocaleString()+" accounts";
+  $("owner-empty").hidden=rows.length>0;$("owner-empty").textContent="No matching accounts.";
  }
  function render(s){
   snapshot=s;
@@ -39,7 +40,7 @@ function bind(request){
   }
   data.hidden=false;table();
  }
- function valid(s){return s&&Number.isSafeInteger(s.total)&&s.total>=0&&Number.isSafeInteger(s.verified)&&s.verified>=0&&s.verified<=s.total&&tiers.every(t=>Number.isSafeInteger(s.counts?.[t])&&s.counts[t]>=0)&&tiers.reduce((a,t)=>a+s.counts[t],0)===s.total&&Array.isArray(s.days)&&s.days.length===30&&s.days.every(d=>/^\d{4}-\d{2}-\d{2}$/.test(d.day)&&Number.isSafeInteger(d.count)&&d.count>=0)&&Array.isArray(s.paidAccounts)&&s.paidAccounts.every(a=>typeof a.email==="string"&&["plus","pro"].includes(a.tier)&&typeof a.source==="string")&&Number.isFinite(Date.parse(s.asOf));}
+ function valid(s){return s&&Number.isSafeInteger(s.total)&&s.total>=0&&Number.isSafeInteger(s.verified)&&s.verified>=0&&s.verified<=s.total&&tiers.every(t=>Number.isSafeInteger(s.counts?.[t])&&s.counts[t]>=0)&&tiers.reduce((a,t)=>a+s.counts[t],0)===s.total&&Array.isArray(s.days)&&s.days.length===30&&s.days.every(d=>/^\d{4}-\d{2}-\d{2}$/.test(d.day)&&Number.isSafeInteger(d.count)&&d.count>=0)&&Array.isArray(s.accounts)&&s.accounts.length===s.total&&s.accounts.every(a=>typeof a.email==="string"&&tiers.includes(a.tier)&&typeof a.source==="string")&&tiers.every(t=>s.accounts.filter(a=>a.tier===t).length===s.counts[t])&&Number.isFinite(Date.parse(s.asOf));}
  async function load(){
   if(busy||!eligible())return;busy=true;const version=++revision;
   clear();status.textContent="Loading account analytics…";refresh.disabled=true;
