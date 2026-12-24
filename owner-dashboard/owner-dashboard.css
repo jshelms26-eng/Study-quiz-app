@@ -1,0 +1,15 @@
+#nav-owner[hidden],#owner-data[hidden],#owner-empty[hidden]{display:none!important}
+#owner-dashboard-tab{--owner-accent:#7467ed}
+#owner-dashboard-tab .owner-head{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+#owner-dashboard-tab h2,#owner-dashboard-tab h3{margin:0 0 .4rem}
+#owner-dashboard-tab p{margin:.35rem 0 1rem}
+.owner-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:.8rem;margin:1rem 0}
+.owner-metric,.owner-card{border:1px solid color-mix(in srgb,currentColor 16%,transparent);padding:1rem;border-radius:14px;min-width:0}
+.owner-metric span{display:block;font-size:.85rem;opacity:.8}.owner-metric strong{display:block;font-size:1.9rem;margin-top:.4rem;font-variant-numeric:tabular-nums}
+.owner-charts{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:1rem;margin-bottom:1rem}
+.owner-signups{display:flex;align-items:stretch;gap:3px;height:180px;margin-top:1rem;overflow-x:auto}
+.owner-day{flex:1;min-width:12px;display:flex;flex-direction:column;align-items:center;outline-offset:-1px}
+.owner-number,.owner-date{height:1rem;font-size:.65rem;white-space:nowrap}.owner-track{display:flex;align-items:flex-end;flex:1;width:100%;background:color-mix(in srgb,currentColor 5%,transparent);border-radius:4px;overflow:hidden}.owner-bar{width:100%;background:var(--owner-accent);border-radius:3px}
+.owner-plan{margin:.8rem 0}.owner-plan-label{display:flex;justify-content:space-between;font-size:.85rem;gap:.6rem}.owner-plan-track{height:.65rem;border-radius:9px;background:color-mix(in srgb,currentColor 9%,transparent);overflow:hidden;margin-top:.35rem}.owner-plan-fill{height:100%;border-radius:9px;background:#8391a7}.owner-plus{background:#269caf}.owner-pro{background:#7467ed}.owner-unlimited{background:#b58523}
+.owner-filters{display:flex;gap:.6rem;flex-wrap:wrap;margin:.7rem 0}.owner-filters input{flex:1;min-width:150px}.owner-table-scroll{overflow-x:auto}.owner-table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:.86rem}.owner-table th,.owner-table td{padding:.7rem;text-align:left;border-bottom:1px solid color-mix(in srgb,currentColor 13%,transparent)}
+@media(max-width:780px){.owner-charts{grid-template-columns:1fr}.owner-metric strong{font-size:1.5rem}}

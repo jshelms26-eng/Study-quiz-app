@@ -162,6 +162,7 @@
   <link rel="stylesheet" href="scioly/style.css?v=1" />
   <link rel="stylesheet" href="academy/style.css?v=lesson3" />
   <link rel="stylesheet" href="winter-theme.css?v=20261221" />
+  <link rel="stylesheet" href="owner-dashboard/owner-dashboard.css?v=1">
 </head>
 <body>
   <div class="app-shell">
@@ -196,6 +197,7 @@
         <button id="nav-academy-cards" class="nav-btn" type="button" data-tab="academy-cards-tab" data-academy-page="cards" role="tab" aria-selected="false" aria-controls="academy-cards-tab" tabindex="-1" title="Spaced Review"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16v12H4z M7 3h10M7 21h10M12 9v3l2 2"/></svg><span class="nav-label">Spaced Review</span></button>
         <button id="nav-academy-packs" class="nav-btn" type="button" data-tab="academy-packs-tab" data-academy-page="packs" role="tab" aria-selected="false" aria-controls="academy-packs-tab" tabindex="-1" title="Study Packs"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16v13H4z M3 3h18v4H3z M9 11h6M12 11v6"/></svg><span class="nav-label">Study Packs</span></button>
         <button id="nav-analytics" class="nav-btn" type="button" data-tab="analytics-tab" role="tab" aria-selected="false" aria-controls="analytics-tab" tabindex="-1" title="Performance"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 3v18h18M7 17v-4M12 17V8M17 17V4"/></svg><span class="nav-label">Performance</span></button>
+        <button id="nav-owner" hidden class="nav-btn" type="button" data-tab="owner-dashboard-tab" role="tab" aria-selected="false" aria-controls="owner-dashboard-tab" tabindex="-1" title="Owner Analytics"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M6 15l4-4 4 3 6-9"/></svg><span class="nav-label">Owner Analytics</span></button>
       </nav>
 
       <div id="sidebar-settings" class="sidebar-footer">
@@ -762,6 +764,21 @@ if (params.has("code") || params.has("error")) {
       <section id="academy-sheet-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-academy-sheet"></section>
       <section id="academy-video-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-academy-video"></section>
       <section id="academy-packs-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-academy-packs"></section>
+      <section id="owner-dashboard-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-owner">
+        <div class="owner-head"><div><h2>Owner Analytics</h2><p>Account growth and current memberships</p></div><button type="button" id="owner-refresh" class="secondary-btn">Refresh</button></div>
+        <p id="owner-status" role="status">Select Refresh to load analytics.</p>
+        <div id="owner-data" hidden>
+          <div id="owner-metrics" class="owner-metrics"></div>
+          <div class="owner-charts">
+            <section class="owner-card"><h3>New accounts</h3><p>Daily signups · last 30 days (UTC)</p><div id="owner-signups" class="owner-signups" role="group" aria-label="Daily signup graph"></div></section>
+            <section class="owner-card"><h3>Membership breakdown</h3><p>Current account tiers</p><div id="owner-breakdown"></div></section>
+          </div>
+          <section class="owner-card"><h3>Plus and Pro accounts</h3><p>Membership access, including manual grants. These are not necessarily paying subscribers.</p>
+            <div class="owner-filters"><label for="owner-search" class="sr-only">Search account email</label><input id="owner-search" type="search" placeholder="Search account email" autocomplete="off"><label for="owner-filter" class="sr-only">Filter membership</label><select id="owner-filter"><option value="all">All memberships</option><option value="plus">Plus</option><option value="pro">Pro</option></select></div>
+            <div class="owner-table-scroll"><table class="owner-table"><thead><tr><th scope="col">Account</th><th scope="col">Tier</th><th scope="col">Access source</th><th scope="col">Joined</th><th scope="col">Status</th></tr></thead><tbody id="owner-rows"></tbody></table></div><p id="owner-empty" hidden></p>
+          </section>
+        </div>
+      </section>
       <section id="analytics-tab" class="tab-panel" role="tabpanel" aria-labelledby="nav-analytics">
         <div class="container">
           <h1>Performance Analytics</h1>
@@ -860,6 +877,7 @@ if (params.has("code") || params.has("error")) {
       };
       function openTab(tabId) {
         if (!window.estudiosoAccount() || !Array.from(panels).some(p=>p.id===tabId)) return;
+        if(tabId==="owner-dashboard-tab"&&!window.knoviOwnerDashboard?.eligible())return;
         navButtons.forEach((btn) => {
           const isMatch = btn.dataset.tab === tabId;
           btn.classList.toggle("active", isMatch);
@@ -886,13 +904,14 @@ if (params.has("code") || params.has("error")) {
       }));
       window.addEventListener("load",()=>{try{if(!window.estudiosoAccount())return;const tool=sessionStorage.getItem("knovi.entryTool");sessionStorage.removeItem("knovi.entryTool");if(tool) Array.from(navButtons).find(n=>n.dataset.tab===tool)?.click();}catch{}},{once:true});
       document.querySelector(".nav-list")?.addEventListener("keydown",event=>{
-        const index=Array.from(navButtons).indexOf(event.target);
+        const available=Array.from(navButtons).filter(n=>!n.hidden);
+        const index=available.indexOf(event.target);
         if(index<0)return;
         let next=index;
-        if(["ArrowRight","ArrowDown"].includes(event.key))next=(index+1)%navButtons.length;
-        else if(["ArrowLeft","ArrowUp"].includes(event.key))next=(index+navButtons.length-1)%navButtons.length;
-        else if(event.key==="Home")next=0;else if(event.key==="End")next=navButtons.length-1;else return;
-        event.preventDefault();navButtons[next].click();if(menu.offsetWidth)setMenu(true);navButtons[next].focus();
+        if(["ArrowRight","ArrowDown"].includes(event.key))next=(index+1)%available.length;
+        else if(["ArrowLeft","ArrowUp"].includes(event.key))next=(index+available.length-1)%available.length;
+        else if(event.key==="Home")next=0;else if(event.key==="End")next=available.length-1;else return;
+        event.preventDefault();available[next].click();if(menu.offsetWidth)setMenu(true);available[next].focus();
       });
       document.getElementById("welcome-signin").onclick=()=>document.getElementById("account-login").click();
       const themeSelect=document.getElementById("theme-select");
@@ -1377,7 +1396,8 @@ if (params.has("code") || params.has("error")) {
   </script>
   <script src="billing-ui.js?v=public1" defer></script>
   <script src="generation-quality.js?v=1" defer></script>
-  <script src="app.js?v=referrals1" defer></script>
+  <script src="owner-dashboard/owner-dashboard.js?v=1" defer></script>
+  <script src="app.js?v=owner1" defer></script>
   <script src="practice-bank.js?v=1" defer></script>
   <script type="module" src="sat-prep/ui.mjs?v=academic4"></script>
   <script type="module" src="scioly/ui.mjs?v=academic4"></script>

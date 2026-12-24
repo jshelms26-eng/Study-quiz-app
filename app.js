@@ -214,6 +214,8 @@
   }
   let pendingIdentity;
   async function signedAwsRequest(payload, service = "lambda", action = "") {
+    const ownerRequest=service==="lambda" && payload?.action==="owner_dashboard";
+    if(ownerRequest && !window.knoviOwnerDashboard?.eligible()) throw new Error("Owner dashboard unavailable.");
     const productionRequest=service==="lambda" && typeof payload?.action==="string" && payload.action.startsWith("billing_");
     if(productionRequest && (!productionActive() || !productionUI.actions.has(payload.action))) throw new Error("Billing unavailable.");
     let session;
@@ -242,7 +244,7 @@
     const {identity, credentials} = await pendingIdentity.promise;
     if (!credentials?.AccessKeyId || !credentials.SecretKey || !credentials.SessionToken) throw new Error("AWS credentials unavailable.");
     if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
-    const url = new URL(productionRequest ? PRODUCTION_BILLING_URL : service === "dynamodb" ? "https://dynamodb.us-east-2.amazonaws.com/" : "https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
+    const url = new URL(productionRequest ? PRODUCTION_BILLING_URL : ownerRequest ? "https://hy3wt6itj5pvapkl3tdzhsrwoa0nrdxr.lambda-url.us-east-2.on.aws/" : service === "dynamodb" ? "https://dynamodb.us-east-2.amazonaws.com/" : "https://wduwdecn3h7o6w62qlfnnjc7ka0dpxmf.lambda-url.us-east-2.on.aws/");
     const body = JSON.stringify(service === "dynamodb" ? payload(identity.IdentityId) : { ...payload, idToken: session.idToken });
     const enc = new TextEncoder();
     const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,"0")).join("");
@@ -270,6 +272,8 @@
     if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
     return response;
   }
+
+  window.knoviOwnerDashboard?.bind(()=>signedAwsRequest({action:"owner_dashboard"}));
 
   // A link carries only an opaque referral code; the server verifies eligibility.
   const referralKey="knovi.pendingReferral";
