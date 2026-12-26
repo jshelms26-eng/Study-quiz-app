@@ -163,6 +163,22 @@
   <link rel="stylesheet" href="academy/style.css?v=lesson3" />
   <link rel="stylesheet" href="winter-theme.css?v=20261221" />
   <link rel="stylesheet" href="owner-dashboard/owner-dashboard.css?v=1">
+
+<meta property="og:title" content="Knovi — Study Tools, AI Quizzes &amp; Flashcards">
+<meta property="og:description" content="Turn notes into practice quizzes and flashcards, build study plans, and prepare for SAT, PSAT and Science Olympiad with Knovi.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://studyknovi.app/">
+<meta property="og:site_name" content="Knovi">
+<meta property="og:image" content="https://studyknovi.app/social-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Knovi — Turn your notes into practice.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Knovi — Study Tools, AI Quizzes &amp; Flashcards">
+<meta name="twitter:description" content="Turn notes into practice quizzes and flashcards, build study plans, and prepare for SAT, PSAT and Science Olympiad with Knovi.">
+<meta name="twitter:image" content="https://studyknovi.app/social-preview.png">
+<meta name="twitter:image:alt" content="Knovi — Turn your notes into practice.">
+<link rel="stylesheet" href="/polish.css?v=20261226">
 </head>
 <body>
   <div class="app-shell">
@@ -515,7 +531,7 @@ if (params.has("code") || params.has("error")) {
           <p class="credit-muted" id="plan-focus-status" role="status" hidden></p>
           <div class="button-group">
             <button id="build-plan-btn" type="button">Build Study Plan</button>
-            <button id="pull-notes-btn" class="secondary-btn" type="button">Pull Notes from Quiz Tab</button>
+            <button id="pull-notes-btn" class="secondary-btn" type="button">Use quiz notes</button>
             <button id="clear-plan-files-btn" class="secondary-btn" type="button">Clear Uploaded Files</button>
           </div>
 
@@ -539,7 +555,7 @@ if (params.has("code") || params.has("error")) {
             <div><label>Study days</label><p id="ap-days" aria-live="polite">Select an exam date.</p></div>
           </div>
           <label for="ap-notes">Class notes</label><textarea id="ap-notes" maxlength="24000" placeholder="Paste the material covered by your exam…"></textarea>
-          <div class="fc-controls"><button id="ap-import" type="button" class="secondary-btn">Use notes from Quiz Generator</button><button id="ap-from-standard" type="button" class="secondary-btn">Use standard planner inputs</button></div>
+          <div class="fc-controls"><button id="ap-import" type="button" class="secondary-btn">Use quiz notes</button><button id="ap-from-standard" type="button" class="secondary-btn">Use planner inputs</button></div>
           <label class="ap-check"><input id="ap-personalize" type="checkbox"> Use recent performance topic totals to personalize this plan</label>
           <p id="ap-context" class="credit-muted">Optional. Only relevant aggregate topic scores are sent with your notes; no individual answers are sent.</p>
           <p id="ap-cost" class="credit-muted" aria-live="polite">Checking credit balance…</p>
@@ -550,7 +566,7 @@ if (params.has("code") || params.has("error")) {
             <h2 id="ap-heading"></h2><p id="ap-overview"></p>
             <p id="ap-progress-text" aria-live="polite"></p><progress id="ap-progress" max="1" value="0" aria-label="Completed study tasks"></progress>
             <p class="credit-muted">Prepare optional daily checkpoint quizzes using the original class notes. Each quiz has its own cost, shown before generation. Source notes are not saved with plans.</p>
-            <button id="ap-attach" type="button" class="secondary-btn small-btn">Attach current class notes for checkpoints</button>
+            <button id="ap-attach" type="button" class="secondary-btn small-btn">Attach notes</button>
             <p id="ap-source-status" class="credit-muted" role="status"></p>
             <div id="ap-schedule"></div>
             <div class="fc-controls"><button id="ap-copy" type="button" class="secondary-btn">Copy plan</button><button id="ap-save" type="button" class="secondary-btn" hidden>Retry saving plan</button></div>
@@ -572,7 +588,7 @@ if (params.has("code") || params.has("error")) {
           <select id="fc-count"><option>10</option><option selected>15</option><option>20</option></select>
           <label for="fc-notes">Class notes</label>
           <textarea id="fc-notes" maxlength="24000" placeholder="Paste your class notes here…"></textarea>
-          <button id="fc-copy-notes" type="button" class="secondary-btn">Use notes from Quiz Generator</button>
+          <button id="fc-copy-notes" type="button" class="secondary-btn">Use quiz notes</button>
           <p id="fc-cost" class="credit-muted" aria-live="polite">Checking credit balance…</p>
           <button id="fc-generate" type="button">Generate flashcards</button>
           </div>
@@ -620,7 +636,7 @@ if (params.has("code") || params.has("error")) {
           <select id="sum-detail"><option value="concise">Concise review</option><option value="detailed" selected>Detailed study guide</option></select>
           <label for="sum-notes">Class notes</label>
           <textarea id="sum-notes" maxlength="24000" placeholder="Paste your class notes here…"></textarea>
-          <button id="sum-copy-notes" type="button" class="secondary-btn">Use notes from Quiz Generator</button>
+          <button id="sum-copy-notes" type="button" class="secondary-btn">Use quiz notes</button>
           <p id="sum-cost" class="credit-muted" aria-live="polite">Checking credit balance…</p>
           <button id="sum-generate" type="button">Generate study guide</button>
           <p id="sum-status" role="status"></p>
@@ -648,7 +664,7 @@ if (params.has("code") || params.has("error")) {
             <summary>Optional class notes</summary>
             <label for="tutor-notes">Study context (up to 12,000 characters)</label>
             <textarea id="tutor-notes" maxlength="12000" placeholder="Paste notes relevant to your question…"></textarea>
-            <button id="tutor-import" type="button" class="secondary-btn">Use notes from Quiz Generator</button>
+            <button id="tutor-import" type="button" class="secondary-btn">Use quiz notes</button>
           </details>
           <label for="tutor-mode">How would you like to learn?</label>
           <select id="tutor-mode">
@@ -688,7 +704,7 @@ if (params.has("code") || params.has("error")) {
             </div>
             <label for="exam-notes">Class notes</label>
             <textarea id="exam-notes" maxlength="24000" placeholder="Include all major topics covered on your exam…"></textarea>
-            <button id="exam-import" type="button" class="secondary-btn">Use notes from Quiz Generator</button>
+            <button id="exam-import" type="button" class="secondary-btn">Use quiz notes</button>
             <p id="exam-cost" class="credit-muted" aria-live="polite">Checking credit balance…</p>
             <button id="exam-generate" type="button">Generate practice exam</button>
             <button id="exam-refresh" type="button" class="secondary-btn small-btn">Refresh balance</button>
@@ -1397,10 +1413,10 @@ if (params.has("code") || params.has("error")) {
   <script src="billing-ui.js?v=public1" defer></script>
   <script src="generation-quality.js?v=1" defer></script>
   <script src="owner-dashboard/owner-dashboard.js?v=2" defer></script>
-  <script src="app.js?v=owner1" defer></script>
+  <script src="app.js?v=polish1" defer></script>
   <script src="practice-bank.js?v=1" defer></script>
   <script type="module" src="sat-prep/ui.mjs?v=academic4"></script>
   <script type="module" src="scioly/ui.mjs?v=academic4"></script>
-  <script type="module" src="academy/ui.mjs?v=academic4"></script>
+  <script type="module" src="academy/ui.mjs?v=polish1"></script>
 </body>
 </html>

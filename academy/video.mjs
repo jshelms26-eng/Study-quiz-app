@@ -39,9 +39,11 @@ export async function exportLesson(scenes,{active=()=>true,onProgress=()=>{}}={}
  const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
  if(!mime)throw Error('No supported video recording format.');
  const ctx=canvas.getContext('2d'),layouts=scenes.map(s=>layoutScene(ctx,s));
- const stream=canvas.captureStream(24),chunks=[];let rec;
+ // Target 30 fps for headroom above 24 on capable devices.
+ const targetFps=30,frameInterval=1000/targetFps;
+ const stream=canvas.captureStream(targetFps),chunks=[];let rec;
  try{rec=new MediaRecorder(stream,{mimeType:mime})}catch(e){stream.getTracks().forEach(t=>t.stop());throw e}
- let raf,started=performance.now(),durations=scenes.map(s=>s.seconds),total=durations.reduce((a,b)=>a+b,0);
+ let raf,started=performance.now(),lastFrame=-Infinity,lastProgress=-1,durations=scenes.map(s=>s.seconds),total=durations.reduce((a,b)=>a+b,0);
  return new Promise((resolve,reject)=>{
  const cleanup=()=>{cancelAnimationFrame(raf);stream.getTracks().forEach(t=>t.stop())};
  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
@@ -49,8 +51,10 @@ export async function exportLesson(scenes,{active=()=>true,onProgress=()=>{}}={}
  rec.onstop=()=>{cleanup();if(!active())return reject(Error('Export cancelled.'));if(!chunks.length)return reject(Error('No video was recorded.'));resolve({blob:new Blob(chunks,{type:mime}),extension:mime.includes('mp4')?'mp4':'webm'})};
  function frame(now){try{if(!active()){if(rec.state!=='inactive')rec.stop();return}
  const elapsed=(now-started)/1000;if(elapsed>=total){rec.stop();return}
+ if(now-lastFrame<frameInterval-2){raf=requestAnimationFrame(frame);return}
+ lastFrame=now;
  let i=0,t=elapsed;while(t>=durations[i]&&i<scenes.length-1)t-=durations[i++];
- drawScene(ctx,scenes[i],layouts[i],i,scenes.length,t,elapsed/total);onProgress(Math.floor(elapsed/total*100));raf=requestAnimationFrame(frame)
+ drawScene(ctx,scenes[i],layouts[i],i,scenes.length,t,elapsed/total);const progress=Math.floor(elapsed/total*100);if(progress!==lastProgress){lastProgress=progress;onProgress(progress)}raf=requestAnimationFrame(frame)
  }catch(e){cleanup();if(rec.state!=='inactive')rec.stop();reject(e)}}
  try{drawScene(ctx,scenes[0],layouts[0],0,scenes.length,0,0);rec.start(500);started=performance.now();frame(started)}catch(e){cleanup();reject(e)}
  });

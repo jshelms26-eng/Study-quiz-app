@@ -611,7 +611,9 @@
       const row=perfEl("div"),del=perfEl("button","Remove");
       row.className="today-line";
       const days=Math.round((Date.parse(item.date)-Date.parse(localDay()))/86400000);
-      row.append(perfEl("strong",item.name),perfEl("span",(days?days===1?"Tomorrow":days+" days":"Today")+" · "+new Date(item.date+"T12:00:00").toLocaleDateString()));
+      const timing=perfEl("span",(days===0?"Exam today":days===1?"Exam tomorrow":days+" days left")+" · "+new Date(item.date+"T12:00:00").toLocaleDateString());
+      if(days<=1)timing.className="exam-urgency";
+      row.append(perfEl("strong",item.name),timing);
       del.className="secondary-btn small-btn";del.setAttribute("aria-label","Remove "+item.name);
       del.onclick=()=>{daily.exams=daily.exams.filter(e=>e!==item);saveDaily();renderToday();};
       row.append(del);entries.append(row);
