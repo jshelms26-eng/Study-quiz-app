@@ -285,13 +285,13 @@ progress{accent-color:var(--accent)!important}
 .focus-box .today-line:nth-child(3) button{flex:1}
 .focus-box summary{font-size:.8rem}
 #clock-status:empty{display:none}
-.tool-shelf{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:10px}
-.tool-shelf .workspace-tool-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
-.tool-shelf .workspace-tool{min-height:98px;border:none;box-shadow:none;padding:10px 4px;text-align:center;align-items:center;justify-content:center;gap:8px;border-radius:11px}
-.tool-shelf .workspace-tool strong{font-size:.83rem;font-weight:600;overflow-wrap:anywhere}
+.tool-shelf{background:var(--surface);border:1px solid var(--border);border-radius:16px;min-width:0}
+
+
+
 .tool-shelf .tool-cost{display:none}
 .tool-icon{height:38px;width:38px}
-.workspace-tool:nth-child(2) .tool-icon,.workspace-tool:nth-child(5) .tool-icon{background:var(--success-bg);color:var(--success-text)}
+
 .dashboard-footnote{color:var(--muted);line-height:1.5}
 .dashboard-stats{margin:14px 0}
 .dashboard-stats span{min-height:0}
@@ -318,11 +318,6 @@ progress{accent-color:var(--accent)!important}
 #fc-study .fc-grade button{min-height:48px}
 #fc-study .fc-controls:not(.fc-grade) button,#fc-due{min-height:38px;font-size:.81rem;border:0;color:var(--muted);padding:8px}
 #fc-study .fc-controls:not(.fc-grade){border-top:1px solid var(--border);padding-top:10px}
-@media(max-width:1080px){
- .tool-shelf .workspace-tool-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
- .tool-shelf .workspace-tool{flex-direction:row;justify-content:flex-start;min-height:60px;text-align:left;padding:8px}
- .tool-shelf .tool-icon{flex:none}
-}
 @media(max-width:950px){
  .today-grid,.workspace-overview-grid{grid-template-columns:minmax(0,1fr)}
  .focus-box{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:8px 18px}
@@ -342,10 +337,6 @@ progress{accent-color:var(--accent)!important}
  .workspace-topbar{margin-bottom:14px;min-height:50px;padding:7px 0}
  .workspace-dashboard,.today-grid,.workspace-overview-grid{gap:13px}
  .workspace-dashboard .workspace-surface,.workspace-dashboard .today-goal,.container{padding:16px}
- .tool-shelf .workspace-tool{flex-direction:column;text-align:center;justify-content:center;padding:6px 2px;gap:5px;min-height:78px}
- .tool-shelf .workspace-tool strong{font-size:.75rem}
- .tool-shelf .tool-icon{height:32px;width:32px}
- .tool-shelf{padding:6px}
  .container .row-3col{grid-template-columns:1fr}
  .today-goal .today-line label{flex-basis:128px}
  .focus-box{grid-template-columns:auto 1fr;gap:8px}

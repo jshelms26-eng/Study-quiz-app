@@ -157,7 +157,7 @@
 .ap-task span{overflow-wrap:anywhere;line-height:1.5}
 .ap-task small{display:block}
 </style>
-  <link rel="stylesheet" href="workspace.css?v=uploadfix1" />
+  <link rel="stylesheet" href="workspace.css?v=layout2" />
   <link rel="stylesheet" href="sat-prep/style.css?v=1" />
   <link rel="stylesheet" href="scioly/style.css?v=1" />
   <link rel="stylesheet" href="academy/style.css?v=lesson3" />
@@ -178,7 +178,7 @@
 <meta name="twitter:description" content="Turn notes into practice quizzes and flashcards, build study plans, and prepare for SAT, PSAT and Science Olympiad with Knovi.">
 <meta name="twitter:image" content="https://studyknovi.app/social-preview.png">
 <meta name="twitter:image:alt" content="Knovi — Turn your notes into practice.">
-<link rel="stylesheet" href="/polish.css?v=20261226">
+<link rel="stylesheet" href="/polish.css?v=20261226b">
 </head>
 <body>
   <div class="app-shell">
@@ -338,7 +338,8 @@ if (params.has("code") || params.has("error")) {
     <small role="status" id="clock-status"></small>
   </div>
 </section>
-          <section class="tool-shelf" aria-label="Study tools">
+          <section class="tool-shelf" aria-labelledby="tool-shelf-heading">
+          <h2 id="tool-shelf-heading">Study tools</h2>
           <div class="workspace-tool-grid">
                 <button class="workspace-tool" type="button" data-open-tab="quiz-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h3"/></svg></span><strong>Quiz Generator</strong><span class="tool-cost">From 2 credits <span aria-hidden="true">↗</span></span></button>
                 <button class="workspace-tool" type="button" data-open-tab="plan-tab"><span class="tool-icon"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 15h3m3 0h2"/></svg></span><strong>Study Planner</strong><span class="tool-cost">Free or 6 credits <span aria-hidden="true">↗</span></span></button>
@@ -392,7 +393,7 @@ if (params.has("code") || params.has("error")) {
                 <button type="button" id="production-plus" class="secondary-btn small-btn" disabled>Plus · $2.99/month</button>
                 <button type="button" id="production-pro" class="secondary-btn small-btn" disabled>Pro · $5.99/month</button>
                 <button type="button" id="production-portal" class="secondary-btn small-btn" hidden>Manage subscription</button>
-                <button type="button" id="production-refresh" class="secondary-btn small-btn">Refresh membership</button>
+                <button type="button" id="production-refresh" class="secondary-btn small-btn">Refresh plan</button>
               </div>
             </section>
             <details><summary>Plans and feature pricing</summary><div class="credit-plans"><span>Free <strong>50</strong></span><span>Plus <strong>500</strong></span><span>Pro <strong>2,000</strong></span></div>
@@ -532,7 +533,7 @@ if (params.has("code") || params.has("error")) {
           <div class="button-group">
             <button id="build-plan-btn" type="button">Build Study Plan</button>
             <button id="pull-notes-btn" class="secondary-btn" type="button">Use quiz notes</button>
-            <button id="clear-plan-files-btn" class="secondary-btn" type="button">Clear Uploaded Files</button>
+            <button id="clear-plan-files-btn" class="secondary-btn" type="button">Clear files</button>
           </div>
 
           <div id="plan-header-bar" class="plan-header-bar hidden">
@@ -684,7 +685,7 @@ if (params.has("code") || params.has("error")) {
           <p id="tutor-status" role="status"></p>
           <div class="fc-controls">
             <button id="tutor-refresh" type="button" class="secondary-btn">Refresh balance</button>
-            <button id="tutor-copy" type="button" class="secondary-btn">Copy conversation</button>
+            <button id="tutor-copy" type="button" class="secondary-btn">Copy chat</button>
             <button id="tutor-clear" type="button" class="secondary-btn">New conversation</button>
           </div>
           <p class="credit-muted">Conversation stays in this page session and is not saved to your account. The tutor receives your question, optional notes, and up to three recent exchanges to answer follow-ups.</p>

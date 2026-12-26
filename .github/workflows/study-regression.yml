@@ -22,5 +22,7 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.62.1
           npx playwright install --with-deps chromium
+      - name: Responsive layout test across device sizes and themes
+        run: node tests/layout-smoke.cjs
       - name: Real Chromium UI test with isolated API fixtures
         run: node tests/browser-smoke.cjs
