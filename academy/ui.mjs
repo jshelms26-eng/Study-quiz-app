@@ -2,7 +2,7 @@ import {QUESTIONS,COURSES,WRITING} from './bank.mjs';
 import {DIAGRAMS} from './diagrams.mjs';
 import {GEOGRAPHY,GEO_TOPICS} from './geography.mjs';
 import {day,review,record,priority,summarize,calendarICS,monthDays,parsePack} from './engine.mjs';
-import {exportLesson} from './video.mjs?v=3';
+import {exportLesson} from './video.mjs?v=4';
 import {LESSON_QUESTION,parseLesson,validBody,readingSeconds} from './lesson.mjs?v=3';
 const root=document.getElementById('academy-root');
 if(root)setup();
