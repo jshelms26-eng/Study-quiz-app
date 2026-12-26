@@ -38,6 +38,6 @@ test('each sidebar destination opens its own panel without duplicating shared st
  const titles=['Adaptive Practice','AP Prep','Spaced Review','Academic Calendar','Diagram Quizzes','Geography Quizzes','Reference Sheets','Animated Lessons','Study Packs'];
  for(let i=0;i<pages.length;i++){const page=pages[i],id=page==='adaptive'?'nav-academy':'nav-academy-'+page,tab=page==='adaptive'?'academy-tab':'academy-'+page+'-tab';nodes[id].click();assert.equal(root.parentElement,nodes[tab]);assert.ok(html.includes('<h1>'+titles[i]+'</h1>'));assert.ok(!html.includes('aria-label="Study Studio"'));}
  nodes['nav-academy'].click();await handlers.click({target:{closest:()=>({dataset:{action:'page:calendar'}})}});assert.equal(root.parentElement,nodes['academy-calendar-tab']);
- vals={'ac-event':'Quiz day','ac-date':'2026-12-23','ac-kind':'Exam'};await handlers.click({target:{closest:()=>({dataset:{action:'add-event'}})}});nodes['nav-academy'].click();assert.match(html,/Quiz day/);
+ vals={'ac-event':'Quiz day','ac-date':new Date(Date.now()+2*86400000).toISOString().slice(0,10),'ac-kind':'Exam'};await handlers.click({target:{closest:()=>({dataset:{action:'add-event'}})}});nodes['nav-academy'].click();assert.match(html,/Quiz day/);
  await handlers.click({target:{closest:()=>({dataset:{action:'adaptive-start'}})}});assert.match(html,/<h1>Adaptive Practice<\/h1>/);assert.match(html,/sat-option/);
 });

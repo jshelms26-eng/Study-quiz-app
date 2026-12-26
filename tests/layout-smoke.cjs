@@ -1,0 +1,64 @@
+// Responsive layout tests against the real production markup and styles, with no API requests.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+function fixture(){
+  return read('index.html')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')
+    .replace(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/gi,(_,url)=>'<style>'+read(url.split('?')[0].replace(/^\//,''))+'</style>');
+}
+async function run(){
+ const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+ const page=await browser.newPage({viewport:{width:1280,height:900}});
+ await page.route('**/*',r=>r.abort()); // no network access, credentials or personal data
+ await page.setContent(fixture());
+ try {
+  for(const theme of ['light','dark']){
+   for(const season of ['','winter']){
+    for(const width of [320,390,600,768,900,1100,1365,1600]){
+     await page.setViewportSize({width,height:900});
+     const stats=await page.evaluate(({theme,season})=>{
+      const root=document.documentElement;root.dataset.theme=theme;
+      if(season)root.dataset.season=season;else delete root.dataset.season;
+      document.querySelector('.sidebar').classList.add('menu-open');
+      document.querySelector('#workspace-credit').textContent='1,800 credits';
+      document.querySelector('#daily-count').textContent='2 / 10 complete';
+      const all=[...document.querySelectorAll('.tool-shelf .workspace-tool')];
+      const icons=all.map(b=>getComputedStyle(b.querySelector('.tool-icon')).backgroundColor);
+      const clipped=all.filter(b=>{
+       const l=b.querySelector('strong'),box=b.getBoundingClientRect(),v=l.getBoundingClientRect();
+       return v.right>box.right-5||l.scrollWidth>l.clientWidth+1||getComputedStyle(l).whiteSpace!=='nowrap';
+      }).map(b=>b.querySelector('strong').textContent);
+      const cols=getComputedStyle(document.querySelector('.tool-shelf .workspace-tool-grid')).gridTemplateColumns.split(' ').length;
+      return {width:root.clientWidth,scroll:root.scrollWidth,clipped,icons:[...new Set(icons)].length,buttons:all.length,cols};
+     },{theme,season});
+     const label=theme+' '+season+' '+width;
+     assert.equal(stats.buttons,18,label);
+     assert.equal(stats.icons,1,label+' icon colors');
+     assert.deepEqual(stats.clipped,[],label+' clipped tool labels');
+     assert.ok(stats.scroll<=stats.width+1,label+' horizontal overflow '+JSON.stringify(stats));
+     assert.ok(stats.cols>=1&&stats.cols<=3,label+' grid columns');
+    }
+   }
+  }
+  // Static feature entry screens, real markup, with mobile menu closed.
+  for(const width of [320,390,768,1365]){
+   await page.setViewportSize({width,height:900});
+   const issues=await page.evaluate(()=>{
+    document.querySelector('.sidebar').classList.remove('menu-open');
+    const panels=[...document.querySelectorAll('.tab-panel')],issues=[];
+    for(const panel of panels){
+     panels.forEach(p=>p.classList.toggle('active',p===panel));
+     const root=document.documentElement;
+     if(root.scrollWidth>root.clientWidth+1)issues.push({panel:panel.id,width:root.clientWidth,scroll:root.scrollWidth});
+    }
+    return issues;
+   });
+   assert.deepEqual(issues,[],width+' feature pages overflow');
+  }
+  console.log('PASS: 32 dashboard theme/width cases; 4 widths across all static feature panels');
+ } finally {await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1});

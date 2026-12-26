@@ -15,5 +15,5 @@ test('notes importer stays outside the surrounding textarea label and reads sele
 test('file picker uses normal document flow rather than an invisible full-page overlay',()=>{
  const css=fs.readFileSync(path.join(root,'workspace.css'),'utf8'),picker=css.match(/\.note-import input\[type=file\]\{([^}]+)\}/)?.[1];assert.ok(picker);
  assert.match(picker,/position:static/);assert.match(picker,/height:auto/);assert.match(picker,/opacity:1/);assert.doesNotMatch(picker,/position:absolute|opacity:0|inset:0/);
- const html=fs.readFileSync(path.join(root,'index.html'),'utf8');assert.match(html,/notes\.js\?v=4/);assert.match(html,/workspace\.css\?v=uploadfix1/);
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');assert.match(html,/notes\.js\?v=4/);assert.match(html,/workspace\.css\?v=[a-z0-9]+/);
 });

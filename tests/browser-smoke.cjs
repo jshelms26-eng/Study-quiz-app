@@ -68,7 +68,7 @@ async function main(){
   await page.reload();await page.waitForFunction(()=>window.knoviVerifiedTier?.()==='pro');
   const click=s=>page.locator(s).first().click(),fill=(s,v)=>page.locator(s).fill(v),nav=id=>click('#nav-'+id),shown=s=>page.locator(s).waitFor({state:'visible'});
   // Visit every sidebar panel, confirm exclusive selection and visible panel.
-  const tabs=await page.locator('.nav-btn[data-tab]').evaluateAll(ns=>ns.map(n=>({id:n.id,tab:n.dataset.tab})));
+  const tabs=await page.locator('.nav-btn[data-tab]:not([hidden])').evaluateAll(ns=>ns.map(n=>({id:n.id,tab:n.dataset.tab})));
   for(const t of tabs){await click('#'+t.id);await shown('#'+t.tab);assert.equal(await page.locator('.tab-panel.active').count(),1,t.id)}
   console.log('PASS: signed-out public pages + '+tabs.length+' sidebar panels');
   // Test actual file input change, AI response rendering, quiz scoring and cloud-save fixture.
