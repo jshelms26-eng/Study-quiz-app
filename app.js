@@ -628,7 +628,7 @@
     if(!name||date<localDay()||!ownsStorage())return;
     daily.exams.push({name,date});saveDaily();renderToday();e.target.reset();e.target.hidden=true;
   };
-  let rest=false,deadline=0,left=0,paused=false;
+  let rest=false,deadline=0,left=0,paused=false,clockDuration=0;
   function paintClock(){
     if(deadline){
       left=Math.max(0,deadline-Date.now());
@@ -636,7 +636,9 @@
     }
     const seconds=Math.ceil(left/1000);
     const time=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,"0")).join(":");
-    $("clock-face").textContent=time;
+    const face=$("clock-face");
+    if(face.textContent!==time)face.textContent=time;
+    face.parentElement.style.setProperty("--remaining",String(clockDuration?Math.max(0,Math.min(1,left/clockDuration)):0));
     $("clock-mode").textContent=rest?"Break":"Focus";
     $("clock-switch").textContent=rest?"Switch to focus":"Take a break";
     $("clock-start").textContent=deadline?"Pause":paused?"Resume":rest?"Start break":"Start focus";
@@ -644,7 +646,7 @@
     $("timer-link").textContent=(rest?"Break ":"Focus ")+(seconds?time:"complete");
   }
   function resetClock(){
-    deadline=0;paused=false;left=(rest?daily.rest:daily.focus)*60000;
+    deadline=0;paused=false;left=(rest?daily.rest:daily.focus)*60000;clockDuration=left;
     $("clock-status").textContent="";paintClock();
   }
   $("clock-start").onclick=()=>{

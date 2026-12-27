@@ -179,6 +179,7 @@
 <meta name="twitter:image" content="https://studyknovi.app/social-preview.png">
 <meta name="twitter:image:alt" content="Knovi — Turn your notes into practice.">
 <link rel="stylesheet" href="/polish.css?v=20261226b">
+<link rel="stylesheet" href="/experience.css?v=1">
 </head>
 <body>
   <div class="app-shell">
@@ -295,35 +296,74 @@ if (params.has("code") || params.has("error")) {
       </div>
     </aside>
 
-    <section class="workspace-welcome" aria-labelledby="welcome-heading">
-      <div class="knovi-entry">
+    <section class="workspace-welcome knovi-landing" aria-labelledby="welcome-heading">
+      <header class="landing-header">
+        <a class="landing-brand" href="/" aria-label="Knovi home"><div class="workspace-brand"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#3730a3"/><path fill="#fff" d="M11 10h7v13l11-12h9L26 24l12 14h-9L18 25v13h-7z"/><path fill="#93f5cc" d="m36 19 2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg></span><span class="brand-title">Knovi</span></div></a>
+        <nav class="landing-nav" aria-label="Main navigation">
+          <a href="/study-tools.html">Study tools</a>
+          <button type="button" class="secondary-btn" id="landing-signin">Sign in</button>
+        </nav>
+      </header>
+      <div class="landing-hero">
         <div class="knovi-intro">
-          <div class="workspace-brand"><span class="brand-mark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#3730a3"/><path fill="#fff" d="M11 10h7v13l11-12h9L26 24l12 14h-9L18 25v13h-7z"/><path fill="#93f5cc" d="m36 19 2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg></span><span class="brand-title">Knovi</span></div>
           <div class="winter-greeting"><span class="winter-flake" aria-hidden="true">❄</span> Happy holidays</div>
-          <h1 id="welcome-heading">Turn your notes into practice.</h1>
-          <p>Build quizzes from your notes, prepare for SAT, PSAT, AP and Science Olympiad, and organize your study schedule.</p>
-          <p id="referral-welcome" hidden>Invited by a friend? Verify a new account and generate your first AI quiz within 7 days to earn 50 bonus credits each, subject to the monthly referral limit.</p><button type="button" id="welcome-signin">Sign in to Knovi →</button>
-          <p class="credit-muted">AI tools send relevant notes to an external service. Leave out private information.</p>
-          <nav class="knovi-trust-links" aria-label="Knovi information"><a href="/study-tools.html">Explore study tools</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms of use</a><a href="/contact.html">Contact &amp; security</a></nav>
-        </div>
-        <div class="knovi-demo">
-          <div class="knovi-paper">
-            <span class="knovi-subject">ALGEBRA · TRY A CARD</span>
-            <h2>What’s the slope of a line through (1, 3) and (4, 9)?</h2>
-            <div id="sample-solution" hidden><strong>2</strong><p>Divide the change in y by the change in x. That’s (9 − 3) ÷ (4 − 1) = 6 ÷ 3.</p></div>
-            <button class="secondary-btn" type="button" id="sample-reveal" aria-expanded="false" aria-controls="sample-solution">Reveal answer</button>
+          <h1 id="welcome-heading">Turn your notes into <em>practice.</em></h1>
+          <p class="landing-lede">Build quizzes, flashcards and study plans from what you're learning. Prepare for your next class, exam, SAT or Science Olympiad.</p>
+          <p id="referral-welcome" hidden>Invited by a friend? Verify a new account and generate your first AI quiz within 7 days to earn 50 bonus credits each, subject to the monthly referral limit.</p>
+          <div class="landing-actions">
+            <button type="button" id="welcome-signin">Start studying <span aria-hidden="true">→</span></button>
+            <a class="landing-secondary" href="/study-tools.html">Explore tools <span aria-hidden="true">↗</span></a>
           </div>
+          <p class="credit-muted landing-privacy">AI tools send relevant notes to an external service. Leave out private information.</p>
+        </div>
+        <div class="knovi-demo landing-demo">
+          <div class="demo-window">
+            <div class="demo-top"><div class="demo-dots" aria-hidden="true"><i></i><i></i><i></i></div><span>Knovi · Practice</span></div>
+            <div class="demo-content">
+              <div class="demo-note">
+                <span class="demo-note-icon" aria-hidden="true">≡</span>
+                <div><strong>Class notes</strong><p>Slope = change in y ÷ change in x</p></div>
+              </div>
+              <div class="demo-connector" aria-hidden="true"><span></span><b>↓</b><span></span></div>
+              <div class="knovi-paper">
+                <span class="knovi-subject">ALGEBRA · TRY A CARD</span>
+                <h2>What’s the slope of a line through (1, 3) and (4, 9)?</h2>
+                <div id="sample-solution" hidden><strong>2</strong><p>Divide the change in y by the change in x. That’s (9 − 3) ÷ (4 − 1) = 6 ÷ 3.</p></div>
+                <button class="secondary-btn" type="button" id="sample-reveal" aria-expanded="false" aria-controls="sample-solution">Reveal answer</button>
+              </div>
+            </div>
+          </div>
+          <div class="demo-caption"><span aria-hidden="true">✦</span> From notes to active recall</div>
         </div>
       </div>
+      <section class="landing-features" aria-labelledby="landing-features-heading">
+        <div class="landing-section-heading"><h2 id="landing-features-heading">Your next study session, sorted.</h2><a href="/study-tools.html">All study tools →</a></div>
+        <div class="landing-feature-grid">
+          <a class="landing-feature" href="/ai-quiz-generator.html">
+            <div class="feature-visual feature-quiz" aria-hidden="true"><div class="mini-paper"><div class="mini-line"></div><div class="mini-answer"><i></i><span></span></div><div class="mini-answer selected"><i>✓</i><span></span></div><div class="mini-answer"><i></i><span></span></div></div></div>
+            <div class="feature-copy"><h3>Practice with AI quizzes</h3><p>Turn class notes into explained questions.</p><span class="feature-link" aria-hidden="true">Explore quizzes →</span></div>
+          </a>
+          <a class="landing-feature" href="/pdf-to-flashcards.html">
+            <div class="feature-visual feature-cards" aria-hidden="true"><div class="mini-deck"><div class="deck-back"></div><div class="deck-front"><b>Active recall</b><span>Can you explain it?</span></div></div></div>
+            <div class="feature-copy"><h3>Make it stick</h3><p>Review flashcards and keep track of what you know.</p><span class="feature-link" aria-hidden="true">Explore flashcards →</span></div>
+          </a>
+          <a class="landing-feature" href="/study-planner.html">
+            <div class="feature-visual feature-plan" aria-hidden="true"><div class="mini-calendar"><div><b>Mon</b><i></i></div><div><b>Tue</b><i></i></div><div><b>Wed</b><i></i></div><div><b>Thu</b><i></i></div><div><b>Fri</b><i></i></div></div></div>
+            <div class="feature-copy"><h3>Study with a plan</h3><p>Organize upcoming exams and focused review sessions.</p><span class="feature-link" aria-hidden="true">Explore planning →</span></div>
+          </a>
+        </div>
+      </section>
+      <footer class="landing-footer"><strong>Knovi</strong><nav class="knovi-trust-links" aria-label="Knovi information"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms of use</a><a href="/contact.html">Contact &amp; security</a></nav></footer>
     </section>
     <main class="main-content">
       <header class="workspace-topbar"><div><span id="workspace-current">Overview</span><span class="winter-greeting"><span class="winter-flake" aria-hidden="true">❄</span> Happy holidays</span></div><button id="timer-link" type="button" data-open-tab="dashboard-tab" hidden></button><button id="workspace-referral-link" type="button" class="secondary-btn">Invite friends</button><button id="workspace-credit-link" class="secondary-btn" type="button" aria-haspopup="dialog" aria-controls="credit-dialog" title="View credit balance and pricing"><span class="workspace-credit-dot" aria-hidden="true"></span><span id="workspace-credit">Credits unavailable</span></button></header>
       <section id="dashboard-tab" class="tab-panel active" role="tabpanel" aria-labelledby="nav-dashboard">
         <div class="workspace-dashboard">
+          <header class="dashboard-intro"><div><h1>Your study space.</h1><p>Keep your goals, practice and progress in one place.</p></div><button type="button" data-open-tab="quiz-tab" class="dashboard-quick-start">Start a quiz <span aria-hidden="true">→</span></button></header>
 <section class="today-grid" aria-label="Today">
   <div class="today-goal">
     <span id="today-date" class="workspace-eyebrow"></span>
-    <h1>Today’s practice</h1>
+    <h2>Today’s practice</h2>
     <div class="today-line"><strong id="daily-count"></strong><span id="study-streak"></span></div>
     <progress id="daily-meter" aria-label="Daily review goal"></progress>
     <div id="study-week"></div>
@@ -332,7 +372,7 @@ if (params.has("code") || params.has("error")) {
   </div>
   <div class="workspace-surface focus-box">
     <div class="today-line"><strong id="clock-mode">Focus</strong><button id="clock-switch" class="secondary-btn small-btn">Take a break</button></div>
-    <output id="clock-face" role="timer" aria-live="off">25:00</output>
+    <div class="focus-dial"><output id="clock-face" role="timer" aria-live="off">25:00</output></div>
     <div class="today-line"><button id="clock-start">Start focus</button><button id="clock-reset" class="secondary-btn">Reset</button></div>
     <details><summary>Timer settings</summary><div class="today-line"><label>Focus (min)<input id="focus-min" type="number" value="25" min="1" max="90"></label><label>Break (min)<input id="break-min" type="number" value="5" min="1" max="30"></label></div></details>
     <small role="status" id="clock-status"></small>
@@ -931,6 +971,7 @@ if (params.has("code") || params.has("error")) {
         event.preventDefault();available[next].click();if(menu.offsetWidth)setMenu(true);available[next].focus();
       });
       document.getElementById("welcome-signin").onclick=()=>document.getElementById("account-login").click();
+      document.getElementById("landing-signin").onclick=()=>document.getElementById("welcome-signin").click();
       const themeSelect=document.getElementById("theme-select");
       themeSelect.value=document.documentElement.dataset.theme||"system";
       themeSelect.addEventListener("change",()=>{
@@ -1414,7 +1455,7 @@ if (params.has("code") || params.has("error")) {
   <script src="billing-ui.js?v=public1" defer></script>
   <script src="generation-quality.js?v=1" defer></script>
   <script src="owner-dashboard/owner-dashboard.js?v=2" defer></script>
-  <script src="app.js?v=polish1" defer></script>
+  <script src="app.js?v=motion1" defer></script>
   <script src="practice-bank.js?v=1" defer></script>
   <script type="module" src="sat-prep/ui.mjs?v=academic4"></script>
   <script type="module" src="scioly/ui.mjs?v=academic4"></script>

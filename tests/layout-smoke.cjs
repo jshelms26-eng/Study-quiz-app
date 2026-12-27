@@ -15,6 +15,33 @@ async function run(){
  await page.route('**/*',r=>r.abort()); // no network access, credentials or personal data
  await page.setContent(fixture());
  try {
+  // Real signed-out markup, with the answer expanded to catch wrapping and overflow.
+  await page.evaluate(()=>document.documentElement.classList.add('estudioso-signed-out'));
+  assert.equal(await page.locator('#welcome-signin').isVisible(),true);
+  assert.match(await page.locator('.landing-hero .knovi-intro').evaluate(e=>getComputedStyle(e).animationName),/knovi-enter/);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await page.locator('.landing-hero .knovi-intro').evaluate(e=>getComputedStyle(e).animationName),'none');
+  for(const theme of ['light','dark']){
+   for(const width of [320,390,600,900,1365,1600]){
+    await page.setViewportSize({width,height:900});
+    const view=await page.evaluate(theme=>{
+     const root=document.documentElement;root.dataset.theme=theme;
+     document.querySelector('#sample-solution').hidden=false;
+     const hero=document.querySelector('.landing-hero').getBoundingClientRect();
+     const action=document.querySelector('#welcome-signin').getBoundingClientRect();
+     return {scroll:root.scrollWidth,width:root.clientWidth,hero:hero.width,actionRight:action.right,heading:document.querySelector('#welcome-heading').textContent};
+    },theme);
+    assert.ok(view.scroll<=view.width+1,theme+' landing '+width+' overflow '+JSON.stringify(view));
+    assert.ok(view.actionRight<=view.width+1,'CTA clipped '+width);
+    assert.match(view.heading,/Turn your notes into practice/);
+   }
+  }
+  await page.evaluate(()=>document.documentElement.classList.remove('estudioso-signed-out'));
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  assert.match(await page.locator('#dashboard-tab').evaluate(e=>getComputedStyle(e).animationName),/knovi-enter/);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await page.locator('#dashboard-tab').evaluate(e=>getComputedStyle(e).animationName),'none');
+  console.log('PASS: 12 landing widths/themes + reduced-motion behavior');
   for(const theme of ['light','dark']){
    for(const season of ['','winter']){
     for(const width of [320,390,600,768,900,1100,1365,1600]){
