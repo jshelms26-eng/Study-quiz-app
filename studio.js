@@ -43,7 +43,9 @@
  ['Exam prep','sat scioly academy-ap']
  ];
  nav.querySelectorAll('.nav-group-label').forEach(n=>n.remove());
+ document.querySelectorAll('.tab-panel[role=tabpanel]').forEach(p=>p.setAttribute('role','region'));
  nav.removeAttribute('role');nav.removeAttribute('aria-orientation');
+ $('nav-analytics').querySelector('.nav-label').textContent='Progress';
  const sections=[];
  for(const [name,ids] of groups){
    const group=document.createElement('details'),summary=document.createElement('summary');
@@ -60,6 +62,7 @@
  }
  function syncNav(){
    for(const n of nav.querySelectorAll('.nav-btn')){
+     n.removeAttribute('role');n.removeAttribute('aria-selected');
      n.tabIndex=0;n.setAttribute('aria-current',n.classList.contains('active')?'page':'false');
      n.title=n.querySelector('.nav-label').textContent.trim();
    }
@@ -69,7 +72,7 @@
  nav.addEventListener('click',e=>{
    const n=e.target.closest('.nav-btn');if(!n||n.hidden)return;
    syncGroups();syncNav();
-   animate(n,[{clipPath:'inset(0 80% 0 0 round 10px)'},{clipPath:'inset(0 0 0 0 round 10px)'}],210);
+   animate(n,[{backgroundColor:'#406658',color:'#fff'},{backgroundColor:'#ccf66e',color:'#103d32'}],200);
  });
  const grid=document.querySelector('.workspace-tool-grid'),tools=[...grid.children];
  const more=document.createElement('button');more.type='button';more.className='secondary-btn tools-more';
@@ -82,6 +85,8 @@
    if(open)animate(grid,[{opacity:.55,translate:'0 8px'},{opacity:1,translate:'0 0'}],220);
  }
  expand(false);more.onclick=()=>expand(more.getAttribute('aria-expanded')!=='true');
+ const dial=document.querySelector('.focus-dial');
+ new MutationObserver(()=>animate($('clock-mode'),[{opacity:0,translate:'0 5px'},{opacity:1,translate:'0 0'}],200)).observe(dial,{attributes:true,attributeFilter:['data-mode'],attributeOldValue:true});
  const settings=document.querySelector('.focus-box details');
  settings.querySelector('summary').addEventListener('click',e=>{
    if(reduce.matches)return;

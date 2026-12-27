@@ -588,7 +588,9 @@
     if(!ownsStorage())return;
     $("today-date").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
     const count=daily.days[localDay()]?.length||0;
+    const dashboardVisible=$("dashboard-tab").classList.contains("active");
     const previous=Number($("daily-count").dataset.count);
+    if(!dashboardVisible&&count>previous)$("daily-count").dataset.pending="true";
     $("daily-count").dataset.count=String(count);
     $("daily-count").textContent=count+" / "+daily.goal+" reviews";
     $("daily-meter").max=daily.goal;$("daily-meter").value=count;
@@ -601,7 +603,8 @@
       day.append(perfEl("b",n||"–"));day.dataset.active=String(n>0);week.append(day);
     }
     week.lastElementChild.setAttribute("aria-current","date");
-    if(count>previous&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+    if(dashboardVisible&&(count>previous||$("daily-count").dataset.pending)&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+      delete $("daily-count").dataset.pending;
       $("daily-count").animate([{opacity:.35,transform:"translateY(8px)"},{opacity:1,transform:"none"}],{duration:180,easing:"ease-out"});
       week.lastElementChild.animate([{boxShadow:"0 0 0 0 #ccf66eaa"},{boxShadow:"0 0 0 9px #ccf66e00"}],300);
     }
@@ -648,7 +651,7 @@
     face.parentElement.style.setProperty("--remaining",String(clockDuration?Math.max(0,Math.min(1,left/clockDuration)):0));
     const dial=face.parentElement;
     dial.dataset.state=deadline?"running":paused?"paused":left?"ready":"complete";
-    dial.dataset.mode=rest?"break":"focus";
+    if(dial.dataset.mode!==(rest?"break":"focus"))dial.dataset.mode=rest?"break":"focus";
     $("clock-mode").textContent=rest?"Break":"Focus";
     $("clock-switch").textContent=rest?"Switch to focus":"Take a break";
     $("clock-start").textContent=deadline?"Pause":paused?"Resume":rest?"Start break":"Start focus";
