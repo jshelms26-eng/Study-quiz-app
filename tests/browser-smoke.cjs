@@ -68,7 +68,7 @@ async function main(){
   await page.locator('[data-tilt]').hover({position:{x:20,y:40}});
   await page.waitForFunction(()=>document.querySelector('[data-tilt]').style.getPropertyValue('--tilt-x')!=='');
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.waitForFunction(()=>getComputedStyle(document.querySelector(".knovi-light")).display==="none");
+  assert.equal(await page.locator(".knovi-light").count(),0);
   await page.waitForFunction(()=>document.querySelector('[data-tilt]').style.getPropertyValue('--tilt-x')==='');
   assert.equal(await page.locator('.floating-note').evaluate(e=>getComputedStyle(e).animationName),'none');
   assert.equal(await page.locator('#demo-replay').isVisible(),false);
@@ -92,6 +92,8 @@ async function main(){
     await el.click();
   },fill=(s,v)=>page.locator(s).fill(v),nav=id=>click('#nav-'+id),shown=s=>page.locator(s).waitFor({state:'visible'});
   // The overview background is visible, responds across the workspace and leaves controls accessible.
+  assert.equal(await page.locator('.feature-atmosphere i').first().evaluate(e=>getComputedStyle(e).animationName),'feature-contour-drift');
+  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.feature-atmosphere i').first().evaluate(e=>getComputedStyle(e).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
   assert.equal(await page.locator('.overview-landscape').evaluate(e=>getComputedStyle(e).display),'block');
   assert.equal(await page.evaluate(async()=>{const i=new Image();i.src='/overview-contours.webp';await i.decode();return i.naturalWidth===1400}),true);
   await page.waitForFunction(()=>document.querySelector('.main-content').hasAttribute('data-wave-drawn'));
@@ -112,30 +114,27 @@ async function main(){
   await click('.tools-more');assert.equal(await page.locator('.workspace-tool:visible').count(),3);
   await page.locator('.workspace-tool').first().hover();
   await page.waitForSelector('.workspace-tool[data-lit]');
-  await page.waitForFunction(()=>getComputedStyle(document.querySelector(".knovi-light"),"::before").animationName==="refraction-breathe");
-  await page.mouse.move(320,300);await page.mouse.move(470,370,{steps:12});
-  await page.waitForFunction(()=>document.querySelector(".knovi-light canvas").dataset.flow==="moving");
-  await page.waitForFunction(()=>document.querySelector(".knovi-light canvas").dataset.flow==="idle");
-  assert.equal(await page.locator(".knovi-light.lit").count(),1);
-  assert.equal(await page.locator(".knovi-light canvas").evaluate(c=>{
-    const ctx=c.getContext("2d"), pixels=ctx.getImageData(0,0,c.width,c.height).data;
-    return pixels.some((v,i)=>i%4===3&&v>25);
-  }),true,"texture remains visible when pointer stops");
-  await page.emulateMedia({reducedMotion:"reduce"});
-  try{await page.waitForFunction(()=>!document.querySelector(".knovi-light.lit")&&getComputedStyle(document.querySelector(".knovi-light")).display==="none");}catch(e){console.log("Motion state",await page.evaluate(()=>({reduce:matchMedia("(prefers-reduced-motion: reduce)").matches,lit:document.querySelector(".knovi-light").className,display:getComputedStyle(document.querySelector(".knovi-light")).display,waves:document.querySelector(".main-content").hasAttribute("data-wave-drawn")})));throw e;}
-  await page.emulateMedia({reducedMotion:"no-preference"});
+  assert.equal(await page.locator('.knovi-light').count(),0);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForFunction(()=>!document.querySelector('[data-lit]'));
+  await page.emulateMedia({reducedMotion:'no-preference'});
   for(const tool of await page.locator('.workspace-tool:visible').all()){
     await tool.hover();
     await page.waitForFunction(()=>{const n=document.querySelector('.workspace-tool:hover');if(!n)return false;const s=getComputedStyle(n,'::before');return s.display!=='none' && s.content!=='none' && s.transform!=='none' && Math.hypot(new DOMMatrix(s.transform).a,new DOMMatrix(s.transform).b)>1.2});
   }
   await click('#clock-start');await shown('.focus-dial[data-state=running]');
+  assert.equal(await page.locator('.focus-dial').evaluate(e=>getComputedStyle(e,'::before').animationName),'focus-start-ring');
+  assert.equal(await page.locator('#clock-face').evaluate(e=>getComputedStyle(e).animationName),'focus-start-number');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await page.locator('#clock-face').evaluate(e=>getComputedStyle(e).animationName),'none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
   await click('#clock-start');await shown('.focus-dial[data-state=paused]');await click('#clock-reset');
   await click('#clock-switch');await shown('.focus-dial[data-mode=break]');await click('#clock-switch');
   await click('#add-exam');await shown('#exam-form');await click('#add-exam');await page.locator('#exam-form').waitFor({state:'hidden'});
   console.log('PASS: tool expansion, cursor response, focus states and exam drawer');
   // Visit every sidebar panel, confirm exclusive selection and visible panel.
   const tabs=await page.locator('.nav-btn[data-tab]:not([hidden])').evaluateAll(ns=>ns.map(n=>({id:n.id,tab:n.dataset.tab})));
-  for(const t of tabs){await click('#'+t.id);await shown('#'+t.tab);assert.equal(await page.locator('.tab-panel.active').count(),1,t.id)}
+  for(const t of tabs){await click('#'+t.id);await shown('#'+t.tab);assert.equal(await page.locator('.tab-panel.active').count(),1,t.id);assert.equal(await page.locator('.feature-atmosphere').evaluate(e=>getComputedStyle(e).display),t.tab==='dashboard-tab'?'none':'block',t.id)}
   assert.equal(await page.locator('.overview-landscape').evaluate(e=>getComputedStyle(e).display),'none');
   assert.equal(await page.locator('.main-content').getAttribute('data-wave-drawn'),null);
   console.log('PASS: live contour frames, pointer response, reduced motion and visibility limited to dashboard');
@@ -161,7 +160,19 @@ async function main(){
   await nav('academy-diagrams');for(let i=0;i<16;i++){await page.locator('#ac-diagram').selectOption(String(i));assert.equal(await page.locator('.ac-spot').count(),4);for(let j=0;j<4;j++){await ac('spot:0');await shown('.sat-explain');await ac('diagram-next')}}
   await nav('academy-ap');await ac('quiz-start');await ac('answer:0');await ac('quiz-next');
   await nav('academy');await ac('adaptive-start');await ac('answer:0');
-  await nav('academy-calendar');await fill('#ac-event','QA exam');await fill('#ac-date','2027-01-04');await ac('add-event');assert.match(await page.locator('#academy-root').innerText(),/QA exam/);
+  await nav('academy-calendar');await shown('.ac-calendar-hero');
+  const dateAction=await page.locator('.ac-day button').first().getAttribute('data-action');
+  await ac(dateAction);assert.equal(await page.locator('.ac-day button[aria-pressed=true]').getAttribute('data-action'),dateAction);
+  await fill('#ac-event','QA exam');await ac('next-month');assert.equal(await page.locator('#ac-event').inputValue(),'QA exam');
+  await ac('prev-month');await ac('today-month');
+  await fill('#ac-date','2027-01-04');await ac('add-event');assert.match(await page.locator('#ac-day-agenda').innerText(),/QA exam/);
+  assert.equal(await page.locator('.ac-day button[aria-pressed=true]').getAttribute('data-action'),'date:2027-01-04');
+  assert.match(await page.locator('.ac-all-dates').innerText(),/QA exam/);
+  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.ac-calendar-contours').evaluate(e=>getComputedStyle(e).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'calendar mobile horizontal overflow');
+  assert.ok(await page.locator('.ac-calendar').evaluate(e=>e.scrollWidth<=e.clientWidth+2),'calendar grid overflow');
+  await page.setViewportSize({width:1365,height:900});
   const download=page.waitForEvent('download');await ac('export-calendar');assert.equal((await download).suggestedFilename(),'knovi-calendar.ics');
   await nav('academy-cards');await fill('#ac-front','Pressure?');await fill('#ac-back','Force per area');await ac('add-card');await ac('flip');await ac('rate:good');
   await nav('academy-sheet');await fill('#ac-notes',notes);await ac('make-sheet');assert.match(await page.locator('#academy-root').innerText(),/molecules/i);
