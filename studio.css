@@ -1,6 +1,6 @@
 /* Knovi workspace motion */
 :root{--glide:cubic-bezier(.2,0,0,1);--craft-spring:var(--glide);--signature-spring:var(--glide)}
-.knovi-light{position:fixed;left:0;top:0;width:460px;height:460px;margin:-230px;pointer-events:none;z-index:100;opacity:0;background:radial-gradient(closest-side,#53edb61a,transparent);transition:opacity 180ms}
+.knovi-light{position:fixed;left:0;top:0;width:460px;height:460px;margin:-230px;pointer-events:none;z-index:100;opacity:0;background:radial-gradient(closest-side,#31dca91a,#31dca908 49%,transparent);transition:opacity 180ms}
 .knovi-light.lit{opacity:1}
 :is(.workspace-tool,.landing-feature,.focus-box,.today-goal,.container,.workspace-surface,.nav-btn,.dashboard-quick-start,#welcome-signin,.sat-card,.option-btn,.fc-card){position:relative}
 :is(.workspace-tool,.landing-feature,.focus-box,.today-goal,.container,.workspace-surface,.nav-btn,.dashboard-quick-start,#welcome-signin,.sat-card,.option-btn,.fc-card)::after{
@@ -58,7 +58,6 @@
 .tool-shelf .workspace-tool-grid{clear:both}
 .tool-shelf .workspace-tool{transition:transform 180ms var(--glide),border-color 180ms,box-shadow 180ms}
 .tool-shelf .workspace-tool:nth-child(-n+3){min-height:124px;background:var(--surface);color:var(--text);border:1px solid var(--border);gap:7px}
-.tool-shelf .workspace-tool:nth-child(-n+3)::before{display:none}
 .tool-shelf .workspace-tool:nth-child(1){background:#103d32;color:#fff}
 .tool-shelf .workspace-tool:nth-child(1) .tool-icon{background:#ccf66e;color:#103d32}
 .tool-shelf .workspace-tool:nth-child(2) .tool-icon{background:#dcf5e9;color:#07664d}
@@ -85,4 +84,18 @@ dialog[open]{animation:knovi-pop 220ms var(--glide)}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
  .workspace-tool,.landing-feature,.landing-feature *{transform:none!important;translate:none!important}
+}
+
+/* A feathered dot field leaves the exact pointer target clear. */
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ .knovi-light::before{
+  content:"";position:absolute;inset:115px;
+  background:radial-gradient(circle,#19b68b70 .85px,transparent 1.55px) center/10px 10px;
+  mask-image:radial-gradient(closest-side,transparent 9%,#000b 28%,#0005 60%,transparent);
+ }
+}
+.tool-shelf .workspace-tool:nth-child(-n+3)::before{opacity:.18;transition:transform .6s var(--signature-spring),opacity 180ms var(--glide)}
+.tool-shelf .workspace-tool:nth-child(-n+3):is(:hover,:focus-visible)::before{opacity:.28}
+@media(prefers-reduced-motion:reduce){
+ .tool-shelf .workspace-tool:nth-child(-n+3):is(:hover,:focus-visible)::before{transform:rotate(30deg)}
 }
