@@ -118,7 +118,7 @@ dialog[open]{animation:knovi-pop 220ms var(--glide)}
  --landscape-mint:light-dark(#bce9d4,#173e35);
  --landscape-sage:light-dark(#d2ebe0,#182f2d);
  --landscape-lines:light-dark(#2d9b7a,#57c2a2);
- --landscape-light:light-dark(#75dcb526,#39c99621);
+ --landscape-light:light-dark(#70e7b749,#41dcac3e);
  --atlas-x:0px;--atlas-y:0px;--atlas-lx:0px;--atlas-ly:0px;
 }
 .main-content:has(#dashboard-tab.active){
@@ -140,10 +140,10 @@ dialog[open]{animation:knovi-pop 220ms var(--glide)}
  transition:transform 440ms var(--glide);
 }
 .overview-light{
- position:absolute;left:0;top:0;width:480px;height:480px;margin:-240px;
+ position:absolute;left:0;top:0;width:620px;height:620px;margin:-310px;
  border-radius:50%;background:radial-gradient(circle,var(--landscape-light),transparent 70%);
  transform:translate3d(var(--atlas-lx),var(--atlas-ly),0);
- opacity:0;transition:opacity 450ms var(--glide),transform 360ms var(--glide);
+ opacity:0;transition:opacity 280ms var(--glide),transform 180ms var(--glide);
 }
 .main-content[data-overview-live] .overview-light{opacity:1}
 /* Dark forest hero anchors both themes; the linework shifts on pointer movement. */
@@ -192,4 +192,17 @@ dialog[open]{animation:knovi-pop 220ms var(--glide)}
  .workspace-dashboard .dashboard-intro{background:Canvas;color:CanvasText;border:1px solid CanvasText}
  .dashboard-intro .overview-heading :is(h1,p){color:CanvasText}
  .dashboard-intro .dashboard-quick-start{background:ButtonFace;color:ButtonText}
+}
+
+
+/* Live waves replace the static line art only while the renderer is active. */
+.overview-wave-canvas{position:absolute;inset:0;width:100%;pointer-events:none;opacity:0;transition:opacity 240ms ease}
+.overview-wave-field{height:clamp(580px,105svh,1050px)}
+.overview-wave-hero{height:100%;z-index:1}
+.main-content[data-wave-drawn] .overview-wave-canvas{opacity:1}
+.main-content[data-wave-drawn] .overview-contours,.main-content[data-wave-drawn] .overview-hero-art i:first-child{opacity:0}
+@media(prefers-reduced-motion:reduce),(hover:none),(pointer:coarse),(forced-colors:active){
+ .overview-wave-canvas{display:none!important}
+ .main-content[data-wave-drawn] .overview-contours{opacity:.23}
+ .main-content[data-wave-drawn] .overview-hero-art i:first-child{opacity:.52}
 }
