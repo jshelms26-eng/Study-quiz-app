@@ -147,7 +147,18 @@ async function main(){
   await shown('#results-view');assert.match(await page.locator('#final-score').innerText(),/5/);
   console.log('PASS: text upload, generation fixtures, quiz answer/score');
   await nav('flashcards');await fill('#fc-notes',notes);await page.locator('#fc-count').selectOption('10');await click('#fc-generate');await shown('#fc-study');await click('#fc-card');await click('#fc-known');
-  await nav('summary');await fill('#sum-notes',notes);await click('#sum-generate');await shown('#sum-result');assert.match(await page.locator('#sum-content').innerText(),/Boyle/);
+  await nav('summary');await shown('#summary-tab .feature-masthead');await shown('#summary-tab .summary-library');
+  assert.equal(await page.locator('#summary-tab .feature-emblem i').first().evaluate(e=>getComputedStyle(e).animationName),'feature-object');
+  assert.ok(Number(await page.locator('.feature-atmosphere i').first().evaluate(e=>getComputedStyle(e).opacity))>=.7);
+  await page.locator('#summary-tab .feature-masthead').hover({position:{x:50,y:50}});
+  await page.waitForFunction(()=>document.querySelector('.main-content').hasAttribute('data-feature-live'));
+  const shift=await page.locator('.main-content').evaluate(e=>e.style.getPropertyValue('--feature-x'));
+  await page.locator('#summary-tab .feature-masthead').hover({position:{x:350,y:50}});
+  await page.waitForFunction(v=>document.querySelector('.main-content').style.getPropertyValue('--feature-x')!==v,shift);
+  await page.emulateMedia({reducedMotion:'reduce'});await page.waitForFunction(()=>!document.querySelector('.main-content').hasAttribute('data-feature-live'));
+  assert.equal(await page.locator('#summary-tab .feature-emblem i').first().evaluate(e=>getComputedStyle(e).animationName),'none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await fill('#sum-notes',notes);await click('#sum-generate');await shown('#sum-result');assert.match(await page.locator('#sum-content').innerText(),/Boyle/);
   await nav('tutor');await click('#tutor-tab details summary');await fill('#tutor-notes',notes);await fill('#tutor-question','Why does pressure rise?');await click('#tutor-send');await page.waitForFunction(()=>document.querySelector('#tutor-chat').innerText.includes('warmer particles'));
   await nav('exam');await fill('#exam-notes',notes);await click('#exam-generate');await shown('#exam-ready');await click('#exam-start');await shown('#exam-attempt');await click('#exam-options input');await click('#exam-next');await click('#exam-submit');await shown('#exam-results');
   console.log('PASS: flashcard reveal/rate, study guide, tutor, exam attempt and score');
@@ -162,16 +173,18 @@ async function main(){
   await nav('academy');await ac('adaptive-start');await ac('answer:0');
   await nav('academy-calendar');await shown('.ac-calendar-hero');
   const dateAction=await page.locator('.ac-day button').first().getAttribute('data-action');
-  await ac(dateAction);assert.equal(await page.locator('.ac-day button[aria-pressed=true]').getAttribute('data-action'),dateAction);
+  await ac(dateAction);assert.equal(await page.locator('.ac-date-ring strong').innerText(),String(Number(dateAction.slice(-2))));assert.equal(await page.locator('.ac-day button[aria-pressed=true]').getAttribute('data-action'),dateAction);
   await fill('#ac-event','QA exam');await ac('next-month');assert.equal(await page.locator('#ac-event').inputValue(),'QA exam');
   await ac('prev-month');await ac('today-month');
-  await fill('#ac-date','2027-01-04');await ac('add-event');assert.match(await page.locator('#ac-day-agenda').innerText(),/QA exam/);
+  await page.locator('#ac-kind').selectOption('Exam');await fill('#ac-date','2027-01-04');await ac('add-event');assert.equal(await page.locator('.ac-date-ring strong').innerText(),'4');assert.match(await page.locator('.ac-month-stats').innerText(),/1\s+Exam/);assert.match(await page.locator('#ac-day-agenda').innerText(),/QA exam/);
   assert.equal(await page.locator('.ac-day button[aria-pressed=true]').getAttribute('data-action'),'date:2027-01-04');
   assert.match(await page.locator('.ac-all-dates').innerText(),/QA exam/);
   await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.ac-calendar-contours').evaluate(e=>getComputedStyle(e).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
-  await page.setViewportSize({width:390,height:844});
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'calendar mobile horizontal overflow');
-  assert.ok(await page.locator('.ac-calendar').evaluate(e=>e.scrollWidth<=e.clientWidth+2),'calendar grid overflow');
+  for(const width of [320,390,768,1365]){
+    await page.setViewportSize({width,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'calendar horizontal overflow '+width);
+    assert.ok(await page.locator('.ac-calendar').evaluate(e=>e.scrollWidth<=e.clientWidth+2),'calendar grid overflow '+width);
+  }
   await page.setViewportSize({width:1365,height:900});
   const download=page.waitForEvent('download');await ac('export-calendar');assert.equal((await download).suggestedFilename(),'knovi-calendar.ics');
   await nav('academy-cards');await fill('#ac-front','Pressure?');await fill('#ac-back','Force per area');await ac('add-card');await ac('flip');await ac('rate:good');
