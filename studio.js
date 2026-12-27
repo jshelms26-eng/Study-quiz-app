@@ -7,14 +7,15 @@
  const beam=document.createElement('div');
  beam.className='knovi-light';beam.ariaHidden='true';document.body.append(beam);
  const selector='.landing-demo,.landing-feature,.workspace-tool,.today-goal,.focus-box,.workspace-surface,.nav-btn,.container,.sat-card,.explore-links a,.dashboard-quick-start,#welcome-signin,.option-btn,.fc-card';
- let pending=0,last,x,y,active;
+ let pending=0,x,y,active;
  function reset(){
    cancelAnimationFrame(pending);pending=0;beam.classList.remove('lit');
    active?.removeAttribute('data-lit');active=null;
  }
  function draw(){
    pending=0;
-   if(!last.isConnected)return reset();
+   const last=document.elementFromPoint(x,y);
+   if(!last?.isConnected)return reset();
    const card=last.closest(selector);
    if(card!==active){active?.removeAttribute('data-lit');active=card}
    beam.style.transform='translate3d('+x+'px,'+y+'px,0)';
@@ -28,11 +29,13 @@
  }
  document.addEventListener('pointermove',e=>{
    if(reduce.matches||!fine.matches||e.pointerType!=='mouse')return reset();
-   last=e.target;x=e.clientX;y=e.clientY;
+   x=e.clientX;y=e.clientY;
    if(!pending)pending=requestAnimationFrame(draw);
  },{passive:true});
  document.documentElement.addEventListener('pointerleave',reset);
- window.addEventListener('blur',reset);window.addEventListener('scroll',reset,{passive:true});
+ window.addEventListener('blur',reset);window.addEventListener('scroll',()=>{
+   if(beam.classList.contains('lit')&&!pending)pending=requestAnimationFrame(draw);
+ },{passive:true});
  reduce.addEventListener('change',reset);fine.addEventListener('change',reset);
  if(document.documentElement.classList.contains('estudioso-signed-out'))return;
  const nav=$('tool-nav'),side=nav.closest('.sidebar'),desktop=matchMedia('(min-width:761px)');
