@@ -181,8 +181,8 @@
 <link rel="stylesheet" href="/polish.css?v=20261226b">
 <link rel="stylesheet" href="/experience.css?v=1">
 <link rel="stylesheet" href="/craft.css?v=2">
-<link rel="stylesheet" href="/signature.css?v=1">
-<script src="/craft.js?v=2" defer></script>
+<link rel="stylesheet" href="/signature.css?v=2">
+<script src="/signature-motion.js?v=1" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -340,7 +340,6 @@ if (params.has("code") || params.has("error")) {
           </div>
           </div>
           <div class="demo-bottom"><div class="demo-caption"><span aria-hidden="true">✦</span> From notes to active recall</div><button type="button" id="demo-replay" class="demo-replay" hidden>↻ Replay demo</button></div>
-          <div class="floating-progress" aria-hidden="true"><span>Sample review</span><div><b>2</b><span> / 3 cards</span></div><div class="floating-progress-track"><i></i><i></i><i></i></div></div>
         </div>
       </div>
       <section class="landing-features" aria-labelledby="landing-features-heading" data-reveal>
@@ -941,6 +940,18 @@ if (params.has("code") || params.has("error")) {
       const credits = document.getElementById("credit-dialog");
       document.getElementById("workspace-credit-link").onclick=()=>credits.showModal();
       if(!window.estudiosoAccount())document.getElementById("welcome-signin").after(document.getElementById("account-status"));
+      const demoReplay=document.getElementById("demo-replay");
+      const demoMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
+      const syncDemoReplay=()=>{demoReplay.hidden=demoMotion.matches;};
+      syncDemoReplay();
+      demoMotion.addEventListener?.("change",syncDemoReplay);
+      demoReplay.addEventListener("click",()=>{
+        if(demoMotion.matches)return;
+        const stage=document.querySelector(".landing-demo");
+        stage.classList.add("motion-reset");
+        void stage.offsetWidth;
+        stage.classList.remove("motion-reset");
+      });
       const reveal=document.getElementById("sample-reveal");
       reveal.onclick=()=>{
         const answer=document.getElementById("sample-solution");

@@ -283,3 +283,12 @@ body:has(>main>article) .tool-grid a:is(:hover,:focus-visible) {background:var(-
  .demo-bottom {padding-bottom:0}
 }
 .landing-demo.motion-reset,.landing-demo.motion-reset *, .landing-demo.motion-reset::before,.landing-demo.motion-reset::after,.landing-demo.motion-reset *::before,.landing-demo.motion-reset *::after {animation:none!important}
+/* The replay row sits clear of the rotating rear cards, even with answers expanded. */
+.demo-bottom {position:relative;z-index:4;margin-top:24px;padding-bottom:0}
+.landing-demo.knovi-demo,:root[data-season="winter"] .landing-demo.knovi-demo {padding-bottom:30px}
+.demo-bottom .demo-caption {flex:1;min-width:0}
+.demo-replay {flex:none}
+@media(max-width:600px) {
+ .demo-bottom {margin-top:14px}
+ .landing-demo.knovi-demo,:root[data-season="winter"] .landing-demo.knovi-demo {padding-bottom:20px}
+}
