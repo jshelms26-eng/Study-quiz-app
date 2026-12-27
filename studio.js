@@ -7,7 +7,7 @@
  const clamp=v=>Math.max(0,Math.min(1,v));
  const contrast=matchMedia('(forced-colors: active)');
  const overview=$('dashboard-tab'),workspace=overview?.closest('.main-content');
- let overviewWaves=null;
+ let overviewWaves=null,featureField=null;
  // Draw the contours themselves, so a pointer sweep bends the field rather
  // than sliding a flat image. Static line art remains the no-motion fallback.
  function setupOverviewWaves(){
@@ -140,8 +140,8 @@
    if(!workspace)return;
    overviewWaves?.settle();
    workspace.removeAttribute('data-overview-live');
+   featureField?.settle();
    workspace.removeAttribute('data-feature-live');
-   workspace.style.removeProperty('--feature-x');workspace.style.removeProperty('--feature-y');
    workspace.style.removeProperty('--atlas-x');workspace.style.removeProperty('--atlas-y');
  }
  function moveLandscape(target){
@@ -152,9 +152,7 @@
    const r=workspace.getBoundingClientRect();
    if(!overview.classList.contains('active')){
      if(workspace.hasAttribute('data-overview-live'))settleLandscape();
-     workspace.style.setProperty('--feature-x',((clamp((x-r.left)/Math.max(r.width,1))-.5)*106).toFixed(1)+'px');
-     workspace.style.setProperty('--feature-y',((clamp(y/Math.max(innerHeight,1))-.5)*76).toFixed(1)+'px');
-     workspace.setAttribute('data-feature-live','');
+     featureField?.point(x,y);
      return;
    }
    if(workspace.hasAttribute('data-feature-live'))settleLandscape();
@@ -199,6 +197,7 @@
  reduce.addEventListener('change',reset);fine.addEventListener('change',reset);contrast.addEventListener('change',reset);
  if(document.documentElement.classList.contains('estudioso-signed-out'))return;
  overviewWaves=setupOverviewWaves();
+ featureField=window.knoviFeatureField?.create({canvas:workspace.querySelector('.feature-field'),workspace,overview,reduce,contrast,fine});
  new MutationObserver(settleLandscape).observe(overview,{attributes:true,attributeFilter:['class']});
  const nav=$('tool-nav'),side=nav.closest('.sidebar'),desktop=matchMedia('(min-width:761px)');
  const groups=[

@@ -225,7 +225,7 @@
 #academy-root .ac-next{z-index:1;background:#082d25d9;padding:19px;border:1px solid #b7f9b751;border-radius:17px;gap:7px;box-shadow:0 15px 30px -22px #062419}
 #academy-root .ac-next-label{font-size:.875rem;color:#c5e9d3;font-weight:650}
 #academy-root .ac-next strong{font-size:clamp(1.25rem,2vw,1.65rem);letter-spacing:-.025em;line-height:1.15;color:#cfff92;overflow-wrap:anywhere}
-#academy-root .ac-calendar-contours{width:760px;height:510px;right:-65px;top:-110px;background:repeating-radial-gradient(ellipse at 63% 55%,transparent 0 17px,#b9f6bb3a 18px 19px,transparent 20px 32px);animation-duration:13s}
+#academy-root .ac-calendar-contours{inset:0;width:auto;height:auto;border-radius:0;background:repeating-radial-gradient(ellipse at 92% 14%,transparent 0 17px,#b9f6bb3a 18px 19px,transparent 20px 32px);mask:linear-gradient(90deg,transparent 18%,#000 75%);animation:none;transform:none}
 #academy-root .ac-calendar-layout{grid-template-columns:minmax(0,2.1fr) minmax(270px,1fr);gap:18px;align-items:stretch}
 #academy-root .ac-month,#academy-root .ac-agenda,#academy-root .ac-all-dates{border-radius:20px;box-shadow:0 16px 40px -30px light-dark(#114c3670,#000c)}
 #academy-root .ac-month{padding:clamp(16px,2.3vw,28px);gap:18px}
