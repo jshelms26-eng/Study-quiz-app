@@ -63,6 +63,14 @@ async function main(){
  try{
   await page.goto(origin);await page.waitForSelector('#welcome-signin',{state:'visible'});assert.equal(await page.locator('.main-content').isVisible(),false);
   assert.equal(await page.locator('#landing-signin').isVisible(),true);
+  assert.equal(await page.locator('.explore-links a').count(),3);
+  assert.equal(await page.locator('.landing-bottom-cta button').isVisible(),true);
+  await page.locator('[data-tilt]').hover({position:{x:20,y:40}});
+  await page.waitForFunction(()=>document.querySelector('[data-tilt]').style.getPropertyValue('--tilt-x')!=='');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForFunction(()=>document.querySelector('[data-tilt]').style.getPropertyValue('--tilt-x')==='');
+  assert.equal(await page.locator('.floating-note').evaluate(e=>getComputedStyle(e).animationName),'none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
   await page.locator('#sample-reveal').click();assert.equal(await page.locator('#sample-solution').isVisible(),true);assert.equal(await page.locator('#sample-reveal').getAttribute('aria-expanded'),'true');
   await page.locator('#sample-reveal').click();assert.equal(await page.locator('#sample-solution').isVisible(),false);
   for(const p of ['/privacy.html','/terms.html','/contact.html']){await page.goto(origin+p);assert.equal(await page.locator('h1').count(),1);}

@@ -34,6 +34,9 @@ async function run(){
     assert.ok(view.scroll<=view.width+1,theme+' landing '+width+' overflow '+JSON.stringify(view));
     assert.ok(view.actionRight<=view.width+1,'CTA clipped '+width);
     assert.match(view.heading,/Turn your notes into practice/);
+    assert.equal(await page.locator('.landing-explore').isVisible(),true);
+    assert.equal(await page.locator('#landing-bottom-signin').isVisible(),true);
+    assert.equal(await page.locator('.floating-note').evaluate(e=>getComputedStyle(e).animationName),'none');
    }
   }
   await page.evaluate(()=>document.documentElement.classList.remove('estudioso-signed-out'));
