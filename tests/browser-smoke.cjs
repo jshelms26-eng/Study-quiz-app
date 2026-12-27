@@ -95,11 +95,18 @@ async function main(){
   await click('.tools-more');assert.equal(await page.locator('.workspace-tool:visible').count(),3);
   await page.locator('.workspace-tool').first().hover();
   await page.waitForSelector('.workspace-tool[data-lit]');
-  await page.waitForFunction(()=>getComputedStyle(document.querySelector(".knovi-light"),"::after").animationName==="liquid-turn");
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector(".knovi-light"),"::before").animationName==="refraction-breathe");
   await page.mouse.move(320,300);await page.mouse.move(470,370,{steps:12});
-  await page.waitForFunction(()=>document.querySelectorAll(".knovi-light path[d]").length===2);
-  await page.waitForFunction(()=>!document.querySelector(".knovi-light path[d]"));
+  await page.waitForFunction(()=>document.querySelector(".knovi-light canvas").dataset.flow==="moving");
+  await page.waitForFunction(()=>document.querySelector(".knovi-light canvas").dataset.flow==="idle");
   assert.equal(await page.locator(".knovi-light.lit").count(),1);
+  assert.equal(await page.locator(".knovi-light canvas").evaluate(c=>{
+    const ctx=c.getContext("2d"), pixels=ctx.getImageData(0,0,c.width,c.height).data;
+    return pixels.some((v,i)=>i%4===3&&v>25);
+  }),true,"texture remains visible when pointer stops");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.waitForFunction(()=>!document.querySelector(".knovi-light.lit")&&getComputedStyle(document.querySelector(".knovi-light")).display==="none");
+  await page.emulateMedia({reducedMotion:"no-preference"});
   for(const tool of await page.locator('.workspace-tool:visible').all()){
     await tool.hover();
     await page.waitForFunction(()=>{const n=document.querySelector('.workspace-tool:hover');if(!n)return false;const s=getComputedStyle(n,'::before');return s.display!=='none' && s.content!=='none' && s.transform!=='none' && Math.hypot(new DOMMatrix(s.transform).a,new DOMMatrix(s.transform).b)>1.2});

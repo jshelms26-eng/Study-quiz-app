@@ -6,67 +6,94 @@
  // One pointer sample per rendered frame. Positions are ephemeral and never transmitted.
  const beam=document.createElement('div');
  beam.className='knovi-light';beam.ariaHidden='true';document.body.append(beam);
- // The two edges share the same sampled curve. Limit both lifetime and
- // arc length, so even fast gestures stay within the small SVG viewport.
- const svgNS='http://www.w3.org/2000/svg';
- const wake=document.createElementNS(svgNS,'svg');
- wake.setAttribute('viewBox','-180 -180 360 360');
- const ribbons=[-1,1].map(()=>{
-   const path=document.createElementNS(svgNS,'path');
-   wake.append(path);return path;
- });
- beam.append(wake);
- const samples=[];
+ // A small, device-pixel-aware canvas follows the pointer. Its dot grid
+ // is anchored to viewport coordinates and bends around the pointer.
+ const texture=document.createElement('canvas');
+ texture.width=texture.height=360*Math.min(devicePixelRatio||1,2);
+ beam.append(texture);
+ const ctx=texture.getContext('2d');
+ const stamp=document.createElement('canvas');
+ stamp.width=stamp.height=96;
+ const ink=stamp.getContext('2d');
+ if(ink){
+   const g=ink.createRadialGradient(48,48,0,48,48,48);
+   g.addColorStop(0,'#27d6a6');g.addColorStop(.35,'#27d6a680');
+   g.addColorStop(.7,'#27d6a61c');g.addColorStop(1,'#27d6a600');
+   ink.fillStyle=g;ink.fillRect(0,0,96,96);
+ }
+ const samples=[],size=360,center=size/2,spacing=10;
+ const clamp=v=>Math.max(0,Math.min(1,v));
+ const easeInOut=v=>v*v*(3-2*v);
  let tailFrame=0;
- function smooth(points){
-   let d='M'+points[0];
-   for(let i=1;i<points.length-1;i++){
-     const [a,b]=points[i], [c,dest]=points[i+1];
-     d+=' Q'+a+','+b+' '+(a+c)/2+','+(b+dest)/2;
-   }
-   return d+' L'+points.at(-1)+' Z';
+ const contrast=matchMedia('(forced-colors: active)');
+ function clearTexture(){
+   cancelAnimationFrame(tailFrame);tailFrame=0;samples.length=0;
+   if(ctx){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,texture.width,texture.height)}
+   texture.dataset.flow='idle';
  }
  function flow(now){
    tailFrame=0;
-   const points=[],head=samples[0];
-   let length=0;
+   if(!ctx||!samples.length)return;
+   const head=samples[0],trail=[];
+   let length=0,previous=head;
    for(const p of samples){
-     const u=p.x-head.x,v=p.y-head.y,prev=points.at(-1);
-     if(prev)length+=Math.hypot(u-prev.u,v-prev.v);
-     if(length>158||now-p.time>=260)break;
-     points.push({u,v,t:Math.max(length/158,(now-p.time)/260)});
+     length+=Math.hypot(p.x-previous.x,p.y-previous.y);previous=p;
+     if(length>125||now-p.time>320)break;
+     if(p!==head){
+       const life=(1-clamp((now-p.time)/320))*(1-clamp(length/125));
+       if(life>.015)trail.push({x:p.x-head.x,y:p.y-head.y,life});
+     }
    }
-   samples.length=points.length;
-   if(points.length<2){
-     for(const path of ribbons)path.removeAttribute('d');
-     return;
+   // Keep the head for the static field, even after the tail expires.
+   if(!trail.length)samples.length=1;
+   const scale=texture.width/size;
+   ctx.setTransform(scale,0,0,scale,0,0);
+   ctx.clearRect(0,0,size,size);ctx.save();ctx.translate(center,center);
+   if(ink)for(let i=trail.length-1;i>=0;i-=2){
+     const p=trail[i],r=30+20*p.life;
+     ctx.globalAlpha=.16*p.life;
+     ctx.drawImage(stamp,p.x-r,p.y-r,r*2,r*2);
    }
-   ribbons.forEach((path,index)=>{
-     const outer=[],inner=[],side=index?1:-1;
-     points.forEach(({u,v,t},i)=>{
-       const a=points[i-1]||points[i],b=points[i+1]||points[i];
-       const dx=b.u-a.u,dy=b.v-a.v,n=Math.hypot(dx,dy)||1;
-       const w=side*(1-t)**1.55;
-       const edge=r=>[u-dy*w*r/n,v+dx*w*r/n];
-       outer.push(edge(18));inner.push(edge(6));
-     });
-     path.setAttribute('d',smooth(outer.concat(inner.reverse())));
-   });
-   tailFrame=requestAnimationFrame(flow);
+   // Screen-aligned points grow near the light, and gently flow around
+   // its centre. Use both teal and mint for visibility on mixed surfaces.
+   const sx=-(head.x%spacing),sy=-(head.y%spacing);
+   const wake=trail.filter((_,i)=>i%3===0);
+   for(let gy=sy-160;gy<=165;gy+=spacing)for(let gx=sx-160;gx<=165;gx+=spacing){
+     const d=Math.hypot(gx,gy),inner=easeInOut(clamp((d-8)/14));
+     if(!inner)continue;
+     const bloom=easeInOut(clamp(1-d/107));
+     let tail=0;
+     for(const p of wake){
+       const dist=Math.hypot(gx-p.x,gy-p.y);
+       tail=Math.max(tail,easeInOut(clamp(1-dist/48))*p.life);
+     }
+     const intensity=Math.min(1,bloom+tail*.82)*inner;
+     if(intensity<.035)continue;
+     const pull=8*easeInOut(clamp(1-d/66))*inner;
+     const px=gx+(gx-gy*.48)/Math.max(d,1)*pull;
+     const py=gy+(gy+gx*.48)/Math.max(d,1)*pull;
+     const radius=.57+intensity*.94;
+     ctx.globalAlpha=.49*intensity;ctx.fillStyle='#087e6c';
+     ctx.beginPath();ctx.arc(px,py,radius,0,Math.PI*2);ctx.fill();
+     ctx.globalAlpha=.66*intensity;ctx.fillStyle='#a0f5d3';
+     ctx.beginPath();ctx.arc(px+.23,py-.23,radius*.53,0,Math.PI*2);ctx.fill();
+   }
+   ctx.restore();ctx.globalAlpha=1;
+   texture.dataset.flow=trail.length?'moving':'idle';
+   if(trail.length)tailFrame=requestAnimationFrame(flow);
  }
  function sample(now){
    const p=samples[0];
    if(p&&Math.hypot(p.x-x,p.y-y)<1)return;
-   if(p&&(now-p.time>200||Math.hypot(p.x-x,p.y-y)>190))samples.length=0;
+   if(p&&(now-p.time>320||Math.hypot(p.x-x,p.y-y)>160))samples.length=0;
    samples.unshift({x,y,time:now});
-   samples.length=Math.min(samples.length,64);
+   samples.length=Math.min(samples.length,32);
    cancelAnimationFrame(tailFrame);flow(now);
  }
  const selector='.landing-demo,.landing-feature,.workspace-tool,.today-goal,.focus-box,.workspace-surface,.nav-btn,.container,.sat-card,.explore-links a,.dashboard-quick-start,#welcome-signin,.option-btn,.fc-card';
  let pending=0,x,y,active;
  function reset(){
-   cancelAnimationFrame(tailFrame);tailFrame=0;samples.length=0;
-   for(const path of ribbons)path.removeAttribute("d");
+   clearTexture();
    cancelAnimationFrame(pending);pending=0;beam.classList.remove('lit');
    active?.removeAttribute('data-lit');active=null;
  }
@@ -87,7 +114,7 @@
    card.style.setProperty('--dy',String(v/Math.max(1,r.height)-.5));
  }
  document.addEventListener('pointermove',e=>{
-   if(reduce.matches||!fine.matches||e.pointerType!=='mouse')return reset();
+   if(reduce.matches||contrast.matches||!fine.matches||e.pointerType!=='mouse')return reset();
    x=e.clientX;y=e.clientY;
    if(!pending)pending=requestAnimationFrame(draw);
  },{passive:true});
@@ -96,7 +123,7 @@
  window.addEventListener('blur',reset);window.addEventListener('scroll',()=>{
    if(beam.classList.contains('lit')&&!pending)pending=requestAnimationFrame(draw);
  },{passive:true});
- reduce.addEventListener('change',reset);fine.addEventListener('change',reset);
+ reduce.addEventListener('change',reset);fine.addEventListener('change',reset);contrast.addEventListener('change',reset);
  if(document.documentElement.classList.contains('estudioso-signed-out'))return;
  const nav=$('tool-nav'),side=nav.closest('.sidebar'),desktop=matchMedia('(min-width:761px)');
  const groups=[
