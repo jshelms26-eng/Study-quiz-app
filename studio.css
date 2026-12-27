@@ -387,3 +387,14 @@ dialog[open]{animation:knovi-pop 220ms var(--glide)}
 #summary-tab #sum-generate{min-height:46px;padding-inline:24px}
 @container workspace (max-width:850px){.summary-workspace{grid-template-columns:minmax(0,1fr)}}
 @container workspace (max-width:520px){.summary-fields{grid-template-columns:minmax(0,1fr);gap:0}.summary-library{padding:16px}}
+/* A crisp, larger-scale contour layer stays legible even where the original
+   textured mask is faint. It shifts independently of the drifting artwork. */
+.feature-atmosphere::before{
+ content:"";position:absolute;pointer-events:none;top:-160px;right:-290px;width:920px;height:950px;
+ background:repeating-radial-gradient(ellipse at 78% 26%,transparent 0 30px,var(--feature-ink) 31px 32px,transparent 33px 53px);
+ mask:linear-gradient(115deg,transparent 12%,#000 55%,#000 74%,transparent 98%);
+ opacity:.34;transform:translate3d(calc(var(--feature-x)*-.72),calc(var(--feature-y)*-.62),0) rotate(-14deg);
+ transition:transform 640ms var(--glide);
+}
+@media(max-width:600px){.feature-atmosphere::before{right:-480px;top:-180px;opacity:.23}}
+@media(prefers-reduced-motion:reduce){.feature-atmosphere::before{transform:rotate(-14deg)!important;transition:none!important}}

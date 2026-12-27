@@ -1066,6 +1066,7 @@
 
   // Practice exam questions are saved; individual attempts stay in memory.
   let exam=null, examSaved=false, examBusy=false, examLoad=0, attempt=null, examTimer=null;
+  function setExamBusy(value){examBusy=value;$("exam-start").disabled=value;$("exam-retake").disabled=value;}
   const examStatus=message=>{$("exam-status").textContent=message;};
   function cleanExamQuestions(items, count, type) {
     if(!Array.isArray(items)||![20,30].includes(count)||items.length!==count||!["Mixed","Multiple Choice","True / False"].includes(type))return null;
@@ -1310,7 +1311,7 @@
     if(exam===current&&ownsStorage()){examSaved=true;$("exam-save").hidden=true;}
     await loadExams();
   }
-  $("exam-save").onclick=async()=>{if(examBusy||attempt?.active)return;examBusy=true;$("exam-save").disabled=true;try{await saveCurrentExam();examStatus("Exam saved.");}catch{examStatus("Save failed. Retry without generating again.");}finally{examBusy=false;$("exam-save").disabled=false;}};
+  $("exam-save").onclick=async()=>{if(examBusy||attempt?.active)return;setExamBusy(true);$("exam-save").disabled=true;try{await saveCurrentExam();examStatus("Exam saved.");}catch{examStatus("Save failed. Retry without generating again.");}finally{setExamBusy(false);$("exam-save").disabled=false;}};
   $("exam-import").onclick=()=>{if(examBusy||attempt?.active)return;$("exam-notes").value=els.notes.value.slice(0,24000);examStatus(els.notes.value.length>24000?"Imported first 24,000 characters. Check coverage before generating.":"Copied notes from Quiz Generator.");};
   $("exam-refresh").onclick=()=>void refreshCredits();$("exam-reload").onclick=()=>void loadExams();
   document.querySelector('[data-tab="exam-tab"]')?.addEventListener("click",()=>{void loadExams();if(!creditStatus)void refreshCredits();});
@@ -1320,7 +1321,7 @@
     if(exam&&!examSaved&&!confirm("Replace unsaved exam?"))return;
     const notes=$("exam-notes").value.trim(),count=Number($("exam-count").value),type=$("exam-format").value,difficulty=$("exam-difficulty").value,title=$("exam-title").value.trim()||"Practice exam";
     if(notes.length<80||notes.length>24000||![20,30].includes(count)||!["Mixed","Multiple Choice","True / False"].includes(type)||!["Easy","Medium","Hard"].includes(difficulty)){examStatus("Add detailed notes (80–24,000 characters) and choose valid settings.");return;}
-    examBusy=true;$("exam-generate").disabled=true;
+    setExamBusy(true);$("exam-generate").disabled=true;
     try{
       if(!creditStatus||Date.parse(creditStatus.resetAt)<=Date.now())await refreshCredits();
       if(!creditStatus)throw new Error("Credit balance unavailable. Refresh and try again.");
@@ -1333,7 +1334,7 @@
       showExamReady({id:crypto.randomUUID(),title,count,format:type,difficulty,createdAt:new Date().toISOString(),questions},false);
       try{await saveCurrentExam();examStatus("Exam generated and saved. Start when ready.");}catch{examStatus("Exam generated but not saved. Retry saving without additional credits.");}
     }catch(error){examStatus(error.message||"Unable to generate exam.");}
-    finally{examBusy=false;$("exam-generate").disabled=false;if(ownsStorage())void refreshCredits();}
+    finally{setExamBusy(false);$("exam-generate").disabled=false;if(ownsStorage())void refreshCredits();}
   };
 
   // Advanced planner: no automatic AI calls when opening plans or checking tasks.
