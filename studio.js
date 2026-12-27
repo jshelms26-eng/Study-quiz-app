@@ -90,10 +90,28 @@
    samples.length=Math.min(samples.length,32);
    cancelAnimationFrame(tailFrame);flow(now);
  }
+ const overview=$('dashboard-tab'),workspace=overview?.closest('.main-content');
+ function settleLandscape(){
+   if(!workspace)return;
+   workspace.removeAttribute('data-overview-live');
+   workspace.style.removeProperty('--atlas-x');workspace.style.removeProperty('--atlas-y');
+ }
+ function moveLandscape(target){
+   if(!workspace||!overview.classList.contains('active')||(!workspace.contains(target)||target.closest('dialog'))){
+     if(workspace?.hasAttribute('data-overview-live'))settleLandscape();
+     return;
+   }
+   const r=workspace.getBoundingClientRect();
+   const localX=x-r.left,localY=y-r.top;
+   workspace.style.setProperty('--atlas-x',((clamp(localX/Math.max(r.width,1))-.5)*52).toFixed(1)+'px');
+   workspace.style.setProperty('--atlas-y',((clamp(y/Math.max(innerHeight,1))-.5)*42).toFixed(1)+'px');
+   workspace.style.setProperty('--atlas-lx',localX+'px');workspace.style.setProperty('--atlas-ly',localY+'px');
+   workspace.setAttribute('data-overview-live','');
+ }
  const selector='.landing-demo,.landing-feature,.workspace-tool,.today-goal,.focus-box,.workspace-surface,.nav-btn,.container,.sat-card,.explore-links a,.dashboard-quick-start,#welcome-signin,.option-btn,.fc-card';
  let pending=0,x,y,active;
  function reset(){
-   clearTexture();
+   clearTexture();settleLandscape();
    cancelAnimationFrame(pending);pending=0;beam.classList.remove('lit');
    active?.removeAttribute('data-lit');active=null;
  }
@@ -105,7 +123,7 @@
    if(card!==active){active?.removeAttribute('data-lit');active=card}
    beam.style.transform='translate3d('+x+'px,'+y+'px,0)';
    beam.classList.add('lit');
-   sample(now);
+   sample(now);moveLandscape(last);
    if(!card)return;
    const r=card.getBoundingClientRect(),u=x-r.left,v=y-r.top;
    card.dataset.lit='';
@@ -125,6 +143,7 @@
  },{passive:true});
  reduce.addEventListener('change',reset);fine.addEventListener('change',reset);contrast.addEventListener('change',reset);
  if(document.documentElement.classList.contains('estudioso-signed-out'))return;
+ new MutationObserver(()=>{if(!overview.classList.contains('active'))settleLandscape()}).observe(overview,{attributes:true,attributeFilter:['class']});
  const nav=$('tool-nav'),side=nav.closest('.sidebar'),desktop=matchMedia('(min-width:761px)');
  const groups=[
  ['Practice & review','quiz flashcards academy academy-cards bank exam'],

@@ -14,7 +14,7 @@ const qs=[
 ].map(([question,answer,other,explanation])=>({question,answer,options:[answer,...other],explanation,topic:'Gas laws'}));
 const script=['IDEA | Gas pressure | Particles > Wall collisions | Gas pressure is produced by particles transferring momentum to the walls of their container.','WHY | Temperature | Faster particles > Higher pressure | Higher temperature increases particle motion, causing more frequent and more energetic collisions at fixed volume.','EXAMPLE | Double volume | Double volume > Half pressure | For example, if a gas doubles its volume at constant temperature, its pressure falls to half its original value.','RECAP | Remember | Temperature > Particle speed | Remember to use absolute temperature and identify which variables are held constant before applying a gas law.'].join('\n');
 async function main(){
- const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost');const f=path.join(root,u.pathname==='/'?'index.html':decodeURIComponent(u.pathname));if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.statusCode=404;return res.end('Not found')}res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json'})[path.extname(f)]||'application/octet-stream');res.end(fs.readFileSync(f));});
+ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost');const f=path.join(root,u.pathname==='/'?'index.html':decodeURIComponent(u.pathname));if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.statusCode=404;return res.end('Not found')}res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp'})[path.extname(f)]||'application/octet-stream');res.end(fs.readFileSync(f));});
  await new Promise(r=>server.listen(0,'127.0.0.1',r)); const origin='http://127.0.0.1:'+server.address().port;server.unref();
  const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
  const context=await browser.newContext({viewport:{width:1365,height:900},acceptDownloads:true});const page=await context.newPage();page.setDefaultTimeout(6000);const errors=[],actions=[],store=new Map();let mockTier='pro';
@@ -91,6 +91,17 @@ async function main(){
     if(s.startsWith('#nav-')&&await el.evaluate(n=>n.closest('details')?.open===false))await el.locator('xpath=../summary').click();
     await el.click();
   },fill=(s,v)=>page.locator(s).fill(v),nav=id=>click('#nav-'+id),shown=s=>page.locator(s).waitFor({state:'visible'});
+  // The overview background is visible, responds across the workspace and leaves controls accessible.
+  assert.equal(await page.locator('.overview-landscape').evaluate(e=>getComputedStyle(e).display),'block');
+  assert.equal(await page.evaluate(async()=>{const i=new Image();i.src='/overview-contours.webp';await i.decode();return i.naturalWidth===1400}),true);
+  await page.locator('.dashboard-intro h1').hover();
+  await page.waitForFunction(()=>document.querySelector('.main-content').hasAttribute('data-overview-live'));
+  const start=await page.locator('.main-content').evaluate(e=>e.style.getPropertyValue('--atlas-x'));
+  await page.locator('.dashboard-quick-start').hover();
+  await page.waitForFunction(start=>document.querySelector('.main-content').style.getPropertyValue('--atlas-x')!==start,start);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForFunction(()=>!document.querySelector('.main-content').hasAttribute('data-overview-live')&&getComputedStyle(document.querySelector('.overview-contours')).transform==='none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
   await click('.tools-more');assert.equal(await page.locator('.workspace-tool:visible').count(),18);
   await click('.tools-more');assert.equal(await page.locator('.workspace-tool:visible').count(),3);
   await page.locator('.workspace-tool').first().hover();
@@ -119,6 +130,8 @@ async function main(){
   // Visit every sidebar panel, confirm exclusive selection and visible panel.
   const tabs=await page.locator('.nav-btn[data-tab]:not([hidden])').evaluateAll(ns=>ns.map(n=>({id:n.id,tab:n.dataset.tab})));
   for(const t of tabs){await click('#'+t.id);await shown('#'+t.tab);assert.equal(await page.locator('.tab-panel.active').count(),1,t.id)}
+  assert.equal(await page.locator('.overview-landscape').evaluate(e=>getComputedStyle(e).display),'none');
+  console.log('PASS: overview background response, reduced motion and visibility limited to dashboard');
   console.log('PASS: signed-out public pages + '+tabs.length+' sidebar panels');
   // Test actual file input change, AI response rendering, quiz scoring and cloud-save fixture.
   await nav('quiz');await page.locator('#notes-file').setInputFiles({name:'physics.txt',mimeType:'text/plain',buffer:Buffer.from(notes)});
