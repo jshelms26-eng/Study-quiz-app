@@ -92,8 +92,8 @@ async function main(){
     await el.click();
   },fill=(s,v)=>page.locator(s).fill(v),nav=id=>click('#nav-'+id),shown=s=>page.locator(s).waitFor({state:'visible'});
   // The overview background is visible, responds across the workspace and leaves controls accessible.
-  assert.equal(await page.locator('.feature-atmosphere i').first().evaluate(e=>getComputedStyle(e).animationName),'feature-contour-drift');
-  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.feature-atmosphere i').first().evaluate(e=>getComputedStyle(e).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
+  assert.equal(await page.locator('.feature-atmosphere').evaluate(e=>getComputedStyle(e).display),'none');
+  assert.equal(await page.locator('.feature-field').evaluate(e=>e.dataset.mode),'inactive');
   assert.equal(await page.locator('.overview-landscape').evaluate(e=>getComputedStyle(e).display),'block');
   assert.equal(await page.evaluate(async()=>{const i=new Image();i.src='/overview-contours.webp';await i.decode();return i.naturalWidth===1400}),true);
   await page.waitForFunction(()=>document.querySelector('.main-content').hasAttribute('data-wave-drawn'));
@@ -134,7 +134,9 @@ async function main(){
   console.log('PASS: tool expansion, cursor response, focus states and exam drawer');
   // Visit every sidebar panel, confirm exclusive selection and visible panel.
   const tabs=await page.locator('.nav-btn[data-tab]:not([hidden])').evaluateAll(ns=>ns.map(n=>({id:n.id,tab:n.dataset.tab})));
-  for(const t of tabs){await click('#'+t.id);await shown('#'+t.tab);assert.equal(await page.locator('.tab-panel.active').count(),1,t.id);assert.equal(await page.locator('.feature-atmosphere').evaluate(e=>getComputedStyle(e).display),t.tab==='dashboard-tab'?'none':'block',t.id)}
+  for(const t of tabs){await click('#'+t.id);await shown('#'+t.tab);assert.equal(await page.locator('.tab-panel.active').count(),1,t.id);assert.equal(await page.locator('.feature-atmosphere').evaluate(e=>getComputedStyle(e).display),t.tab==='dashboard-tab'?'none':'block',t.id);
+    if(t.tab!=='dashboard-tab')await page.waitForFunction(()=>{const c=document.querySelector('.feature-field');return c.dataset.mode==='animated'&&c.getBoundingClientRect().width>0&&getComputedStyle(c).transform==='none'});
+  }
   assert.equal(await page.locator('.overview-landscape').evaluate(e=>getComputedStyle(e).display),'none');
   assert.equal(await page.locator('.main-content').getAttribute('data-wave-drawn'),null);
   console.log('PASS: live contour frames, pointer response, reduced motion and visibility limited to dashboard');
@@ -149,15 +151,33 @@ async function main(){
   await nav('flashcards');await fill('#fc-notes',notes);await page.locator('#fc-count').selectOption('10');await click('#fc-generate');await shown('#fc-study');await click('#fc-card');await click('#fc-known');
   await nav('summary');await shown('#summary-tab .feature-masthead');await shown('#summary-tab .summary-library');
   assert.equal(await page.locator('#summary-tab .feature-emblem i').first().evaluate(e=>getComputedStyle(e).animationName),'feature-object');
-  assert.ok(Number(await page.locator('.feature-atmosphere i').first().evaluate(e=>getComputedStyle(e).opacity))>=.7);
+  const feature=page.locator('.feature-field');
+  await page.waitForFunction(()=>document.querySelector('.feature-field').dataset.mode==='animated'&&document.querySelector('.feature-atmosphere').hasAttribute('data-rendered'));
+  const bounds=await feature.evaluate(c=>{const r=c.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,transform:getComputedStyle(c).transform,stageWidth:c.parentElement.clientWidth,stageHeight:c.parentElement.clientHeight,viewport:innerHeight}});
+  assert.equal(bounds.transform,'none');assert.ok(Math.abs(bounds.w-bounds.stageWidth)<2);assert.ok(bounds.h>=Math.min(bounds.viewport,bounds.stageHeight)-2);
+  // Every vertical strip, including both edges, must contain full-height linework.
+  const coverage=()=>feature.evaluate(c=>{
+    const ctx=c.getContext('2d'),xs=[0,.08,.25,.5,.75,.92,1];
+    return xs.map(f=>{const x=Math.max(0,Math.min(c.width-3,Math.round(f*(c.width-3))));const pixels=ctx.getImageData(x,0,3,c.height).data;
+      let occupied=0,gap=0,maxGap=0;for(let y=0;y<c.height;y++){let found=false;for(let k=0;k<3;k++)if(pixels[(y*3+k)*4+3]>10)found=true;if(found){occupied++;gap=0}else{gap++;maxGap=Math.max(maxGap,gap)}}return {occupied,maxGap,limit:Math.ceil(c.height*.16)};});
+  });
+  assert.ok((await coverage()).every(x=>x.occupied>10&&x.maxGap<x.limit),'feature field has a seam or blank region');
+  const signature=()=>feature.evaluate(c=>{const p=c.getContext('2d').getImageData(Math.floor(c.width*.72),0,3,c.height).data;let sum=0;for(let j=3;j<p.length;j+=4)sum=(sum*31+p[j])>>>0;return sum;});
+  const initial=await signature();
+  await page.waitForFunction(v=>{const c=document.querySelector('.feature-field'),p=c.getContext('2d').getImageData(Math.floor(c.width*.72),0,3,c.height).data;let s=0;for(let j=3;j<p.length;j+=4)s=(s*31+p[j])>>>0;return s!==v},initial);
   await page.locator('#summary-tab .feature-masthead').hover({position:{x:50,y:50}});
   await page.waitForFunction(()=>document.querySelector('.main-content').hasAttribute('data-feature-live'));
-  const shift=await page.locator('.main-content').evaluate(e=>e.style.getPropertyValue('--feature-x'));
+  const pointerBounds=await feature.evaluate(c=>{const r=c.getBoundingClientRect();return [r.x,r.y,r.width,r.height,getComputedStyle(c).transform]});
   await page.locator('#summary-tab .feature-masthead').hover({position:{x:350,y:50}});
-  await page.waitForFunction(v=>document.querySelector('.main-content').style.getPropertyValue('--feature-x')!==v,shift);
-  await page.emulateMedia({reducedMotion:'reduce'});await page.waitForFunction(()=>!document.querySelector('.main-content').hasAttribute('data-feature-live'));
+  await page.waitForTimeout(250);
+  assert.deepEqual(await feature.evaluate(c=>{const r=c.getBoundingClientRect();return [r.x,r.y,r.width,r.height,getComputedStyle(c).transform]}),pointerBounds,'pointer moved the background rectangle');
+  assert.ok((await coverage()).every(x=>x.occupied>10&&x.maxGap<x.limit),'feature field has seam after pointer motion');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForFunction(()=>!document.querySelector('.main-content').hasAttribute('data-feature-live')&&document.querySelector('.feature-field').dataset.mode==='static');
+  const staticFrame=await signature();await page.waitForTimeout(220);assert.equal(await signature(),staticFrame,'reduced-motion field still changes');
   assert.equal(await page.locator('#summary-tab .feature-emblem i').first().evaluate(e=>getComputedStyle(e).animationName),'none');
   await page.emulateMedia({reducedMotion:'no-preference'});
+  console.log('PASS: feature field edge coverage, continuous redraw, stationary geometry, reduced-motion freeze');
   await fill('#sum-notes',notes);await click('#sum-generate');await shown('#sum-result');assert.match(await page.locator('#sum-content').innerText(),/Boyle/);
   await nav('tutor');await click('#tutor-tab details summary');await fill('#tutor-notes',notes);await fill('#tutor-question','Why does pressure rise?');await click('#tutor-send');await page.waitForFunction(()=>document.querySelector('#tutor-chat').innerText.includes('warmer particles'));
   await nav('exam');await fill('#exam-notes',notes);await click('#exam-generate');await shown('#exam-ready');await click('#exam-start');await shown('#exam-attempt');await click('#exam-options input');await click('#exam-next');await click('#exam-submit');await shown('#exam-results');
@@ -185,8 +205,12 @@ async function main(){
     const overflow=await page.evaluate(()=>{const w=document.documentElement.clientWidth;return {width:w,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('.app-shell *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>w+2&&getComputedStyle(e).position!=='absolute'&&!e.closest('.feature-atmosphere,.ac-calendar-contours')}).slice(0,12).map(e=>[e.id||e.className?.baseVal||e.className,Math.round(e.getBoundingClientRect().right)])}});
     assert.ok(overflow.scroll<=overflow.width+2,'calendar horizontal overflow '+width+' '+JSON.stringify(overflow));
     assert.ok(await page.locator('.ac-calendar').evaluate(e=>e.scrollWidth<=e.clientWidth+2),'calendar grid overflow '+width);
+    await page.waitForFunction(()=>{const c=document.querySelector('.feature-field'),r=c.getBoundingClientRect();return c.width>1&&Math.abs(r.width-c.parentElement.clientWidth)<2&&getComputedStyle(c).transform==='none'});
+    assert.ok(await page.locator('.feature-field').evaluate(c=>c.getBoundingClientRect().height>=Math.min(innerHeight,c.parentElement.clientHeight)-2),'calendar field coverage '+width);
   }
   await page.setViewportSize({width:1365,height:900});
+  await page.locator('.ac-all-dates').scrollIntoViewIfNeeded();
+  assert.ok(await page.locator('.feature-field').evaluate(c=>{const r=c.getBoundingClientRect(),p=c.parentElement.getBoundingClientRect();return r.top<=Math.max(0,p.top)+2&&r.bottom>=Math.min(innerHeight,p.bottom)-2}),'seam at calendar scroll position');
   const download=page.waitForEvent('download');await ac('export-calendar');assert.equal((await download).suggestedFilename(),'knovi-calendar.ics');
   await nav('academy-cards');await fill('#ac-front','Pressure?');await fill('#ac-back','Force per area');await ac('add-card');await ac('flip');await ac('rate:good');
   await nav('academy-sheet');await fill('#ac-notes',notes);await ac('make-sheet');assert.match(await page.locator('#academy-root').innerText(),/molecules/i);
