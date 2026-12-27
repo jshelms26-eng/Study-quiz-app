@@ -180,6 +180,8 @@
 <meta name="twitter:image:alt" content="Knovi — Turn your notes into practice.">
 <link rel="stylesheet" href="/polish.css?v=20261226b">
 <link rel="stylesheet" href="/experience.css?v=1">
+<link rel="stylesheet" href="/craft.css?v=1">
+<script src="/craft.js?v=1" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -307,7 +309,7 @@ if (params.has("code") || params.has("error")) {
       <div class="landing-hero">
         <div class="knovi-intro">
           <div class="winter-greeting"><span class="winter-flake" aria-hidden="true">❄</span> Happy holidays</div>
-          <h1 id="welcome-heading">Turn your notes into <em>practice.</em></h1>
+          <h1 id="welcome-heading"><span class="headline-line">Turn your notes</span> <span class="headline-line">into <em>practice.</em></span></h1>
           <p class="landing-lede">Build quizzes, flashcards and study plans from what you're learning. Prepare for your next class, exam, SAT or Science Olympiad.</p>
           <p id="referral-welcome" hidden>Invited by a friend? Verify a new account and generate your first AI quiz within 7 days to earn 50 bonus credits each, subject to the monthly referral limit.</p>
           <div class="landing-actions">
@@ -316,7 +318,9 @@ if (params.has("code") || params.has("error")) {
           </div>
           <p class="credit-muted landing-privacy">AI tools send relevant notes to an external service. Leave out private information.</p>
         </div>
-        <div class="knovi-demo landing-demo">
+        <div class="knovi-demo landing-demo" data-tilt>
+          <div class="study-orbit orbit-one" aria-hidden="true"></div><div class="study-orbit orbit-two" aria-hidden="true"></div>
+          <div class="floating-note" aria-hidden="true"><span class="floating-note-icon">✓</span><div><b>Active recall</b><span>Practice, not rereading</span></div></div>
           <div class="demo-window">
             <div class="demo-top"><div class="demo-dots" aria-hidden="true"><i></i><i></i><i></i></div><span>Knovi · Practice</span></div>
             <div class="demo-content">
@@ -334,17 +338,18 @@ if (params.has("code") || params.has("error")) {
             </div>
           </div>
           <div class="demo-caption"><span aria-hidden="true">✦</span> From notes to active recall</div>
+          <div class="floating-progress" aria-hidden="true"><span>Sample review</span><div><b>2</b><span> / 3 cards</span></div><div class="floating-progress-track"><i></i><i></i><i></i></div></div>
         </div>
       </div>
-      <section class="landing-features" aria-labelledby="landing-features-heading">
-        <div class="landing-section-heading"><h2 id="landing-features-heading">Your next study session, sorted.</h2><a href="/study-tools.html">All study tools →</a></div>
+      <section class="landing-features" aria-labelledby="landing-features-heading" data-reveal>
+        <div class="landing-section-heading"><h2 id="landing-features-heading">Everything you need to study smarter.</h2><a href="/study-tools.html">All study tools →</a></div>
         <div class="landing-feature-grid">
           <a class="landing-feature" href="/ai-quiz-generator.html">
-            <div class="feature-visual feature-quiz" aria-hidden="true"><div class="mini-paper"><div class="mini-line"></div><div class="mini-answer"><i></i><span></span></div><div class="mini-answer selected"><i>✓</i><span></span></div><div class="mini-answer"><i></i><span></span></div></div></div>
+            <div class="feature-visual feature-quiz" aria-hidden="true"><div class="quiz-demo-stack"><div class="mini-paper"><span class="visual-label">Practice question</span><b>What is the function of a mitochondrion?</b><div class="mini-answer"><i></i><span>Store DNA</span></div><div class="mini-answer selected"><i>✓</i><span>Produce ATP</span></div><div class="mini-answer"><i></i><span>Build proteins</span></div></div><div class="quiz-demo-feedback"><b>✓ Correct!</b><span>Energy for the cell.</span></div></div></div>
             <div class="feature-copy"><h3>Practice with AI quizzes</h3><p>Turn class notes into explained questions.</p><span class="feature-link" aria-hidden="true">Explore quizzes →</span></div>
           </a>
           <a class="landing-feature" href="/pdf-to-flashcards.html">
-            <div class="feature-visual feature-cards" aria-hidden="true"><div class="mini-deck"><div class="deck-back"></div><div class="deck-front"><b>Active recall</b><span>Can you explain it?</span></div></div></div>
+            <div class="feature-visual feature-cards" aria-hidden="true"><div class="mini-deck"><div class="deck-back"></div><div class="deck-front"><span class="visual-label">Biology · Flashcard</span><b>What is osmosis?</b><span>Think before you flip.</span></div></div></div>
             <div class="feature-copy"><h3>Make it stick</h3><p>Review flashcards and keep track of what you know.</p><span class="feature-link" aria-hidden="true">Explore flashcards →</span></div>
           </a>
           <a class="landing-feature" href="/study-planner.html">
@@ -353,6 +358,15 @@ if (params.has("code") || params.has("error")) {
           </a>
         </div>
       </section>
+      <section class="landing-explore" data-reveal aria-labelledby="landing-explore-heading">
+        <div class="explore-copy"><h2 id="landing-explore-heading">Big exams.<br>Better practice.</h2><p>Prepare for your next challenge with dedicated practice tools, interactive questions, and guided review.</p><a class="landing-secondary" href="/study-tools.html">Browse all study tools <span aria-hidden="true">↗</span></a></div>
+        <div class="explore-links">
+          <a href="/sat-practice.html"><span class="explore-icon" aria-hidden="true">∑</span><span><strong>SAT / PSAT</strong><small>Math and reading practice</small></span><span class="explore-arrow" aria-hidden="true">↗</span></a>
+          <a href="/science-olympiad-practice.html"><span class="explore-icon" aria-hidden="true">⚗</span><span><strong>Science Olympiad</strong><small>Event-specific preparation</small></span><span class="explore-arrow" aria-hidden="true">↗</span></a>
+          <a href="/diagram-quizzes.html"><span class="explore-icon" aria-hidden="true">◉</span><span><strong>Diagram quizzes</strong><small>Learn by identifying structures</small></span><span class="explore-arrow" aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+      <section class="landing-bottom-cta" data-reveal><h2>Ready for your next study session?</h2><button type="button" id="landing-bottom-signin">Start studying <span aria-hidden="true">→</span></button></section>
       <footer class="landing-footer"><strong>Knovi</strong><nav class="knovi-trust-links" aria-label="Knovi information"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms of use</a><a href="/contact.html">Contact &amp; security</a></nav></footer>
     </section>
     <main class="main-content">
@@ -972,6 +986,7 @@ if (params.has("code") || params.has("error")) {
       });
       document.getElementById("welcome-signin").onclick=()=>document.getElementById("account-login").click();
       document.getElementById("landing-signin").onclick=()=>document.getElementById("welcome-signin").click();
+      document.getElementById("landing-bottom-signin").onclick=()=>document.getElementById("welcome-signin").click();
       const themeSelect=document.getElementById("theme-select");
       themeSelect.value=document.documentElement.dataset.theme||"system";
       themeSelect.addEventListener("change",()=>{
