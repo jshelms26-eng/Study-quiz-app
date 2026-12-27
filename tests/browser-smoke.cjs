@@ -94,13 +94,19 @@ async function main(){
   // The overview background is visible, responds across the workspace and leaves controls accessible.
   assert.equal(await page.locator('.overview-landscape').evaluate(e=>getComputedStyle(e).display),'block');
   assert.equal(await page.evaluate(async()=>{const i=new Image();i.src='/overview-contours.webp';await i.decode();return i.naturalWidth===1400}),true);
+  await page.waitForFunction(()=>document.querySelector('.main-content').hasAttribute('data-wave-drawn'));
+  const wave=page.locator('.overview-wave-hero');
+  assert.equal(await wave.evaluate(c=>c.width>0&&c.height>0&&c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>30)),true);
+  // Independent of mouse events, the contours should actually redraw.
+  const firstFrame=await wave.evaluate(c=>c.toDataURL());
+  await page.waitForFunction(frame=>document.querySelector('.overview-wave-hero').toDataURL()!==frame,firstFrame);
   await page.locator('.dashboard-intro h1').hover();
   await page.waitForFunction(()=>document.querySelector('.main-content').hasAttribute('data-overview-live'));
   const start=await page.locator('.main-content').evaluate(e=>e.style.getPropertyValue('--atlas-x'));
   await page.locator('.dashboard-quick-start').hover();
   await page.waitForFunction(start=>document.querySelector('.main-content').style.getPropertyValue('--atlas-x')!==start,start);
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.waitForFunction(()=>!document.querySelector('.main-content').hasAttribute('data-overview-live')&&getComputedStyle(document.querySelector('.overview-contours')).transform==='none');
+  await page.waitForFunction(()=>!document.querySelector('.main-content').hasAttribute('data-overview-live')&&getComputedStyle(document.querySelector('.overview-contours')).transform==='none'&&!document.querySelector('.main-content').hasAttribute('data-wave-drawn')&&getComputedStyle(document.querySelector('.overview-wave-hero')).display==='none');
   await page.emulateMedia({reducedMotion:'no-preference'});
   await click('.tools-more');assert.equal(await page.locator('.workspace-tool:visible').count(),18);
   await click('.tools-more');assert.equal(await page.locator('.workspace-tool:visible').count(),3);
@@ -116,7 +122,7 @@ async function main(){
     return pixels.some((v,i)=>i%4===3&&v>25);
   }),true,"texture remains visible when pointer stops");
   await page.emulateMedia({reducedMotion:"reduce"});
-  await page.waitForFunction(()=>!document.querySelector(".knovi-light.lit")&&getComputedStyle(document.querySelector(".knovi-light")).display==="none");
+  try{await page.waitForFunction(()=>!document.querySelector(".knovi-light.lit")&&getComputedStyle(document.querySelector(".knovi-light")).display==="none");}catch(e){console.log("Motion state",await page.evaluate(()=>({reduce:matchMedia("(prefers-reduced-motion: reduce)").matches,lit:document.querySelector(".knovi-light").className,display:getComputedStyle(document.querySelector(".knovi-light")).display,waves:document.querySelector(".main-content").hasAttribute("data-wave-drawn")})));throw e;}
   await page.emulateMedia({reducedMotion:"no-preference"});
   for(const tool of await page.locator('.workspace-tool:visible').all()){
     await tool.hover();
@@ -131,7 +137,8 @@ async function main(){
   const tabs=await page.locator('.nav-btn[data-tab]:not([hidden])').evaluateAll(ns=>ns.map(n=>({id:n.id,tab:n.dataset.tab})));
   for(const t of tabs){await click('#'+t.id);await shown('#'+t.tab);assert.equal(await page.locator('.tab-panel.active').count(),1,t.id)}
   assert.equal(await page.locator('.overview-landscape').evaluate(e=>getComputedStyle(e).display),'none');
-  console.log('PASS: overview background response, reduced motion and visibility limited to dashboard');
+  assert.equal(await page.locator('.main-content').getAttribute('data-wave-drawn'),null);
+  console.log('PASS: live contour frames, pointer response, reduced motion and visibility limited to dashboard');
   console.log('PASS: signed-out public pages + '+tabs.length+' sidebar panels');
   // Test actual file input change, AI response rendering, quiz scoring and cloud-save fixture.
   await nav('quiz');await page.locator('#notes-file').setInputFiles({name:'physics.txt',mimeType:'text/plain',buffer:Buffer.from(notes)});

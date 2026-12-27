@@ -33,6 +33,7 @@
  }
  function flow(now){
    tailFrame=0;
+   if(reduce.matches||contrast.matches||!fine.matches)return reset();
    if(!ctx||!samples.length)return;
    const head=samples[0],trail=[];
    let length=0,previous=head;
@@ -91,8 +92,138 @@
    cancelAnimationFrame(tailFrame);flow(now);
  }
  const overview=$('dashboard-tab'),workspace=overview?.closest('.main-content');
+ let overviewWaves=null;
+ // Draw the contours themselves, so a pointer sweep bends the field rather
+ // than sliding a flat image. Static line art remains the no-motion fallback.
+ function setupOverviewWaves(){
+   const hero=overview.querySelector('.overview-hero-art');
+   const landscape=workspace.querySelector('.overview-landscape');
+   const makeStage=(parent,isHero)=>{
+     const canvas=document.createElement('canvas');
+     canvas.className='overview-wave-canvas'+(isHero?' overview-wave-hero':' overview-wave-field');
+     canvas.setAttribute('aria-hidden','true');parent.append(canvas);
+     return {canvas,ctx:canvas.getContext('2d'),hero:isHero,w:0,h:0,visible:true};
+   };
+   const stages=[makeStage(landscape,false),makeStage(hero,true)];
+   const scheme=matchMedia('(prefers-color-scheme: dark)');
+   let pointer=null,position={x:0,y:0,power:0},frame=0,last=0,previous=0,dark=false;
+   const updateTheme=()=>{
+     const theme=document.documentElement.dataset.theme;
+     dark=theme==='dark'||((!theme||theme==='system')&&scheme.matches);
+   };
+   const allowed=()=>overview.classList.contains('active')&&!document.hidden&&!reduce.matches&&!contrast.matches&&fine.matches;
+   function ready(stage){
+     const w=stage.canvas.clientWidth,h=stage.canvas.clientHeight;
+     if(!w||!h||!stage.ctx)return false;
+     const scale=Math.min(devicePixelRatio||1,1.5,Math.sqrt(1600000/(w*h)));
+     if(stage.w!==w||stage.h!==h||stage.scale!==scale){
+       stage.w=w;stage.h=h;stage.scale=scale;
+       stage.canvas.width=Math.round(w*scale);stage.canvas.height=Math.round(h*scale);
+     }
+     stage.ctx.setTransform(stage.canvas.width/w,0,0,stage.canvas.height/h,0,0);
+     return true;
+   }
+   function renderStage(stage,time,dt){
+     if(!stage.visible||!ready(stage))return false;
+     const {ctx,w,h}=stage,hero=stage.hero;
+     const rect=stage.canvas.getBoundingClientRect();
+     const px=hero?clamp((position.x-rect.left)/w)*w:position.x-rect.left;
+     const py=hero?clamp(position.y/Math.max(innerHeight,1))*h:position.y-rect.top;
+     const power=position.power;
+     const phase=time*.72;
+     const count=hero?18:35,step=hero?Math.max(10,h/13):h/29;
+     const amplitude=hero?Math.min(34,h*.19):Math.min(76,h*.09);
+     const radiusX=hero?Math.max(110,w*.24):260,radiusY=hero?Math.max(85,h*.68):170;
+     ctx.clearRect(0,0,w,h);
+     const normal=ctx.createLinearGradient(0,0,w,0);
+     normal.addColorStop(0,hero?'rgba(103,220,174,.025)':dark?'rgba(85,215,172,.12)':'rgba(19,137,104,.13)');
+     normal.addColorStop(.42,hero?'rgba(131,236,184,.18)':dark?'rgba(92,225,182,.24)':'rgba(20,143,108,.23)');
+     normal.addColorStop(1,hero?'rgba(179,249,190,.49)':dark?'rgba(126,241,188,.29)':'rgba(23,156,115,.26)');
+     // A travelling highlight follows the swell at rest and moves toward the mouse.
+     const highlightCenter=clamp((.52+.35*Math.sin(phase*.8))*(1-power)+clamp(px/w)*power);
+     const glow=ctx.createLinearGradient(0,0,w,0);
+     const span=hero?.24:.2;
+     const low=Math.max(0,highlightCenter-span),high=Math.min(1,highlightCenter+span);
+     glow.addColorStop(low,'rgba(154,249,187,0)');
+     glow.addColorStop(highlightCenter,hero?'rgba(193,255,163,.83)':dark?'rgba(145,247,189,.57)':'rgba(21,159,112,.46)');
+     glow.addColorStop(high,'rgba(154,249,187,0)');
+     for(let i=0;i<count;i++){
+       ctx.beginPath();
+       for(let xx=-16;xx<=w+18;xx+=Math.max(8,w/130)){
+         const u=xx/w;
+         let yy=h*.49+(i-(count-1)/2)*step+
+           amplitude*Math.sin(u*4.9+phase+i*.105)+
+           amplitude*.55*Math.sin(u*9.0-phase*.82+i*.19);
+         const dx=xx-px,dy=yy-py;
+         const influence=power*Math.exp(-((dx/radiusX)**2+(dy/radiusY)**2));
+         const distance=Math.hypot(dx,dy);
+         // Bend toward the input and send a smooth wave through neighboring lines.
+         yy+=dy*-0.68*influence+(hero?29:46)*influence*Math.sin(distance*.027-phase*2);
+         if(xx===-16)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy);
+       }
+       ctx.strokeStyle=normal;ctx.lineWidth=i%4===0?1.45:.85;ctx.stroke();
+       if(i%4===0){
+         ctx.strokeStyle=glow;ctx.lineWidth=hero?2.1:1.5;ctx.stroke();
+       }
+     }
+     return true;
+   }
+   function stop(){
+     cancelAnimationFrame(frame);frame=0;last=0;previous=0;
+     pointer=null;position.power=0;
+     workspace.removeAttribute('data-wave-drawn');
+   }
+   function drawWaves(now){
+     frame=0;
+     if(!allowed()){if(reduce.matches||contrast.matches||!fine.matches)reset();stop();return}
+     const moving=!!pointer&&now-pointer.time<550;
+     // Use full refresh while responding to the pointer; ambient motion is
+     // capped to ~30 renders/sec to avoid spending frames on idle decoration.
+     if(!previous||now-previous>=(moving?12:32)){
+       const dt=last?Math.min(50,now-last):32;
+       last=now;previous=now;
+       const blend=1-Math.exp(-dt/85);
+       if(pointer){
+         position.x+=(pointer.x-position.x)*blend;
+         position.y+=(pointer.y-position.y)*blend;
+       }
+       position.power+=((pointer?1:0)-position.power)*blend;
+       let drawn=false;
+       for(const stage of stages)drawn=renderStage(stage,now/1000,dt)||drawn;
+       if(drawn&&!workspace.hasAttribute('data-wave-drawn'))workspace.setAttribute('data-wave-drawn','');
+     }
+     frame=requestAnimationFrame(drawWaves);
+   }
+   function sync(){
+     if(!allowed()||!stages.some(s=>s.visible)){if(reduce.matches||contrast.matches||!fine.matches)reset();stop();return}
+     if(!frame)frame=requestAnimationFrame(drawWaves);
+   }
+   updateTheme();
+   new MutationObserver(()=>{updateTheme();sync()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+   new MutationObserver(sync).observe(overview,{attributes:true,attributeFilter:['class']});
+   scheme.addEventListener('change',updateTheme);
+   for(const mq of [reduce,fine,contrast])mq.addEventListener('change',sync);
+   document.addEventListener('visibilitychange',sync);
+   if('IntersectionObserver' in window){
+     const observer=new IntersectionObserver(entries=>{
+       for(const e of entries){const stage=stages.find(s=>s.canvas===e.target);if(stage)stage.visible=e.isIntersecting}
+       sync();
+     });
+     for(const stage of stages)observer.observe(stage.canvas);
+   }
+   sync();
+   return {
+     point(x,y){
+       if(!pointer&&position.power<.1){position.x=x;position.y=y}
+       pointer={x,y,time:performance.now()};sync();
+     },
+     settle(){pointer=null}
+   };
+ }
+
  function settleLandscape(){
    if(!workspace)return;
+   overviewWaves?.settle();
    workspace.removeAttribute('data-overview-live');
    workspace.style.removeProperty('--atlas-x');workspace.style.removeProperty('--atlas-y');
  }
@@ -106,7 +237,7 @@
    workspace.style.setProperty('--atlas-x',((clamp(localX/Math.max(r.width,1))-.5)*52).toFixed(1)+'px');
    workspace.style.setProperty('--atlas-y',((clamp(y/Math.max(innerHeight,1))-.5)*42).toFixed(1)+'px');
    workspace.style.setProperty('--atlas-lx',localX+'px');workspace.style.setProperty('--atlas-ly',localY+'px');
-   workspace.setAttribute('data-overview-live','');
+   workspace.setAttribute('data-overview-live','');overviewWaves?.point(x,y);
  }
  const selector='.landing-demo,.landing-feature,.workspace-tool,.today-goal,.focus-box,.workspace-surface,.nav-btn,.container,.sat-card,.explore-links a,.dashboard-quick-start,#welcome-signin,.option-btn,.fc-card';
  let pending=0,x,y,active;
@@ -117,6 +248,7 @@
  }
  function draw(now){
    pending=0;
+   if(reduce.matches||contrast.matches||!fine.matches)return reset();
    const last=document.elementFromPoint(x,y);
    if(!last?.isConnected)return reset();
    const card=last.closest(selector);
@@ -143,6 +275,7 @@
  },{passive:true});
  reduce.addEventListener('change',reset);fine.addEventListener('change',reset);contrast.addEventListener('change',reset);
  if(document.documentElement.classList.contains('estudioso-signed-out'))return;
+ overviewWaves=setupOverviewWaves();
  new MutationObserver(()=>{if(!overview.classList.contains('active'))settleLandscape()}).observe(overview,{attributes:true,attributeFilter:['class']});
  const nav=$('tool-nav'),side=nav.closest('.sidebar'),desktop=matchMedia('(min-width:761px)');
  const groups=[
