@@ -70,13 +70,21 @@ async function main(){
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.waitForFunction(()=>document.querySelector('[data-tilt]').style.getPropertyValue('--tilt-x')==='');
   assert.equal(await page.locator('.floating-note').evaluate(e=>getComputedStyle(e).animationName),'none');
+  assert.equal(await page.locator('#demo-replay').isVisible(),false);
   await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.locator('#demo-replay').click();
+  assert.equal(await page.locator('.demo-assembly').evaluate(e=>getComputedStyle(e).animationName),'signature-assembly');
   await page.locator('#sample-reveal').click();assert.equal(await page.locator('#sample-solution').isVisible(),true);assert.equal(await page.locator('#sample-reveal').getAttribute('aria-expanded'),'true');
   await page.locator('#sample-reveal').click();assert.equal(await page.locator('#sample-solution').isVisible(),false);
   for(const p of ['/privacy.html','/terms.html','/contact.html']){await page.goto(origin+p);assert.equal(await page.locator('h1').count(),1);}
   await page.goto(origin);
   await page.evaluate(()=>{let token=['header',btoa(JSON.stringify({iss:'https://cognito-idp.us-east-2.amazonaws.com/us-east-2_cdV52773x',aud:'3rnfhleib6217ns4gdoit1edb1',token_use:'id',exp:Math.floor(Date.now()/1000)+3600,sub:'LOCAL-QA-FIXTURE'})),'synthetic'].join('.');sessionStorage.setItem('estudioso.session',JSON.stringify({idToken:token,expires:Date.now()+3600000}));});
   await page.reload();await page.waitForFunction(()=>window.knoviVerifiedTier?.()==='pro');
+  for(const theme of ['light','dark','system']){
+    await page.locator('#theme-select').selectOption(theme);
+    assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
+  }
+  console.log('PASS: appearance selector, motion replay and reduced-motion fallback');
   const click=s=>page.locator(s).first().click(),fill=(s,v)=>page.locator(s).fill(v),nav=id=>click('#nav-'+id),shown=s=>page.locator(s).waitFor({state:'visible'});
   // Visit every sidebar panel, confirm exclusive selection and visible panel.
   const tabs=await page.locator('.nav-btn[data-tab]:not([hidden])').evaluateAll(ns=>ns.map(n=>({id:n.id,tab:n.dataset.tab})));

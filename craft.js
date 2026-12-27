@@ -15,6 +15,19 @@
  }
  const tilt = landing.querySelector('[data-tilt]');
  if (!tilt) return;
+ const replay = document.getElementById('demo-replay');
+ if (replay) {
+   const syncReplay=()=>{replay.hidden=motion.matches;};
+   syncReplay();
+   motion.addEventListener?.('change',syncReplay);
+   replay.addEventListener('click',()=>{
+     if(motion.matches)return;
+     // Restart the finite motion on the visual elements, not on their layout.
+     tilt.classList.add('motion-reset');
+     void tilt.offsetWidth;
+     tilt.classList.remove('motion-reset');
+   });
+ }
  let frame = 0, x = 0, y = 0;
  function reset() {
    cancelAnimationFrame(frame);frame=0;
@@ -23,8 +36,8 @@
  tilt.addEventListener('pointermove', e => {
    if (motion.matches || !pointer.matches || e.pointerType !== 'mouse') return;
    const box = tilt.getBoundingClientRect();
-   x = ((e.clientX-box.left)/box.width-.5)*6;
-   y = ((e.clientY-box.top)/box.height-.5)*-6;
+   x = ((e.clientX-box.left)/box.width-.5)*10;
+   y = ((e.clientY-box.top)/box.height-.5)*-10;
    if (!frame) frame = requestAnimationFrame(() => {
      frame=0;tilt.style.setProperty('--tilt-x',x+'deg');tilt.style.setProperty('--tilt-y',y+'deg');
    });

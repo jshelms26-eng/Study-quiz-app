@@ -8,7 +8,7 @@
   <style>.knovi-trust-links{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:.82rem;margin-top:14px}.knovi-trust-links a{color:inherit;text-underline-offset:3px}.knovi-trust-links a:focus-visible{outline:2px solid currentColor;outline-offset:3px}</style>
   <title>Knovi — Study Tools, AI Quizzes &amp; Flashcards</title>
   <link rel="canonical" href="https://studyknovi.app/">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgYXJpYS1oaWRkZW49InRydWUiPjxyZWN0IHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgcng9IjE0IiBmaWxsPSIjMzczMGEzIi8+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTExIDEwaDd2MTNsMTEtMTJoOUwyNiAyNGwxMiAxNGgtOUwxOCAyNXYxM2gtN3oiLz48cGF0aCBmaWxsPSIjOTNmNWNjIiBkPSJtMzYgMTkgMiA1IDUgMi01IDItMiA1LTItNS01LTIgNS0yeiIvPjwvc3ZnPg==">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgYXJpYS1oaWRkZW49InRydWUiPjxyZWN0IHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgcng9IjE0IiBmaWxsPSIjMDg3ODZhIi8+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTExIDEwaDd2MTNsMTEtMTJoOUwyNiAyNGwxMiAxNGgtOUwxOCAyNXYxM2gtN3oiLz48cGF0aCBmaWxsPSIjY2NmNjZlIiBkPSJtMzYgMTkgMiA1IDUgMi01IDItMiA1LTItNS01LTIgNS0yeiIvPjwvc3ZnPg==">
   <style>
     dialog.scan-review { width:min(1120px,95vw); max-height:94dvh; padding:20px; border:1px solid var(--border); border-radius:18px; background:var(--surface,#fff); color:var(--text,#222); overflow:auto; }
     .scan-review::backdrop { background:rgba(10,12,32,.7) }
@@ -181,7 +181,8 @@
 <link rel="stylesheet" href="/polish.css?v=20261226b">
 <link rel="stylesheet" href="/experience.css?v=1">
 <link rel="stylesheet" href="/craft.css?v=2">
-<script src="/craft.js?v=1" defer></script>
+<link rel="stylesheet" href="/signature.css?v=1">
+<script src="/craft.js?v=2" defer></script>
 </head>
 <body>
   <div class="app-shell">
@@ -321,7 +322,7 @@ if (params.has("code") || params.has("error")) {
         <div class="knovi-demo landing-demo" data-tilt>
           <div class="study-orbit orbit-one" aria-hidden="true"></div><div class="study-orbit orbit-two" aria-hidden="true"></div>
           <div class="floating-note" aria-hidden="true"><span class="floating-note-icon">✓</span><div><b>Active recall</b><span>Practice, not rereading</span></div></div>
-          <div class="demo-window">
+          <div class="demo-assembly"><div class="demo-window">
             <div class="demo-top"><div class="demo-dots" aria-hidden="true"><i></i><i></i><i></i></div><span>Knovi · Practice</span></div>
             <div class="demo-content">
               <div class="demo-note">
@@ -337,7 +338,8 @@ if (params.has("code") || params.has("error")) {
               </div>
             </div>
           </div>
-          <div class="demo-caption"><span aria-hidden="true">✦</span> From notes to active recall</div>
+          </div>
+          <div class="demo-bottom"><div class="demo-caption"><span aria-hidden="true">✦</span> From notes to active recall</div><button type="button" id="demo-replay" class="demo-replay" hidden>↻ Replay demo</button></div>
           <div class="floating-progress" aria-hidden="true"><span>Sample review</span><div><b>2</b><span> / 3 cards</span></div><div class="floating-progress-track"><i></i><i></i><i></i></div></div>
         </div>
       </div>

@@ -18,7 +18,7 @@ async function run(){
   // Real signed-out markup, with the answer expanded to catch wrapping and overflow.
   await page.evaluate(()=>document.documentElement.classList.add('estudioso-signed-out'));
   assert.equal(await page.locator('#welcome-signin').isVisible(),true);
-  assert.match(await page.locator('.landing-hero .knovi-intro').evaluate(e=>getComputedStyle(e).animationName),/knovi-enter/);
+  assert.match(await page.locator('.landing-hero .knovi-intro').evaluate(e=>getComputedStyle(e).animationName),/signature-copy/);
   await page.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await page.locator('.landing-hero .knovi-intro').evaluate(e=>getComputedStyle(e).animationName),'none');
   for(const theme of ['light','dark']){
@@ -45,6 +45,25 @@ async function run(){
   await page.emulateMedia({reducedMotion:'reduce'});
   assert.equal(await page.locator('#dashboard-tab').evaluate(e=>getComputedStyle(e).animationName),'none');
   console.log('PASS: 12 landing widths/themes + reduced-motion behavior');
+  for(const mode of ['light','dark']) {
+   await page.emulateMedia({colorScheme:mode,reducedMotion:'reduce'});
+   for(const season of ['','winter']) {
+    const colors=await page.evaluate(season=>{
+     const root=document.documentElement;root.dataset.theme='system';
+     if(season)root.dataset.season=season;else delete root.dataset.season;
+     const style=getComputedStyle(root),canvas=style.getPropertyValue('--bg-canvas').trim(),surface=style.getPropertyValue('--surface').trim();
+     const pair=el=>{const c=getComputedStyle(el);return [c.color,c.backgroundColor]};
+     return {canvas,surface,sidebar:pair(document.querySelector('.sidebar')),active:pair(document.querySelector('.nav-btn.active')),tools:[...document.querySelectorAll('.workspace-tool:nth-child(-n+3)')].map(pair),text:style.getPropertyValue('--text').trim()};
+    },season);
+    assert.equal(colors.canvas,mode==='light'?'#e7edeb':'#0e151e','system canvas '+mode+' '+season);
+    assert.equal(colors.surface,mode==='light'?'#fcfdfc':'#202d3b');
+    const rgb=v=>v.startsWith('#')?v.slice(1).match(/../g).map(x=>parseInt(x,16)):v.match(/[\d.]+/g).slice(0,3).map(Number);
+    const luminance=v=>rgb(v).map(c=>{c/=255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+    const ratio=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+    for(const [fg,bg] of [[colors.text,colors.canvas],colors.sidebar,colors.active,...colors.tools])assert.ok(ratio(fg,bg)>=4.5,'low contrast '+mode+' '+fg+' '+bg);
+   }
+  }
+  console.log('PASS: system light/dark, seasonal override and WCAG AA contrast of key surfaces');
   for(const theme of ['light','dark']){
    for(const season of ['','winter']){
     for(const width of [320,390,600,768,900,1100,1365,1600]){
@@ -66,7 +85,7 @@ async function run(){
      },{theme,season});
      const label=theme+' '+season+' '+width;
      assert.equal(stats.buttons,18,label);
-     assert.equal(stats.icons,1,label+' icon colors');
+     assert.ok(stats.icons>=4,label+' distinct featured tool colors');
      assert.deepEqual(stats.clipped,[],label+' clipped tool labels');
      assert.ok(stats.scroll<=stats.width+1,label+' horizontal overflow '+JSON.stringify(stats));
      assert.ok(stats.cols>=1&&stats.cols<=3,label+' grid columns');
