@@ -1,6 +1,6 @@
 /* Knovi workspace motion */
 :root{--glide:cubic-bezier(.2,0,0,1);--craft-spring:var(--glide);--signature-spring:var(--glide)}
-.knovi-light{position:fixed;left:0;top:0;width:460px;height:460px;margin:-230px;pointer-events:none;z-index:100;opacity:0;background:radial-gradient(circle,#31dca920,transparent 74px);transition:opacity 180ms}
+.knovi-light{position:fixed;left:0;top:0;width:460px;height:460px;margin:-230px;pointer-events:none;z-index:100;opacity:0;background:radial-gradient(closest-side,#29d8a522 0%,#29d8a519 26%,#29d8a50b 54%,transparent 100%);transition:opacity 180ms}
 .knovi-light.lit{opacity:1}
 :is(.workspace-tool,.landing-feature,.focus-box,.today-goal,.container,.workspace-surface,.nav-btn,.dashboard-quick-start,#welcome-signin,.sat-card,.option-btn,.fc-card){position:relative}
 :is(.workspace-tool,.landing-feature,.focus-box,.today-goal,.container,.workspace-surface,.nav-btn,.dashboard-quick-start,#welcome-signin,.sat-card,.option-btn,.fc-card)::after{
@@ -92,21 +92,21 @@ dialog[open]{animation:knovi-pop 220ms var(--glide)}
  .tool-shelf .workspace-tool:nth-child(-n+3):is(:hover,:focus-visible)::before{transform:rotate(30deg)}
 }
 
-/* Keep the native pointer visible through the liquid rim. */
+/* Refraction: a soft light field, clear at the native pointer hotspot. */
 .knovi-light{contain:strict;pointer-events:none}
-.knovi-light svg{position:absolute;inset:50px;width:360px;height:360px;pointer-events:none;mask-image:radial-gradient(circle,transparent 9px,black 18px)}
-.knovi-light path{fill:#0eb797;opacity:.42}
-.knovi-light path+path{fill:#30d4ad;opacity:.52}
-.knovi-light::after{
- content:"";position:absolute;inset:211px;border-radius:55% 45% 48% 52% / 43% 51% 49% 57%;
- border:2px solid #07ae90;border-top-color:#b5fa76;border-right-color:#35dfb7;
- box-shadow:0 0 0 1px #04594b36,inset 0 0 6px #42e0be42,0 1px 12px #11b89030;
+.knovi-light canvas{position:absolute;inset:50px;width:360px;height:360px;pointer-events:none}
+.knovi-light::before{
+ content:"";position:absolute;inset:154px;pointer-events:none;
+ background:
+   radial-gradient(ellipse 34px 22px at 60% 37%,#8af3bd42,transparent 100%),
+   radial-gradient(ellipse 41px 28px at 41% 60%,#12be9b2e,transparent 100%);
+ mask-image:radial-gradient(circle,transparent 7px,#000 17px);
 }
 @media (prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine){
- .knovi-light.lit::after{animation:liquid-turn 5s linear infinite}
+ .knovi-light.lit::before{animation:refraction-breathe 6s ease-in-out infinite}
 }
-@keyframes liquid-turn{
- 50%{border-radius:44% 56% 53% 47% / 53% 42% 58% 47%;transform:rotate(180deg)}
- 100%{transform:rotate(360deg)}
+@keyframes refraction-breathe{
+ 0%,100%{transform:rotate(-12deg);opacity:.82}
+ 50%{transform:rotate(19deg);opacity:1}
 }
 @media (forced-colors:active){.knovi-light{display:none}}
