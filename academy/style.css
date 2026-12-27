@@ -139,3 +139,50 @@
 #academy-root .ac-concept-flow.playing span{animation:ac-highlight var(--hold) ease var(--phase) both}
 @keyframes ac-highlight{0%,100%{background:#233653}10%,90%{background:#315d9d}}
 @media(prefers-reduced-motion:reduce){#academy-root .ac-concept-flow.playing span{animation:none}}
+
+/* Academic calendar: a quiet planning instrument, not a decorative dashboard. */
+#academy-root .ac-calendar-hero{position:relative;isolation:isolate;overflow:hidden;display:flex;justify-content:space-between;align-items:center;gap:22px;flex-wrap:wrap;padding:clamp(22px,3vw,38px);border-radius:20px;background:linear-gradient(118deg,#0c3228 0%,#104b37 55%,#146044 100%);color:#fff;box-shadow:0 16px 35px -25px #063c2d91}
+#academy-root .ac-calendar-hero h2{color:#fff;font-size:clamp(1.8rem,3.4vw,2.7rem);font-weight:750;letter-spacing:-.045em;margin:6px 0}
+#academy-root .ac-calendar-hero p{color:#d8f0e3;font-size:.94rem;font-weight:500}
+#academy-root .ac-calendar-hero .ac-calendar-kicker{color:#c9f89b;font-weight:700}
+#academy-root .ac-next{display:grid;gap:6px;max-width:100%;min-width:min(100%,210px);padding:16px 19px;border:1px solid #bcf5cb44;border-radius:14px;background:#062b2290;overflow-wrap:anywhere}
+#academy-root .ac-next strong{color:#caff96;font-size:1.28rem;font-weight:750}
+#academy-root .ac-next b{color:#fff;line-height:1.35}
+#academy-root .ac-calendar-contours{position:absolute;z-index:-1;pointer-events:none;right:-62px;top:-130px;width:490px;height:370px;border-radius:47%;transform:rotate(-23deg);background:repeating-radial-gradient(ellipse at 63% 55%,transparent 0 18px,#a7e9b81d 19px 20px,transparent 21px 35px);animation:ac-calendar-breathe 23s cubic-bezier(.45,0,.55,1) infinite alternate}
+@keyframes ac-calendar-breathe{from{transform:translate3d(0,0,0) rotate(-23deg)}to{transform:translate3d(-22px,18px,0) rotate(-18deg)}}
+#academy-root .ac-calendar-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(235px,1fr);gap:16px;align-items:start}
+#academy-root .ac-month,#academy-root .ac-agenda,#academy-root .ac-all-dates{min-width:0}
+#academy-root .ac-month-header,#academy-root .ac-all-dates>header{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#academy-root .ac-month-header h2{font-size:clamp(1.15rem,2vw,1.45rem)}
+#academy-root .ac-month-controls{display:flex;gap:5px;align-items:center}
+#academy-root .ac-month-controls button{white-space:nowrap}
+#academy-root .ac-calendar{gap:5px;grid-template-columns:repeat(7,minmax(0,1fr))}
+#academy-root .ac-calendar>small{font-size:.8rem;font-weight:700;text-align:center;padding:5px 0;overflow:hidden}
+#academy-root .ac-day{position:relative;min-height:92px;align-content:start;background:var(--surface);border-color:var(--border);border-radius:10px;gap:3px;padding:5px;transition:background 160ms ease,border-color 160ms ease,box-shadow 160ms ease,transform 160ms ease}
+#academy-root .ac-day button{display:flex;align-items:center;justify-content:space-between;gap:2px;min-width:0;width:100%;min-height:32px;padding:3px;font-size:.9rem;font-weight:700;line-height:1.2;box-shadow:none}
+#academy-root .ac-day button::after{content:"";position:absolute;inset:0;border-radius:10px}
+#academy-root .ac-day button:focus-visible{outline:3px solid var(--accent-bright);outline-offset:2px}
+#academy-root .ac-day.today{border-color:var(--accent-bright)}
+#academy-root .ac-day.today button b{text-decoration:underline;text-underline-offset:3px}
+#academy-root .ac-day.selected{background:var(--accent-soft);border-color:var(--accent-bright);box-shadow:inset 0 0 0 1px var(--accent-bright)}
+#academy-root .ac-day .ac-day-count{display:grid;place-items:center;min-width:16px;min-height:16px;max-width:100%;padding:0 2px;background:var(--accent-soft);color:var(--text);font-size:.8rem;font-weight:750;border-radius:5px}
+#academy-root .ac-day .ac-day-title,#academy-root .ac-day .ac-more{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 4px;font-size:.8rem;font-weight:600;background:var(--accent-soft);color:var(--text);border-left:2px solid var(--accent-bright)}
+#academy-root .ac-day .ac-more{background:transparent;border:0}
+#academy-root .ac-agenda,#academy-root .ac-add,#academy-root #ac-day-agenda{display:grid;gap:12px}
+#academy-root .ac-agenda-count{font-size:.9rem}
+#academy-root .ac-agenda-item{display:flex;align-items:flex-start;gap:10px;padding:10px 0;min-width:0}
+#academy-root .ac-agenda-item i{width:8px;height:8px;border-radius:50%;background:var(--accent-bright);margin-top:6px;flex:none}
+#academy-root .ac-agenda-item div,#academy-root .ac-all-dates .ac-list>div{min-width:0;overflow-wrap:anywhere}
+#academy-root .ac-add{border-top:1px solid var(--border);padding-top:18px}
+#academy-root .ac-add input,#academy-root .ac-add select{min-width:0;max-width:100%}
+#academy-root .ac-all-dates .ac-list{padding:8px 0;border-top:1px solid var(--border)}
+#academy-root .ac-calendar[data-month-motion="initial"],#academy-root .ac-calendar[data-month-motion="next"]{animation:ac-month-enter 220ms cubic-bezier(.2,.7,.2,1) both}
+#academy-root .ac-calendar[data-month-motion="prev"]{animation:ac-month-enter-prev 220ms cubic-bezier(.2,.7,.2,1) both}
+@keyframes ac-month-enter{from{opacity:.55;transform:translateX(6px)}to{opacity:1;transform:translateX(0)}}
+@keyframes ac-month-enter-prev{from{opacity:.55;transform:translateX(-6px)}to{opacity:1;transform:translateX(0)}}
+@media(hover:hover) and (pointer:fine){#academy-root .ac-day:hover{border-color:var(--accent-bright);transform:translateY(-1px);box-shadow:0 5px 12px -8px #08724780}}
+@container workspace (max-width:850px){#academy-root .ac-calendar-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1050px){#academy-root .ac-calendar-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){#academy-root .ac-month{padding:10px}#academy-root .ac-calendar{gap:3px}#academy-root .ac-day{min-height:46px;padding:2px}#academy-root .ac-day button{min-height:38px;padding:1px;flex-wrap:wrap;justify-content:center;gap:0}#academy-root .ac-day .ac-day-title,#academy-root .ac-day .ac-more{display:none}#academy-root .ac-day .ac-day-count{padding:0;min-width:12px;font-size:.78rem}#academy-root .ac-calendar-hero{padding:20px}#academy-root .ac-next{width:100%}}
+@media(prefers-reduced-motion:reduce){#academy-root .ac-calendar-contours,#academy-root .ac-calendar[data-month-motion]{animation:none!important;transform:none!important}#academy-root .ac-day{transition:none!important;transform:none!important}}
+@media(forced-colors:active){#academy-root .ac-calendar-contours{display:none}#academy-root .ac-day.selected{outline:2px solid Highlight}}

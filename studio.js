@@ -3,94 +3,9 @@
  const fine=matchMedia('(hover:hover) and (pointer:fine)');
  const ease='cubic-bezier(.16,1,.3,1)';
  const animate=(node,frames,duration)=>!reduce.matches && node?.animate?.(frames,{duration,easing:ease});
- // One pointer sample per rendered frame. Positions are ephemeral and never transmitted.
- const beam=document.createElement('div');
- beam.className='knovi-light';beam.ariaHidden='true';document.body.append(beam);
- // A small, device-pixel-aware canvas follows the pointer. Its dot grid
- // is anchored to viewport coordinates and bends around the pointer.
- const texture=document.createElement('canvas');
- texture.width=texture.height=360*Math.min(devicePixelRatio||1,2);
- beam.append(texture);
- const ctx=texture.getContext('2d');
- const stamp=document.createElement('canvas');
- stamp.width=stamp.height=96;
- const ink=stamp.getContext('2d');
- if(ink){
-   const g=ink.createRadialGradient(48,48,0,48,48,48);
-   g.addColorStop(0,'#27d6a6');g.addColorStop(.35,'#27d6a680');
-   g.addColorStop(.7,'#27d6a61c');g.addColorStop(1,'#27d6a600');
-   ink.fillStyle=g;ink.fillRect(0,0,96,96);
- }
- const samples=[],size=360,center=size/2,spacing=10;
+ // Pointer positions drive only the surface under the cursor and Overview motion.
  const clamp=v=>Math.max(0,Math.min(1,v));
- const easeInOut=v=>v*v*(3-2*v);
- let tailFrame=0;
  const contrast=matchMedia('(forced-colors: active)');
- function clearTexture(){
-   cancelAnimationFrame(tailFrame);tailFrame=0;samples.length=0;
-   if(ctx){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,texture.width,texture.height)}
-   texture.dataset.flow='idle';
- }
- function flow(now){
-   tailFrame=0;
-   if(reduce.matches||contrast.matches||!fine.matches)return reset();
-   if(!ctx||!samples.length)return;
-   const head=samples[0],trail=[];
-   let length=0,previous=head;
-   for(const p of samples){
-     length+=Math.hypot(p.x-previous.x,p.y-previous.y);previous=p;
-     if(length>125||now-p.time>320)break;
-     if(p!==head){
-       const life=(1-clamp((now-p.time)/320))*(1-clamp(length/125));
-       if(life>.015)trail.push({x:p.x-head.x,y:p.y-head.y,life});
-     }
-   }
-   // Keep the head for the static field, even after the tail expires.
-   if(!trail.length)samples.length=1;
-   const scale=texture.width/size;
-   ctx.setTransform(scale,0,0,scale,0,0);
-   ctx.clearRect(0,0,size,size);ctx.save();ctx.translate(center,center);
-   if(ink)for(let i=trail.length-1;i>=0;i-=2){
-     const p=trail[i],r=30+20*p.life;
-     ctx.globalAlpha=.16*p.life;
-     ctx.drawImage(stamp,p.x-r,p.y-r,r*2,r*2);
-   }
-   // Screen-aligned points grow near the light, and gently flow around
-   // its centre. Use both teal and mint for visibility on mixed surfaces.
-   const sx=-(head.x%spacing),sy=-(head.y%spacing);
-   const wake=trail.filter((_,i)=>i%3===0);
-   for(let gy=sy-160;gy<=165;gy+=spacing)for(let gx=sx-160;gx<=165;gx+=spacing){
-     const d=Math.hypot(gx,gy),inner=easeInOut(clamp((d-8)/14));
-     if(!inner)continue;
-     const bloom=easeInOut(clamp(1-d/107));
-     let tail=0;
-     for(const p of wake){
-       const dist=Math.hypot(gx-p.x,gy-p.y);
-       tail=Math.max(tail,easeInOut(clamp(1-dist/48))*p.life);
-     }
-     const intensity=Math.min(1,bloom+tail*.82)*inner;
-     if(intensity<.035)continue;
-     const pull=8*easeInOut(clamp(1-d/66))*inner;
-     const px=gx+(gx-gy*.48)/Math.max(d,1)*pull;
-     const py=gy+(gy+gx*.48)/Math.max(d,1)*pull;
-     const radius=.57+intensity*.94;
-     ctx.globalAlpha=.49*intensity;ctx.fillStyle='#087e6c';
-     ctx.beginPath();ctx.arc(px,py,radius,0,Math.PI*2);ctx.fill();
-     ctx.globalAlpha=.66*intensity;ctx.fillStyle='#a0f5d3';
-     ctx.beginPath();ctx.arc(px+.23,py-.23,radius*.53,0,Math.PI*2);ctx.fill();
-   }
-   ctx.restore();ctx.globalAlpha=1;
-   texture.dataset.flow=trail.length?'moving':'idle';
-   if(trail.length)tailFrame=requestAnimationFrame(flow);
- }
- function sample(now){
-   const p=samples[0];
-   if(p&&Math.hypot(p.x-x,p.y-y)<1)return;
-   if(p&&(now-p.time>320||Math.hypot(p.x-x,p.y-y)>160))samples.length=0;
-   samples.unshift({x,y,time:now});
-   samples.length=Math.min(samples.length,32);
-   cancelAnimationFrame(tailFrame);flow(now);
- }
  const overview=$('dashboard-tab'),workspace=overview?.closest('.main-content');
  let overviewWaves=null;
  // Draw the contours themselves, so a pointer sweep bends the field rather
@@ -239,11 +154,11 @@
    workspace.style.setProperty('--atlas-lx',localX+'px');workspace.style.setProperty('--atlas-ly',localY+'px');
    workspace.setAttribute('data-overview-live','');overviewWaves?.point(x,y);
  }
- const selector='.landing-demo,.landing-feature,.workspace-tool,.today-goal,.focus-box,.workspace-surface,.nav-btn,.container,.sat-card,.explore-links a,.dashboard-quick-start,#welcome-signin,.option-btn,.fc-card';
- let pending=0,x,y,active;
+ const selector='.landing-demo,.landing-feature,.workspace-tool,.today-goal,.focus-box,.workspace-surface,.nav-btn,.sat-card,.explore-links a,.dashboard-quick-start,#welcome-signin,.option-btn,.fc-card';
+ let pending=0,x,y,active,hasPointer=false;
  function reset(){
-   clearTexture();settleLandscape();
-   cancelAnimationFrame(pending);pending=0;beam.classList.remove('lit');
+   settleLandscape();hasPointer=false;
+   cancelAnimationFrame(pending);pending=0;
    active?.removeAttribute('data-lit');active=null;
  }
  function draw(now){
@@ -253,9 +168,7 @@
    if(!last?.isConnected)return reset();
    const card=last.closest(selector);
    if(card!==active){active?.removeAttribute('data-lit');active=card}
-   beam.style.transform='translate3d('+x+'px,'+y+'px,0)';
-   beam.classList.add('lit');
-   sample(now);moveLandscape(last);
+   moveLandscape(last);
    if(!card)return;
    const r=card.getBoundingClientRect(),u=x-r.left,v=y-r.top;
    card.dataset.lit='';
@@ -265,13 +178,13 @@
  }
  document.addEventListener('pointermove',e=>{
    if(reduce.matches||contrast.matches||!fine.matches||e.pointerType!=='mouse')return reset();
-   x=e.clientX;y=e.clientY;
+   x=e.clientX;y=e.clientY;hasPointer=true;
    if(!pending)pending=requestAnimationFrame(draw);
  },{passive:true});
  document.documentElement.addEventListener('pointerleave',reset);
  document.addEventListener("visibilitychange",reset);
  window.addEventListener('blur',reset);window.addEventListener('scroll',()=>{
-   if(beam.classList.contains('lit')&&!pending)pending=requestAnimationFrame(draw);
+   if(hasPointer&&!pending)pending=requestAnimationFrame(draw);
  },{passive:true});
  reduce.addEventListener('change',reset);fine.addEventListener('change',reset);contrast.addEventListener('change',reset);
  if(document.documentElement.classList.contains('estudioso-signed-out'))return;
