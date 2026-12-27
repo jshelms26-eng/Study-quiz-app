@@ -3,7 +3,7 @@
  const fine=matchMedia('(hover:hover) and (pointer:fine)');
  const ease='cubic-bezier(.16,1,.3,1)';
  const animate=(node,frames,duration)=>!reduce.matches && node?.animate?.(frames,{duration,easing:ease});
- // Pointer positions drive only the surface under the cursor and Overview motion.
+ // Pointer positions drive local surface feedback and the workspace atmosphere.
  const clamp=v=>Math.max(0,Math.min(1,v));
  const contrast=matchMedia('(forced-colors: active)');
  const overview=$('dashboard-tab'),workspace=overview?.closest('.main-content');
@@ -140,14 +140,24 @@
    if(!workspace)return;
    overviewWaves?.settle();
    workspace.removeAttribute('data-overview-live');
+   workspace.removeAttribute('data-feature-live');
+   workspace.style.removeProperty('--feature-x');workspace.style.removeProperty('--feature-y');
    workspace.style.removeProperty('--atlas-x');workspace.style.removeProperty('--atlas-y');
  }
  function moveLandscape(target){
-   if(!workspace||!overview.classList.contains('active')||(!workspace.contains(target)||target.closest('dialog'))){
-     if(workspace?.hasAttribute('data-overview-live'))settleLandscape();
+   if(!workspace||!workspace.contains(target)||target.closest('dialog')){
+     if(workspace?.hasAttribute('data-overview-live')||workspace?.hasAttribute('data-feature-live'))settleLandscape();
      return;
    }
    const r=workspace.getBoundingClientRect();
+   if(!overview.classList.contains('active')){
+     if(workspace.hasAttribute('data-overview-live'))settleLandscape();
+     workspace.style.setProperty('--feature-x',((clamp((x-r.left)/Math.max(r.width,1))-.5)*106).toFixed(1)+'px');
+     workspace.style.setProperty('--feature-y',((clamp(y/Math.max(innerHeight,1))-.5)*76).toFixed(1)+'px');
+     workspace.setAttribute('data-feature-live','');
+     return;
+   }
+   if(workspace.hasAttribute('data-feature-live'))settleLandscape();
    const localX=x-r.left,localY=y-r.top;
    workspace.style.setProperty('--atlas-x',((clamp(localX/Math.max(r.width,1))-.5)*52).toFixed(1)+'px');
    workspace.style.setProperty('--atlas-y',((clamp(y/Math.max(innerHeight,1))-.5)*42).toFixed(1)+'px');
@@ -189,7 +199,7 @@
  reduce.addEventListener('change',reset);fine.addEventListener('change',reset);contrast.addEventListener('change',reset);
  if(document.documentElement.classList.contains('estudioso-signed-out'))return;
  overviewWaves=setupOverviewWaves();
- new MutationObserver(()=>{if(!overview.classList.contains('active'))settleLandscape()}).observe(overview,{attributes:true,attributeFilter:['class']});
+ new MutationObserver(settleLandscape).observe(overview,{attributes:true,attributeFilter:['class']});
  const nav=$('tool-nav'),side=nav.closest('.sidebar'),desktop=matchMedia('(min-width:761px)');
  const groups=[
  ['Practice & review','quiz flashcards academy academy-cards bank exam'],

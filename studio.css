@@ -245,3 +245,159 @@ dialog[open]{animation:knovi-pop 220ms var(--glide)}
  .focus-box .focus-dial[data-state=running]::before{display:none}
  .focus-box .focus-dial[data-state=running] #clock-face{animation:none!important}
 }
+
+/* Feature workspace: high-contrast moving contour field and editorial tool headers.
+   All content remains on opaque, accessible surfaces; no pointer follower. */
+.main-content:has(>.tab-panel.active:not(#dashboard-tab)){
+ --feature-paper:light-dark(#edf2ef,#111b22);
+ --feature-tint:light-dark(#95d9bb,#164d3b);
+ --feature-ink:light-dark(#148263,#65d7a7);
+ --feature-secondary:light-dark(#449c7d,#4daa88);
+ --feature-x:0px;--feature-y:0px;
+ background:radial-gradient(ellipse 1050px 760px at 98% 10%,var(--feature-tint) 0%,transparent 72%),radial-gradient(ellipse 600px 600px at 0% 68%,var(--feature-tint) 0%,transparent 82%),var(--feature-paper);
+}
+.main-content:has(#plan-tab.active,#academy-calendar-tab.active){--feature-tint:light-dark(#a6dba8,#1c503c)}
+.feature-atmosphere{contain:paint}
+.feature-atmosphere i:first-child{
+ right:-15%;top:-80px;width:min(1120px,83%);height:clamp(620px,110svh,1060px);
+ background:linear-gradient(145deg,var(--feature-ink) 6%,var(--feature-secondary) 54%,transparent 96%);
+ mask:url("/overview-contours.webp") center/cover no-repeat;
+ opacity:.76;translate:var(--feature-x) var(--feature-y);
+ transition:translate 520ms var(--glide);
+ animation-duration:12s;
+}
+.feature-atmosphere i:nth-child(2){
+ left:-370px;top:350px;width:850px;height:850px;
+ background:repeating-radial-gradient(ellipse at 21% 49%,transparent 0 29px,var(--feature-secondary) 30px 31px,transparent 32px 48px);
+ mask:linear-gradient(100deg,#000 0%,#000 20%,transparent 72%);
+ opacity:.26;translate:calc(var(--feature-x)*-.6) calc(var(--feature-y)*-.6);
+ transition:translate 650ms var(--glide);
+ animation-duration:19s;
+}
+@keyframes feature-contour-drift{
+ from{transform:translate3d(-36px,-24px,0) rotate(var(--feature-rotation)) scale(1.02)}
+ to{transform:translate3d(calc(var(--feature-drift) + 42px),58px,0) rotate(calc(var(--feature-rotation) + 12deg)) scale(1.09)}
+}
+.main-content:has(>.tab-panel.active:not(#dashboard-tab)) .workspace-topbar,
+.main-content>.tab-panel.active:not(#dashboard-tab){max-width:1400px}
+.main-content>.tab-panel.active:not(#dashboard-tab)>.container{
+ --feature-padding:clamp(20px,2.5vw,34px);
+ max-width:1220px;padding:var(--feature-padding);border-radius:20px;
+ box-shadow:0 18px 50px -35px light-dark(#164f42ba,#000c);
+}
+.main-content>.tab-panel.active:not(#dashboard-tab)>.container label{font-size:.93rem;font-weight:650}
+.main-content>.tab-panel.active:not(#dashboard-tab)>.container :is(input:not([type=checkbox]):not([type=radio]),textarea,select){
+ border-color:var(--border-strong);
+}
+.main-content>.tab-panel.active:not(#dashboard-tab)>.container :is(input,textarea,select):focus-visible{outline-offset:2px}
+.main-content>.tab-panel.active:not(#dashboard-tab)>.container .drop-zone{
+ border:2px dashed light-dark(#70aa95,#486f60);background:var(--surface-elevated);border-radius:14px;
+ transition:border-color 180ms,background-color 180ms;
+}
+.main-content>.tab-panel.active:not(#dashboard-tab)>.container .drop-zone:hover{border-color:var(--accent);background:var(--accent-soft)}
+.main-content>.tab-panel.active:not(#dashboard-tab) input::file-selector-button{
+ background:#175840;color:white;border:0;border-radius:8px;font:inherit;font-weight:650;padding:8px 12px;margin-right:10px;cursor:pointer;
+}
+.feature-masthead{
+ position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;
+ min-height:166px;padding:30px clamp(24px,3vw,42px);border-radius:20px;
+ background:linear-gradient(115deg,#092b23 0%,#104936 58%,#217b56 100%);
+ color:#fff;box-shadow:0 14px 32px -25px #0a382a9c;
+}
+.container .feature-masthead{
+ margin:calc(-1*var(--feature-padding)) calc(-1*var(--feature-padding)) 28px;
+ border-radius:19px 19px 0 0;
+}
+.feature-masthead .feature-heading{position:relative;z-index:1;width:70%;min-width:0}
+.feature-masthead :is(h1,h2){color:#fff!important;font-size:clamp(1.85rem,3.4vw,2.75rem)!important;letter-spacing:-.045em;line-height:1.08;margin:0 0 10px!important;overflow-wrap:break-word}
+.feature-masthead :is(.subtitle,.feature-heading p){color:#d3f2e3!important;font-size:1rem!important;line-height:1.5;margin:0;max-width:55ch;font-weight:500}
+.feature-masthead .workspace-section-head{flex-wrap:wrap}
+.feature-masthead .workspace-section-head button{color:#ecfff2;background:#215c47;border:1px solid #b7f9cc55}
+.feature-masthead .feature-heading:only-child{width:100%}
+.feature-emblem{
+ position:absolute;inset:0 0 0 auto;width:34%;pointer-events:none;
+ translate:calc(var(--feature-x,0px)*.22) calc(var(--feature-y,0px)*.22);transition:translate 420ms var(--glide)
+}
+.feature-emblem::before,.feature-emblem::after{
+ content:"";position:absolute;aspect-ratio:1;border:1px solid #c5fda94d;border-radius:50%;
+ width:100%;right:-25%;top:-40%;box-shadow:0 0 0 22px #baf5ba0d,0 0 0 44px #baf5ba12;
+ transform:rotateX(36deg) rotateZ(-25deg)
+}
+.feature-emblem::after{width:75%;right:18%;top:34%;border-color:#b9efc22b;box-shadow:none}
+.feature-emblem i{
+ position:absolute;inset:50% auto auto 49%;width:100px;height:122px;border:1px solid #a6ffbf80;
+ border-radius:13px;box-shadow:0 18px 24px -14px #051f18c7;background:linear-gradient(135deg,#7ed9a353,#164b3d);
+ transform:translate(-50%,-50%) rotate(-16deg);animation:feature-object 5.5s cubic-bezier(.45,0,.55,1) infinite alternate;
+}
+.feature-emblem i:nth-child(2){transform:translate(-38%,-54%) rotate(-3deg);background:linear-gradient(135deg,#9de2b864,#31735a);animation-delay:-1.8s}
+.feature-emblem i:nth-child(3){transform:translate(-22%,-57%) rotate(9deg);background:linear-gradient(150deg,#c2f3cf,#72c99f);border-color:#d4fbe1;animation-delay:-3.4s}
+.feature-emblem i:nth-child(3)::before{
+ content:"";position:absolute;inset:18px 13px;background:repeating-linear-gradient(to bottom,#1a664baa 0 3px,transparent 3px 14px);
+ mask:linear-gradient(to bottom,#000 0 70%,transparent 95%);border-radius:3px
+}
+.feature-emblem i:nth-child(3)::after{
+ content:"";position:absolute;bottom:13px;right:13px;width:22px;height:22px;border-radius:50%;
+ background:#caff83;box-shadow:0 2px 9px #16473150;border:1px solid #154b38;
+}
+.feature-emblem:is([data-motif=cards],[data-motif=tutor]) i{width:140px;height:88px}
+.feature-emblem[data-motif=cards] i:nth-child(3)::before{inset:16px 20px 25px;background:linear-gradient(#185e46,#185e46) left 2px/70% 5px no-repeat,linear-gradient(#185e46aa,#185e46aa) left 18px/48% 3px no-repeat,linear-gradient(#185e46aa,#185e46aa) left 30px/82% 3px no-repeat;mask:none}
+.feature-emblem[data-motif=tutor] i{border-radius:24px 24px 24px 5px}
+.feature-emblem[data-motif=tutor] i:nth-child(3)::before{inset:21px 24px;background:radial-gradient(circle,#195e46 45%,transparent 50%) left center/23px 23px repeat-x;mask:none}
+.feature-emblem[data-motif=plan] i:nth-child(3)::before{inset:24px 12px 19px;background:repeating-linear-gradient(to right,#2e795b70 0 1px,transparent 1px 20px),repeating-linear-gradient(to bottom,#2e795b70 0 1px,transparent 1px 20px);mask:none}
+.feature-emblem:is([data-motif=quiz],[data-motif=exam]) i:nth-child(3)::before{background:repeating-linear-gradient(to bottom,#174e3b 0 6px,transparent 6px 25px) left 1px/7px 100% no-repeat,repeating-linear-gradient(to bottom,#2a6952 0 3px,transparent 3px 25px) right 3px/76% 100% no-repeat;mask:none}
+.feature-emblem[data-motif=progress] i:nth-child(3)::before{background:linear-gradient(#236c51,#236c51) left bottom/22% 35% no-repeat,linear-gradient(#236c51,#236c51) center bottom/22% 62% no-repeat,linear-gradient(#236c51,#236c51) right bottom/22% 85% no-repeat;border-bottom:2px solid #185337;mask:none}
+@keyframes feature-object{from{translate:0 6px}to{translate:0 -6px}}
+/* Active page only: keep animated layers inactive in hidden panels. */
+.tab-panel:not(.active) .feature-emblem i{animation-play-state:paused}
+@container workspace (max-width:650px){
+ .feature-masthead{min-height:142px;padding:22px 20px}
+ .feature-masthead .feature-heading{width:78%}
+ .feature-emblem{width:26%;scale:.78;transform-origin:right center}
+ .feature-emblem i{width:85px;height:102px}
+ .feature-emblem:is([data-motif=cards],[data-motif=tutor]) i{width:110px;height:70px}
+}
+@container workspace (max-width:410px){
+ .feature-masthead .feature-heading{width:100%;padding-right:0}
+ .feature-emblem{opacity:.18;right:-24px}
+ .feature-masthead :is(.subtitle,.feature-heading p){font-size:.95rem!important}
+ .main-content>.tab-panel.active:not(#dashboard-tab)>.container{--feature-padding:16px}
+}
+@media(max-width:600px){.feature-atmosphere i:first-child{right:-25%;top:0;width:100%;height:650px;opacity:.48}.feature-atmosphere i:nth-child(2){display:none}}
+@media(prefers-reduced-motion:reduce){.feature-atmosphere i,.feature-emblem,.feature-emblem i{translate:none!important;animation:none!important;transition:none!important}}
+@media(forced-colors:active){.feature-emblem{display:none}.feature-masthead{background:Canvas;color:CanvasText;border:1px solid CanvasText}.feature-masthead :is(h1,h2,.subtitle,.feature-heading p){color:CanvasText!important}}
+:is(#sat-prep-root,#scioly-root) .sat-header{
+ position:relative;isolation:isolate;overflow:hidden;padding:30px clamp(22px,3vw,40px);border-radius:20px;
+ background:linear-gradient(115deg,#092d24,#12553f 70%,#23845b);gap:18px;min-height:140px;color:white;
+}
+:is(#sat-prep-root,#scioly-root) .sat-header::after{content:"";position:absolute;z-index:-1;inset:-90px -100px -110px 50%;background:repeating-radial-gradient(ellipse at 70% 35%,transparent 0 19px,#b9f7bb40 20px 21px,transparent 22px 35px);animation:feature-prep-orbit 14s ease-in-out infinite alternate;pointer-events:none}
+:is(#sat-prep-root,#scioly-root) .sat-header :is(h1,p){color:#fff!important}
+:is(#sat-prep-root,#scioly-root) .sat-header p{color:#d6f4e2!important;font-weight:500}
+@keyframes feature-prep-orbit{from{transform:translate3d(0,0,0)}to{transform:translate3d(-44px,27px,0) rotate(12deg)}}
+/* The summarizer is an editor with its library alongside it rather than a long form. */
+#summary-tab.active>.container{max-width:1400px}
+.summary-workspace{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(220px,1fr);gap:clamp(18px,2.8vw,32px);align-items:start}
+.summary-composer,.summary-library{min-width:0}
+.summary-fields{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:15px}
+.summary-fields>div{min-width:0}
+.summary-library{background:var(--surface-elevated);padding:22px;border:1px solid var(--border);border-radius:15px;display:grid;gap:12px;align-content:start}
+.summary-library h3{font-size:1.16rem;letter-spacing:-.025em;margin:0}
+.summary-library #sum-reload{justify-self:start;max-width:100%;margin:0;white-space:nowrap}
+.summary-library #sum-saved{overflow-wrap:anywhere;min-width:0}
+#summary-tab #sum-notes{min-height:200px}
+#summary-tab #sum-generate{min-height:46px;padding-inline:24px}
+@container workspace (max-width:850px){.summary-workspace{grid-template-columns:minmax(0,1fr)}}
+@container workspace (max-width:520px){.summary-fields{grid-template-columns:minmax(0,1fr);gap:0}.summary-library{padding:16px}}
+/* A crisp, larger-scale contour layer stays legible even where the original
+   textured mask is faint. It shifts independently of the drifting artwork. */
+.feature-atmosphere::before{
+ content:"";position:absolute;pointer-events:none;top:-160px;right:-290px;width:920px;height:950px;
+ background:repeating-radial-gradient(ellipse at 78% 26%,transparent 0 30px,var(--feature-ink) 31px 32px,transparent 33px 53px);
+ mask:linear-gradient(115deg,transparent 12%,#000 55%,#000 74%,transparent 98%);
+ opacity:.34;transform:translate3d(calc(var(--feature-x)*-.72),calc(var(--feature-y)*-.62),0) rotate(-14deg);
+ transition:transform 640ms var(--glide);
+}
+@media(max-width:600px){.feature-atmosphere::before{right:-480px;top:-180px;opacity:.23}}
+@media(prefers-reduced-motion:reduce){.feature-atmosphere::before{transform:rotate(-14deg)!important;transition:none!important}}
+/* Do not animate fluid mobile sidebar width across the desktop breakpoint. */
+@media(min-width:761px){.sidebar{max-width:248px}}
+@media(min-width:761px) and (max-width:900px){.sidebar{transition:none}}
