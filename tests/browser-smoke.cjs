@@ -63,7 +63,7 @@ async function main(){
  try{
   await page.goto(origin);await page.waitForSelector('#welcome-signin',{state:'visible'});assert.equal(await page.locator('.main-content').isVisible(),false);
   assert.equal(await page.locator('#landing-signin').isVisible(),true);
-  assert.equal(await page.locator('.landing-explore a').count(),3);
+  assert.equal(await page.locator('.explore-links a').count(),3);
   assert.equal(await page.locator('.landing-bottom-cta button').isVisible(),true);
   await page.locator('[data-tilt]').hover({position:{x:20,y:40}});
   await page.waitForFunction(()=>document.querySelector('[data-tilt]').style.getPropertyValue('--tilt-x')!=='');
