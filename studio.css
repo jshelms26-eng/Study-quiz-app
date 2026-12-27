@@ -110,3 +110,86 @@ dialog[open]{animation:knovi-pop 220ms var(--glide)}
  50%{transform:rotate(19deg);opacity:1}
 }
 @media (forced-colors:active){.knovi-light{display:none}}
+
+
+/* Overview only: layers of flowing contours sit behind the opaque study cards. */
+.main-content{
+ --landscape-base:light-dark(#e6efeb,#101a20);
+ --landscape-mint:light-dark(#bce9d4,#173e35);
+ --landscape-sage:light-dark(#d2ebe0,#182f2d);
+ --landscape-lines:light-dark(#2d9b7a,#57c2a2);
+ --landscape-light:light-dark(#75dcb526,#39c99621);
+ --atlas-x:0px;--atlas-y:0px;--atlas-lx:0px;--atlas-ly:0px;
+}
+.main-content:has(#dashboard-tab.active){
+ position:relative;isolation:isolate;
+ background:
+  radial-gradient(ellipse at 100% 0%,var(--landscape-mint) 0%,transparent 58%),
+  radial-gradient(ellipse at 0% 56%,var(--landscape-sage) 0%,transparent 64%),
+  var(--landscape-base);
+}
+.overview-landscape{display:none}
+.main-content:has(#dashboard-tab.active)>.overview-landscape{
+ display:block;position:absolute;inset:0;overflow:hidden;z-index:-1;pointer-events:none;
+}
+.overview-contours{
+ position:absolute;inset:-48px -54px auto -54px;height:clamp(580px,105svh,1050px);
+ background:var(--landscape-lines);opacity:.23;
+ mask:url("/overview-contours.webp") center top/cover no-repeat;
+ transform:translate3d(var(--atlas-x),var(--atlas-y),0);
+ transition:transform 440ms var(--glide);
+}
+.overview-light{
+ position:absolute;left:0;top:0;width:480px;height:480px;margin:-240px;
+ border-radius:50%;background:radial-gradient(circle,var(--landscape-light),transparent 70%);
+ transform:translate3d(var(--atlas-lx),var(--atlas-ly),0);
+ opacity:0;transition:opacity 450ms var(--glide),transform 360ms var(--glide);
+}
+.main-content[data-overview-live] .overview-light{opacity:1}
+/* Dark forest hero anchors both themes; the linework shifts on pointer movement. */
+.workspace-dashboard .dashboard-intro{
+ position:relative;overflow:hidden;isolation:isolate;
+ min-height:160px;padding:clamp(22px,3.1cqi,38px);
+ background:linear-gradient(105deg,#102e29 0%,#124a3b 48%,#087b61 100%);
+ border:1px solid #28614f;border-radius:22px;
+ box-shadow:0 19px 38px -28px #0759439c;
+ gap:22px;align-items:center;
+}
+.dashboard-intro .overview-heading,.dashboard-intro .dashboard-quick-start{position:relative;z-index:1;min-width:0}
+.dashboard-intro .overview-heading h1{color:#f7fff9}
+.dashboard-intro .overview-heading p{color:#d1f0e0;max-width:46ch;line-height:1.55}
+.overview-hero-art{position:absolute;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
+.overview-hero-art i{display:block;position:absolute;inset:-32px -45px;pointer-events:none;transition:transform 520ms var(--glide)}
+.overview-hero-art i:first-child{
+ background:linear-gradient(90deg,transparent 8%,#82e2b643 47%,#a7f5ba 100%);
+ mask:url("/overview-contours.webp") 65% 50%/cover no-repeat;
+ opacity:.52;
+ transform:translate3d(calc(var(--atlas-x)*-1),calc(var(--atlas-y)*-1),0);
+}
+.overview-hero-art i:nth-child(2){
+ background:radial-gradient(ellipse at 85% 14%,#bcf78a42,transparent 55%),radial-gradient(ellipse at 75% 95%,#48d5a53c,transparent 62%);
+ transform:translate3d(var(--atlas-x),var(--atlas-y),0) scale(1.08);
+}
+.dashboard-intro .dashboard-quick-start{
+ flex:none;background:#ccf66e;color:#18382a;border:1px solid #d7f994;
+ box-shadow:0 8px 24px -12px #07281dbb;font-weight:750;white-space:nowrap;
+}
+.dashboard-intro .dashboard-quick-start span{color:inherit}
+.dashboard-intro .dashboard-quick-start:hover:not(:disabled){background:#d9fb8e;color:#18382a}
+.dashboard-intro .dashboard-quick-start:focus-visible{outline:3px solid #fff;outline-offset:4px}
+@media(max-width:620px){
+ .workspace-dashboard .dashboard-intro{min-height:174px;padding:23px 19px;gap:16px}
+ .dashboard-intro .overview-heading{flex-basis:100%}
+ .overview-hero-art i:first-child{opacity:.33}
+ .overview-contours{height:840px;opacity:.16}
+}
+@media(prefers-reduced-motion:reduce),(hover:none),(pointer:coarse){
+ .overview-contours,.overview-hero-art i{transform:none!important;transition:none!important}
+ .overview-light{display:none}
+}
+@media(forced-colors:active){
+ .overview-landscape,.overview-hero-art{display:none!important}
+ .workspace-dashboard .dashboard-intro{background:Canvas;color:CanvasText;border:1px solid CanvasText}
+ .dashboard-intro .overview-heading :is(h1,p){color:CanvasText}
+ .dashboard-intro .dashboard-quick-start{background:ButtonFace;color:ButtonText}
+}

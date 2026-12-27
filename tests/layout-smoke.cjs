@@ -81,7 +81,8 @@ async function run(){
        return v.right>box.right-5||l.scrollWidth>l.clientWidth+1||getComputedStyle(l).whiteSpace!=='nowrap';
       }).map(b=>b.querySelector('strong').textContent);
       const cols=getComputedStyle(document.querySelector('.tool-shelf .workspace-tool-grid')).gridTemplateColumns.split(' ').length;
-      return {width:root.clientWidth,scroll:root.scrollWidth,clipped,icons:[...new Set(icons)].length,buttons:all.length,cols};
+      const hero=document.querySelector('.dashboard-intro').getBoundingClientRect(),cta=document.querySelector('.dashboard-quick-start').getBoundingClientRect();
+      return {width:root.clientWidth,scroll:root.scrollWidth,clipped,icons:[...new Set(icons)].length,buttons:all.length,cols,ctaFits:cta.right<=hero.right&&cta.bottom<=hero.bottom};
      },{theme,season});
      const label=theme+' '+season+' '+width;
      assert.equal(stats.buttons,18,label);
@@ -89,6 +90,7 @@ async function run(){
      assert.deepEqual(stats.clipped,[],label+' clipped tool labels');
      assert.ok(stats.scroll<=stats.width+1,label+' horizontal overflow '+JSON.stringify(stats));
      assert.ok(stats.cols>=1&&stats.cols<=3,label+' grid columns');
+     assert.ok(stats.ctaFits,label+' hero action clipped');
     }
    }
   }
