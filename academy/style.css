@@ -287,3 +287,19 @@
 }
 @media(prefers-reduced-motion:reduce){#academy-root .ac-date-ring{animation:none!important}}
 @media(forced-colors:active){#academy-root .ac-date-ring{border:3px solid CanvasText;background:Canvas}#academy-root #ac-day-agenda{background:Canvas}#academy-root #ac-day-agenda :is(h3,p,b){color:CanvasText}}
+/* Prevent intrinsic grid widths from forcing the workspace wider at tablet sizes. */
+#academy-root .sat-shell{min-width:0;grid-template-columns:minmax(0,1fr)}
+#academy-root .sat-shell>*{min-width:0;max-width:100%}
+#academy-root .ac-calendar-hero>*,#academy-root .ac-add,#academy-root .ac-agenda,#academy-root .ac-month{min-width:0;max-width:100%}
+#academy-root .ac-month,#academy-root .ac-add,#academy-root .ac-all-dates{grid-template-columns:minmax(0,1fr)}
+#academy-root .ac-calendar,#academy-root .ac-agenda-count{min-width:0;max-width:100%}
+#academy-root .ac-add .sat-label{min-width:0;grid-template-columns:minmax(0,1fr)}
+#academy-root .ac-month-controls{max-width:100%}
+@container workspace (max-width:900px){
+ #academy-root .ac-calendar-hero{grid-template-columns:minmax(0,1fr) minmax(0,.7fr)}
+ #academy-root .ac-agenda{grid-template-columns:minmax(0,1fr)}
+}
+@container workspace (max-width:540px){
+ #academy-root .ac-calendar-hero{grid-template-columns:minmax(0,1fr) minmax(0,.55fr)}
+ #academy-root .ac-month-controls button{padding-inline:10px}
+}

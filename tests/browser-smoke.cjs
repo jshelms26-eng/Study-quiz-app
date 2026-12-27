@@ -182,7 +182,8 @@ async function main(){
   await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await page.locator('.ac-calendar-contours').evaluate(e=>getComputedStyle(e).animationName),'none');await page.emulateMedia({reducedMotion:'no-preference'});
   for(const width of [320,390,768,1365]){
     await page.setViewportSize({width,height:844});
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'calendar horizontal overflow '+width);
+    const overflow=await page.evaluate(()=>{const w=document.documentElement.clientWidth;return {width:w,scroll:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('.app-shell *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>w+2&&getComputedStyle(e).position!=='absolute'&&!e.closest('.feature-atmosphere,.ac-calendar-contours')}).slice(0,12).map(e=>[e.id||e.className?.baseVal||e.className,Math.round(e.getBoundingClientRect().right)])}});
+    assert.ok(overflow.scroll<=overflow.width+2,'calendar horizontal overflow '+width+' '+JSON.stringify(overflow));
     assert.ok(await page.locator('.ac-calendar').evaluate(e=>e.scrollWidth<=e.clientWidth+2),'calendar grid overflow '+width);
   }
   await page.setViewportSize({width:1365,height:900});

@@ -398,3 +398,6 @@ dialog[open]{animation:knovi-pop 220ms var(--glide)}
 }
 @media(max-width:600px){.feature-atmosphere::before{right:-480px;top:-180px;opacity:.23}}
 @media(prefers-reduced-motion:reduce){.feature-atmosphere::before{transform:rotate(-14deg)!important;transition:none!important}}
+/* Do not animate fluid mobile sidebar width across the desktop breakpoint. */
+@media(min-width:761px){.sidebar{max-width:248px}}
+@media(min-width:761px) and (max-width:900px){.sidebar{transition:none}}
