@@ -6,13 +6,71 @@
  // One pointer sample per rendered frame. Positions are ephemeral and never transmitted.
  const beam=document.createElement('div');
  beam.className='knovi-light';beam.ariaHidden='true';document.body.append(beam);
+ // The two edges share the same sampled curve. Limit both lifetime and
+ // arc length, so even fast gestures stay within the small SVG viewport.
+ const svgNS='http://www.w3.org/2000/svg';
+ const wake=document.createElementNS(svgNS,'svg');
+ wake.setAttribute('viewBox','-180 -180 360 360');
+ const ribbons=[-1,1].map(()=>{
+   const path=document.createElementNS(svgNS,'path');
+   wake.append(path);return path;
+ });
+ beam.append(wake);
+ const samples=[];
+ let tailFrame=0;
+ function smooth(points){
+   let d='M'+points[0];
+   for(let i=1;i<points.length-1;i++){
+     const [a,b]=points[i], [c,dest]=points[i+1];
+     d+=' Q'+a+','+b+' '+(a+c)/2+','+(b+dest)/2;
+   }
+   return d+' L'+points.at(-1)+' Z';
+ }
+ function flow(now){
+   tailFrame=0;
+   const points=[],head=samples[0];
+   let length=0;
+   for(const p of samples){
+     const u=p.x-head.x,v=p.y-head.y,prev=points.at(-1);
+     if(prev)length+=Math.hypot(u-prev.u,v-prev.v);
+     if(length>158||now-p.time>=260)break;
+     points.push({u,v,t:Math.max(length/158,(now-p.time)/260)});
+   }
+   samples.length=points.length;
+   if(points.length<2){
+     for(const path of ribbons)path.removeAttribute('d');
+     return;
+   }
+   ribbons.forEach((path,index)=>{
+     const outer=[],inner=[],side=index?1:-1;
+     points.forEach(({u,v,t},i)=>{
+       const a=points[i-1]||points[i],b=points[i+1]||points[i];
+       const dx=b.u-a.u,dy=b.v-a.v,n=Math.hypot(dx,dy)||1;
+       const w=side*(1-t)**1.55;
+       const edge=r=>[u-dy*w*r/n,v+dx*w*r/n];
+       outer.push(edge(18));inner.push(edge(6));
+     });
+     path.setAttribute('d',smooth(outer.concat(inner.reverse())));
+   });
+   tailFrame=requestAnimationFrame(flow);
+ }
+ function sample(now){
+   const p=samples[0];
+   if(p&&Math.hypot(p.x-x,p.y-y)<1)return;
+   if(p&&(now-p.time>200||Math.hypot(p.x-x,p.y-y)>190))samples.length=0;
+   samples.unshift({x,y,time:now});
+   samples.length=Math.min(samples.length,64);
+   cancelAnimationFrame(tailFrame);flow(now);
+ }
  const selector='.landing-demo,.landing-feature,.workspace-tool,.today-goal,.focus-box,.workspace-surface,.nav-btn,.container,.sat-card,.explore-links a,.dashboard-quick-start,#welcome-signin,.option-btn,.fc-card';
  let pending=0,x,y,active;
  function reset(){
+   cancelAnimationFrame(tailFrame);tailFrame=0;samples.length=0;
+   for(const path of ribbons)path.removeAttribute("d");
    cancelAnimationFrame(pending);pending=0;beam.classList.remove('lit');
    active?.removeAttribute('data-lit');active=null;
  }
- function draw(){
+ function draw(now){
    pending=0;
    const last=document.elementFromPoint(x,y);
    if(!last?.isConnected)return reset();
@@ -20,6 +78,7 @@
    if(card!==active){active?.removeAttribute('data-lit');active=card}
    beam.style.transform='translate3d('+x+'px,'+y+'px,0)';
    beam.classList.add('lit');
+   sample(now);
    if(!card)return;
    const r=card.getBoundingClientRect(),u=x-r.left,v=y-r.top;
    card.dataset.lit='';
@@ -33,6 +92,7 @@
    if(!pending)pending=requestAnimationFrame(draw);
  },{passive:true});
  document.documentElement.addEventListener('pointerleave',reset);
+ document.addEventListener("visibilitychange",reset);
  window.addEventListener('blur',reset);window.addEventListener('scroll',()=>{
    if(beam.classList.contains('lit')&&!pending)pending=requestAnimationFrame(draw);
  },{passive:true});

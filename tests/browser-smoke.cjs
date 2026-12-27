@@ -68,6 +68,7 @@ async function main(){
   await page.locator('[data-tilt]').hover({position:{x:20,y:40}});
   await page.waitForFunction(()=>document.querySelector('[data-tilt]').style.getPropertyValue('--tilt-x')!=='');
   await page.emulateMedia({reducedMotion:'reduce'});
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector(".knovi-light")).display==="none");
   await page.waitForFunction(()=>document.querySelector('[data-tilt]').style.getPropertyValue('--tilt-x')==='');
   assert.equal(await page.locator('.floating-note').evaluate(e=>getComputedStyle(e).animationName),'none');
   assert.equal(await page.locator('#demo-replay').isVisible(),false);
@@ -94,7 +95,11 @@ async function main(){
   await click('.tools-more');assert.equal(await page.locator('.workspace-tool:visible').count(),3);
   await page.locator('.workspace-tool').first().hover();
   await page.waitForSelector('.workspace-tool[data-lit]');
-  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.knovi-light'),'::before').backgroundImage.includes('radial-gradient'));
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector(".knovi-light"),"::after").animationName==="liquid-turn");
+  await page.mouse.move(320,300);await page.mouse.move(470,370,{steps:12});
+  await page.waitForFunction(()=>document.querySelectorAll(".knovi-light path[d]").length===2);
+  await page.waitForFunction(()=>!document.querySelector(".knovi-light path[d]"));
+  assert.equal(await page.locator(".knovi-light.lit").count(),1);
   for(const tool of await page.locator('.workspace-tool:visible').all()){
     await tool.hover();
     await page.waitForFunction(()=>{const n=document.querySelector('.workspace-tool:hover');if(!n)return false;const s=getComputedStyle(n,'::before');return s.display!=='none' && s.content!=='none' && s.transform!=='none' && Math.hypot(new DOMMatrix(s.transform).a,new DOMMatrix(s.transform).b)>1.2});
