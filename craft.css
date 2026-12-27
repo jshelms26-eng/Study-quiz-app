@@ -161,3 +161,13 @@
  *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
  .demo-window {transform:none!important}
 }
+/* Keep the seasonal label and demo window header legible on the dark hero. */
+:root[data-season="winter"] .landing-hero .knovi-intro .winter-greeting {color:var(--craft-tint)}
+:root[data-season="winter"] .landing-hero .winter-flake {color:inherit}
+@media(min-width:1001px) {
+ .floating-note {top:-17px}
+}
+@media(min-width:391px) and (max-width:1000px) {
+ .landing-demo.knovi-demo,:root[data-season="winter"] .landing-demo.knovi-demo {padding-top:63px}
+ .floating-note {top:0}
+}
