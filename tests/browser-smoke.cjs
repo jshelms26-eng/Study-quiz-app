@@ -122,7 +122,7 @@ async function main(){
     return pixels.some((v,i)=>i%4===3&&v>25);
   }),true,"texture remains visible when pointer stops");
   await page.emulateMedia({reducedMotion:"reduce"});
-  await page.waitForFunction(()=>!document.querySelector(".knovi-light.lit")&&getComputedStyle(document.querySelector(".knovi-light")).display==="none");
+  try{await page.waitForFunction(()=>!document.querySelector(".knovi-light.lit")&&getComputedStyle(document.querySelector(".knovi-light")).display==="none");}catch(e){console.log("Motion state",await page.evaluate(()=>({reduce:matchMedia("(prefers-reduced-motion: reduce)").matches,lit:document.querySelector(".knovi-light").className,display:getComputedStyle(document.querySelector(".knovi-light")).display,waves:document.querySelector(".main-content").hasAttribute("data-wave-drawn")})));throw e;}
   await page.emulateMedia({reducedMotion:"no-preference"});
   for(const tool of await page.locator('.workspace-tool:visible').all()){
     await tool.hover();

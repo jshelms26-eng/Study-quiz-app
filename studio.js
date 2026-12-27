@@ -33,6 +33,7 @@
  }
  function flow(now){
    tailFrame=0;
+   if(reduce.matches||contrast.matches||!fine.matches)return reset();
    if(!ctx||!samples.length)return;
    const head=samples[0],trail=[];
    let length=0,previous=head;
@@ -174,7 +175,7 @@
    }
    function drawWaves(now){
      frame=0;
-     if(!allowed()){stop();return}
+     if(!allowed()){if(reduce.matches||contrast.matches||!fine.matches)reset();stop();return}
      const moving=!!pointer&&now-pointer.time<550;
      // Use full refresh while responding to the pointer; ambient motion is
      // capped to ~30 renders/sec to avoid spending frames on idle decoration.
@@ -194,7 +195,7 @@
      frame=requestAnimationFrame(drawWaves);
    }
    function sync(){
-     if(!allowed()||!stages.some(s=>s.visible)){stop();return}
+     if(!allowed()||!stages.some(s=>s.visible)){if(reduce.matches||contrast.matches||!fine.matches)reset();stop();return}
      if(!frame)frame=requestAnimationFrame(drawWaves);
    }
    updateTheme();
@@ -247,6 +248,7 @@
  }
  function draw(now){
    pending=0;
+   if(reduce.matches||contrast.matches||!fine.matches)return reset();
    const last=document.elementFromPoint(x,y);
    if(!last?.isConnected)return reset();
    const card=last.closest(selector);
