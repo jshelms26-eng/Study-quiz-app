@@ -94,6 +94,11 @@ async function main(){
   await click('.tools-more');assert.equal(await page.locator('.workspace-tool:visible').count(),3);
   await page.locator('.workspace-tool').first().hover();
   await page.waitForSelector('.workspace-tool[data-lit]');
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.knovi-light'),'::before').backgroundImage.includes('radial-gradient'));
+  for(const tool of await page.locator('.workspace-tool:visible').all()){
+    await tool.hover();
+    await page.waitForFunction(()=>{const n=document.querySelector('.workspace-tool:hover');if(!n)return false;const s=getComputedStyle(n,'::before');return s.display!=='none' && s.content!=='none' && s.transform!=='none' && Math.hypot(new DOMMatrix(s.transform).a,new DOMMatrix(s.transform).b)>1.2});
+  }
   await click('#clock-start');await shown('.focus-dial[data-state=running]');
   await click('#clock-start');await shown('.focus-dial[data-state=paused]');await click('#clock-reset');
   await click('#clock-switch');await shown('.focus-dial[data-mode=break]');await click('#clock-switch');
