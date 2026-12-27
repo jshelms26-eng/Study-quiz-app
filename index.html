@@ -182,6 +182,7 @@
 <link rel="stylesheet" href="/experience.css?v=1">
 <link rel="stylesheet" href="/craft.css?v=2">
 <link rel="stylesheet" href="/signature.css?v=2">
+<link rel="stylesheet" href="/studio.css?v=1">
 <script src="/signature-motion.js?v=1" defer></script>
 </head>
 <body>
@@ -374,12 +375,12 @@ if (params.has("code") || params.has("error")) {
       <header class="workspace-topbar"><div><span id="workspace-current">Overview</span><span class="winter-greeting"><span class="winter-flake" aria-hidden="true">❄</span> Happy holidays</span></div><button id="timer-link" type="button" data-open-tab="dashboard-tab" hidden></button><button id="workspace-referral-link" type="button" class="secondary-btn">Invite friends</button><button id="workspace-credit-link" class="secondary-btn" type="button" aria-haspopup="dialog" aria-controls="credit-dialog" title="View credit balance and pricing"><span class="workspace-credit-dot" aria-hidden="true"></span><span id="workspace-credit">Credits unavailable</span></button></header>
       <section id="dashboard-tab" class="tab-panel active" role="tabpanel" aria-labelledby="nav-dashboard">
         <div class="workspace-dashboard">
-          <header class="dashboard-intro"><div><h1>Your study space.</h1><p>Keep your goals, practice and progress in one place.</p></div><button type="button" data-open-tab="quiz-tab" class="dashboard-quick-start">Start a quiz <span aria-hidden="true">→</span></button></header>
+          <header class="dashboard-intro"><div><h1>Your study space.</h1><p>Pick up your practice or start a focus session.</p></div><button type="button" data-open-tab="quiz-tab" class="dashboard-quick-start">Start a quiz <span aria-hidden="true">→</span></button></header>
 <section class="today-grid" aria-label="Today">
   <div class="today-goal">
     <span id="today-date" class="workspace-eyebrow"></span>
     <h2>Today’s practice</h2>
-    <div class="today-line"><strong id="daily-count"></strong><span id="study-streak"></span></div>
+    <div class="today-line"><strong id="daily-count" aria-live="polite"></strong><span id="study-streak"></span></div>
     <progress id="daily-meter" aria-label="Daily review goal"></progress>
     <div id="study-week"></div>
     <div class="today-line"><label title="Each rated card or answered quiz question counts once per day on this device.">Daily goal <select id="daily-goal"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>30</option></select></label><button type="button" data-open-tab="flashcards-tab" id="today-review">Review cards →</button></div>
@@ -387,7 +388,7 @@ if (params.has("code") || params.has("error")) {
   </div>
   <div class="workspace-surface focus-box">
     <div class="today-line"><strong id="clock-mode">Focus</strong><button id="clock-switch" class="secondary-btn small-btn">Take a break</button></div>
-    <div class="focus-dial"><output id="clock-face" role="timer" aria-live="off">25:00</output></div>
+    <div class="focus-dial"><svg class="time-ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="55"/><circle class="time-left" cx="60" cy="60" r="55" pathLength="100" stroke-dasharray="100"/></svg><output id="clock-face" role="timer" aria-live="off">25:00</output></div>
     <div class="today-line"><button id="clock-start">Start focus</button><button id="clock-reset" class="secondary-btn">Reset</button></div>
     <details><summary>Timer settings</summary><div class="today-line"><label>Focus (min)<input id="focus-min" type="number" value="25" min="1" max="90"></label><label>Break (min)<input id="break-min" type="number" value="5" min="1" max="30"></label></div></details>
     <small role="status" id="clock-status"></small>
@@ -988,7 +989,8 @@ if (params.has("code") || params.has("error")) {
       }));
       window.addEventListener("load",()=>{try{if(!window.estudiosoAccount())return;const tool=sessionStorage.getItem("knovi.entryTool");sessionStorage.removeItem("knovi.entryTool");if(tool) Array.from(navButtons).find(n=>n.dataset.tab===tool)?.click();}catch{}},{once:true});
       document.querySelector(".nav-list")?.addEventListener("keydown",event=>{
-        const available=Array.from(navButtons).filter(n=>!n.hidden);
+        if(!event.target.closest(".nav-btn"))return;
+        const available=Array.from(document.querySelectorAll(".nav-btn")).filter(n=>!n.hidden);
         const index=available.indexOf(event.target);
         if(index<0)return;
         let next=index;
@@ -1483,7 +1485,8 @@ if (params.has("code") || params.has("error")) {
   <script src="billing-ui.js?v=public1" defer></script>
   <script src="generation-quality.js?v=1" defer></script>
   <script src="owner-dashboard/owner-dashboard.js?v=2" defer></script>
-  <script src="app.js?v=motion1" defer></script>
+  <script src="app.js?v=studio1" defer></script>
+  <script src="/studio.js?v=1" defer></script>
   <script src="practice-bank.js?v=1" defer></script>
   <script type="module" src="sat-prep/ui.mjs?v=academic4"></script>
   <script type="module" src="scioly/ui.mjs?v=academic4"></script>

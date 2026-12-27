@@ -85,7 +85,20 @@ async function main(){
     assert.equal(await page.locator('html').getAttribute('data-theme'),theme);
   }
   console.log('PASS: appearance selector, motion replay and reduced-motion fallback');
-  const click=s=>page.locator(s).first().click(),fill=(s,v)=>page.locator(s).fill(v),nav=id=>click('#nav-'+id),shown=s=>page.locator(s).waitFor({state:'visible'});
+  const click=async s=>{
+    const el=page.locator(s).first();
+    if(s.startsWith('#nav-')&&await el.evaluate(n=>n.closest('details')?.open===false))await el.locator('xpath=../summary').click();
+    await el.click();
+  },fill=(s,v)=>page.locator(s).fill(v),nav=id=>click('#nav-'+id),shown=s=>page.locator(s).waitFor({state:'visible'});
+  await click('.tools-more');assert.equal(await page.locator('.workspace-tool:visible').count(),18);
+  await click('.tools-more');assert.equal(await page.locator('.workspace-tool:visible').count(),3);
+  await page.locator('.workspace-tool').first().hover();
+  await page.waitForSelector('.workspace-tool[data-lit]');
+  await click('#clock-start');await shown('.focus-dial[data-state=running]');
+  await click('#clock-start');await shown('.focus-dial[data-state=paused]');await click('#clock-reset');
+  await click('#clock-switch');await shown('.focus-dial[data-mode=break]');await click('#clock-switch');
+  await click('#add-exam');await shown('#exam-form');await click('#add-exam');await page.locator('#exam-form').waitFor({state:'hidden'});
+  console.log('PASS: tool expansion, cursor response, focus states and exam drawer');
   // Visit every sidebar panel, confirm exclusive selection and visible panel.
   const tabs=await page.locator('.nav-btn[data-tab]:not([hidden])').evaluateAll(ns=>ns.map(n=>({id:n.id,tab:n.dataset.tab})));
   for(const t of tabs){await click('#'+t.id);await shown('#'+t.tab);assert.equal(await page.locator('.tab-panel.active').count(),1,t.id)}
