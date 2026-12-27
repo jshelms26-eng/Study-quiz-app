@@ -62,6 +62,9 @@ async function main(){
  });
  try{
   await page.goto(origin);await page.waitForSelector('#welcome-signin',{state:'visible'});assert.equal(await page.locator('.main-content').isVisible(),false);
+  assert.equal(await page.locator('#landing-signin').isVisible(),true);
+  await page.locator('#sample-reveal').click();assert.equal(await page.locator('#sample-solution').isVisible(),true);assert.equal(await page.locator('#sample-reveal').getAttribute('aria-expanded'),'true');
+  await page.locator('#sample-reveal').click();assert.equal(await page.locator('#sample-solution').isVisible(),false);
   for(const p of ['/privacy.html','/terms.html','/contact.html']){await page.goto(origin+p);assert.equal(await page.locator('h1').count(),1);}
   await page.goto(origin);
   await page.evaluate(()=>{let token=['header',btoa(JSON.stringify({iss:'https://cognito-idp.us-east-2.amazonaws.com/us-east-2_cdV52773x',aud:'3rnfhleib6217ns4gdoit1edb1',token_use:'id',exp:Math.floor(Date.now()/1000)+3600,sub:'LOCAL-QA-FIXTURE'})),'synthetic'].join('.');sessionStorage.setItem('estudioso.session',JSON.stringify({idToken:token,expires:Date.now()+3600000}));});
