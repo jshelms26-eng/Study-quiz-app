@@ -587,7 +587,16 @@
   let daily={days:{},schedule:{},exams:[],goal:10,focus:25,rest:5};
   try {
     const prior=ownsStorage() && JSON.parse(localStorage.getItem(dailyKey));
-    if (prior?.days && prior.schedule && Array.isArray(prior.exams)) daily={...daily,...prior};
+    // Recover each device preference independently, keeping healthy entries.
+    if (prior && typeof prior==="object") {
+      const validDate = d => typeof d==="string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d));
+      daily.days=Object.fromEntries(Object.entries(prior.days||{}).filter(([day,ids])=>validDate(day)&&Array.isArray(ids)));
+      daily.schedule=Object.fromEntries(Object.entries(prior.schedule||{}).filter(([,card])=>
+        Number.isFinite(card?.due) && Number.isInteger(card.step) && card.step>=0 && card.step<=6));
+      if(Array.isArray(prior.exams))daily.exams=prior.exams.filter(e=>validDate(e?.date)&&typeof e.name==="string");
+      if(Array.from($("daily-goal").options).some(o=>Number(o.value)===prior.goal))daily.goal=prior.goal;
+      for(const k of ["focus","rest"])if(Number.isInteger(prior[k])&&prior[k]>0&&prior[k]<=180)daily[k]=prior[k];
+    }
   } catch {}
   function saveDaily(){
     if (!ownsStorage()) return;
