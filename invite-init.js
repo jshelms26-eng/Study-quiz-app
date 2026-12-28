@@ -1,0 +1,1 @@
+try {const ref=new URLSearchParams(location.search).get("ref");if(/^[a-f0-9]{32}$/.test(ref||"")){sessionStorage.setItem("knovi.pendingReferral",JSON.stringify({code:ref,expires:Date.now()+604800000}));const u=new URL(location.href);u.searchParams.delete("ref");history.replaceState(null,"",u); }}catch{}

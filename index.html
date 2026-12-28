@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'">
+  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/pdfjs-dist@5.6.205/legacy/build/ https://unpkg.com/pdfjs-dist@5.6.205/legacy/build/ https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/; script-src-attr 'none'; worker-src 'self' blob: https://cdn.jsdelivr.net https://unpkg.com; form-action 'self'; upgrade-insecure-requests">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <style>.knovi-trust-links{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:.82rem;margin-top:14px}.knovi-trust-links a{color:inherit;text-underline-offset:3px}.knovi-trust-links a:focus-visible{outline:2px solid currentColor;outline-offset:3px}</style>
   <title>Knovi — Study Tools, AI Quizzes &amp; Flashcards</title>
@@ -33,33 +33,11 @@
   </style>
   <meta name="description" content="Turn notes into practice quizzes and flashcards, build study plans, and prepare for SAT, PSAT and Science Olympiad with Knovi.">
   <link rel="stylesheet" href="style.css?v=10" />
-  <script>try { const t=localStorage.getItem("estudioso.theme"); if(["light","dark","system"].includes(t))document.documentElement.dataset.theme=t; }catch(_){} </script>
-  <script>try {const ref=new URLSearchParams(location.search).get("ref");if(/^[a-f0-9]{32}$/.test(ref||"")){sessionStorage.setItem("knovi.pendingReferral",JSON.stringify({code:ref,expires:Date.now()+604800000}));const u=new URL(location.href);u.searchParams.delete("ref");history.replaceState(null,"",u); }}catch{}</script>
+  <script src="/theme-init.js?v=1"></script>
+  <script src="/invite-init.js?v=1"></script>
   <script src="winter-theme.js?v=20261221"></script>
   <script src="notes.js?v=4" defer></script>
-<script>
-  // Account-scoped browser storage. Never adopt old unowned data.
-  window.estudiosoAccount = function () {
-    try {
-      const s = JSON.parse(sessionStorage.getItem("estudioso.session") || "null");
-      if (!s?.idToken || !(s.expires > Date.now())) return null;
-      const part = s.idToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-      const claims = JSON.parse(atob(part.padEnd(Math.ceil(part.length / 4) * 4, "=")));
-      if (claims.iss !== "https://cognito-idp.us-east-2.amazonaws.com/us-east-2_cdV52773x" ||
-          claims.aud !== "3rnfhleib6217ns4gdoit1edb1" || claims.token_use !== "id" ||
-          !(claims.exp * 1000 > Date.now()) || typeof claims.sub !== "string" || !claims.sub) return null;
-      return claims.sub;
-    } catch (_) { return null; }
-  };
-  window.estudiosoStorageKey = function (base) {
-    const sub = window.estudiosoAccount();
-    return sub ? base + ":" + sub : null;
-  };
-  if (!window.estudiosoAccount()) document.documentElement.classList.add("estudioso-signed-out");
-  window.addEventListener("pageshow", function (event) {
-    if (event.persisted) location.reload();
-  });
-</script>
+<script src="/session-init.js?v=1"></script>
 <style>.estudioso-signed-out .main-content { display: none !important; }</style>
 <style>
 .credit-overview { margin: 1.25rem 0; padding: 1rem; border: 1px solid currentColor; border-radius: 14px; }
@@ -184,7 +162,20 @@
 <link rel="stylesheet" href="/signature.css?v=2">
 <link rel="stylesheet" href="/studio.css?v=9">
 <script src="/signature-motion.js?v=1" defer></script>
-</head>
+<style>
+#more-credits{display:flex;align-items:center;justify-content:center;gap:9px;flex:none;grid-column:1/-1;width:100%;padding:11px 4px;border:1px solid #86bca5;border-radius:13px;background:#123f34;color:#edffdf;font-weight:700;font-size:.89rem;line-height:1.3}
+#more-credits svg{color:#ccf66e;flex:none}
+#more-credits:hover{background:#205845}
+#more-credits:focus-visible{outline:3px solid #829dfb;outline-offset:2px}
+@media(min-width:761px){.collapsed #more-credits span{display:none}}
+@media(max-width:760px){.sidebar:not(.menu-open) #more-credits{display:none}}
+#monthly-plans{margin:16px 0;border-block:1px solid var(--border);padding:14px 0}
+#monthly-plans h3{margin:0 0 8px}
+#monthly-plans .fc-controls{flex-wrap:wrap}
+#monthly-plans .fc-controls button{height:auto;white-space:normal}
+#monthly-plans #production-plus,#monthly-plans #production-pro{flex:1 1 150px;background:#123f34;color:white;padding:12px;border-radius:10px}
+#monthly-plans #production-pro{background:#ccf66e;color:#103d32}
+</style></head>
 <body>
   <div class="app-shell">
     <aside class="sidebar" aria-label="Workspace Navigation">
@@ -193,7 +184,10 @@
         <div class="brand-copy"><span class="brand-title">Knovi</span></div>
       </div>
 
-      <button type="button" id="mobile-menu" class="secondary-btn" aria-expanded="false" aria-controls="tool-nav sidebar-settings">Menu</button>
+      <button type="button" id="mobile-menu" class="secondary-btn" aria-expanded="false" aria-controls="tool-nav sidebar-settings more-credits">Menu</button>
+      <button id="more-credits" type="button" aria-haspopup="dialog" aria-controls="credit-dialog" aria-label="Get more credits" title="Get more credits">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg><span>Get more credits</span>
+      </button>
       <nav id="tool-nav" class="nav-list" role="tablist" aria-label="Study tools" aria-orientation="vertical">
         <button id="nav-dashboard" class="nav-btn active" type="button" data-tab="dashboard-tab" role="tab" aria-selected="true" aria-controls="dashboard-tab" tabindex="0" title="Overview"><svg class="workspace-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="nav-label">Overview</span></button>
         <span class="nav-group-label" aria-hidden="true">Study tools</span>
@@ -227,70 +221,7 @@
   <button id="account-login" type="button">Sign in</button>
   <button id="account-logout" type="button" class="secondary-btn" hidden>Sign out</button>
 </div>
-<script type="module">
-const domain = "https://us-east-2cdv52773x.auth.us-east-2.amazoncognito.com";
-const client = "3rnfhleib6217ns4gdoit1edb1";
-const redirect = location.origin + "/";
-const encode = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
-const status = document.getElementById("account-status");
-const login = document.getElementById("account-login");
-const logout = document.getElementById("account-logout");
-const key = "estudioso.session";
-function showSession() {
-  let session;
-  try { session = JSON.parse(sessionStorage.getItem(key)); } catch {}
-  const active = !!window.estudiosoAccount();
-  document.documentElement.classList.toggle('estudioso-signed-out', !active);
-  if (!active) sessionStorage.removeItem(key);
-  status.textContent = active ? "Signed in to Knovi" : "";
-  login.hidden = active;
-  logout.hidden = !active;
-}
-login.onclick = async () => {
-  try {
-    const verifier = encode(crypto.getRandomValues(new Uint8Array(48)));
-    const state = encode(crypto.getRandomValues(new Uint8Array(24)));
-    const nonce = encode(crypto.getRandomValues(new Uint8Array(24)));
-    const challenge = encode(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))));
-    sessionStorage.setItem("estudioso.pkce",JSON.stringify({verifier,state,nonce,started:Date.now()}));
-    location.assign(domain+"/oauth2/authorize?"+new URLSearchParams({client_id:client,response_type:"code",scope:"openid email",redirect_uri:redirect,state,nonce,code_challenge:challenge,code_challenge_method:"S256"}));
-  } catch { status.textContent = "Unable to start sign-in."; }
-};
-logout.onclick = () => {
-  sessionStorage.removeItem(key);
-  sessionStorage.removeItem('estudioso.pkce');
-  sessionStorage.removeItem('knovi.billing.pilot');
-  sessionStorage.removeItem("knovi.pendingReferral");
-  showSession();
-  location.replace(domain+"/logout?"+new URLSearchParams({client_id:client,logout_uri:redirect}));
-};
-const params = new URLSearchParams(location.search);
-try { const tool=params.get("tool"); if (["quiz-tab","flashcards-tab","plan-tab","sat-tab","scioly-tab","academy-geography-tab","academy-diagrams-tab"].includes(tool)) sessionStorage.setItem("knovi.entryTool",tool); } catch {}
-showSession();
-const initialAccount=window.estudiosoAccount();
-function checkSessionExpiry(){if(initialAccount&&window.estudiosoAccount()!==initialAccount){sessionStorage.removeItem(key);document.documentElement.classList.add("estudioso-signed-out");location.reload();}}
-setInterval(checkSessionExpiry,15000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkSessionExpiry();});
-if (params.has("code") || params.has("error")) {
-  try {
-    const pending = JSON.parse(sessionStorage.getItem("estudioso.pkce"));
-    sessionStorage.removeItem("estudioso.pkce");
-    if (!pending || typeof pending.nonce!=="string" || !Number.isFinite(pending.started) || Date.now()-pending.started>600000 || pending.started>Date.now() || pending.state !== params.get("state") || !params.get("code")) throw Error("Invalid sign-in response");
-    const response = await fetch(domain+"/oauth2/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",client_id:client,code:params.get("code"),redirect_uri:redirect,code_verifier:pending.verifier})});
-    if (!response.ok) throw Error("Token exchange failed");
-    const tokens = await response.json();
-    if (typeof tokens.id_token!=="string" || !Number.isFinite(Number(tokens.expires_in)) || Number(tokens.expires_in)<=0) throw Error("Missing session");
-    const part=tokens.id_token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");
-    const claims=JSON.parse(atob(part.padEnd(Math.ceil(part.length/4)*4,"=")));
-    if(claims.nonce!==pending.nonce)throw Error("Invalid sign-in response");
-    sessionStorage.setItem(key,JSON.stringify({idToken:tokens.id_token,expires:Date.now()+Number(tokens.expires_in)*1000}));
-    if(!window.estudiosoAccount()){sessionStorage.removeItem(key);throw Error("Invalid session");}
-    history.replaceState(null,"",redirect);
-    location.reload();
-  } catch { status.textContent = "Sign-in failed. Please try again."; }
-  finally { history.replaceState(null,"",redirect); }
-}
-</script>
+<script type="module" src="/account-flow.js?v=1"></script>
         <div class="workspace-preferences">
           <label for="theme-select">Appearance</label>
           <select id="theme-select" aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
@@ -442,9 +373,11 @@ if (params.has("code") || params.has("error")) {
             <progress id="credit-progress" max="1" value="0" hidden aria-label="Remaining monthly credits"></progress>
             <p class="credit-muted" id="credit-reset">Sign in to check your credit balance.</p>
             <button type="button" id="credit-refresh" class="secondary-btn small-btn">Refresh balance</button>
-            <section id="referral-panel" class="credit-overview" aria-labelledby="referral-heading"><h3 id="referral-heading">Invite friends · Earn 50 credits</h3><p>Give a new, email-verified user 50 bonus credits and earn 50 yourself when they generate their first AI quiz within 7 days of claiming your invite. Up to 5 successful referrals per month; bonuses reset with your monthly plan. No self-referrals.</p><p id="referral-progress" class="credit-muted" role="status">Open your credit panel to load your referral link.</p><label for="referral-link">Your invite link</label><input id="referral-link" readonly type="text" autocomplete="off" placeholder="Loading when opened…" /><button id="referral-copy" type="button" class="secondary-btn small-btn" disabled>Copy invite link</button><button id="referral-refresh" type="button" class="secondary-btn small-btn">Refresh referrals</button><p id="referral-claim-status" role="status" class="credit-muted"></p></section>
+            <section id="monthly-plans" tabindex="-1" aria-labelledby="monthly-title">
+              <h3 id="monthly-title">Get more credits</h3>
+              <p class="credit-muted">Plus includes 500 credits for $2.99/month. Pro includes 2,000 for $5.99/month.</p>
+              <p id="plan-loading" role="status" hidden>Checking your subscription…</p>
             <section id="production-billing" hidden aria-label="Manage membership">
-              <h3>Membership</h3>
               <p class="credit-muted">Monthly subscriptions renew until canceled. Applicable taxes and the final total are shown at checkout. If you are under 18, have a parent or guardian approve the purchase. <a href="/terms.html">Subscription terms</a>.</p>
               <p id="production-billing-status" role="status" class="credit-muted"></p>
               <div class="fc-controls">
@@ -454,6 +387,8 @@ if (params.has("code") || params.has("error")) {
                 <button type="button" id="production-refresh" class="secondary-btn small-btn">Refresh plan</button>
               </div>
             </section>
+            </section>
+            <section id="referral-panel" class="credit-overview" aria-labelledby="referral-heading"><h3 id="referral-heading">Invite friends · Earn 50 credits</h3><p>Give a new, email-verified user 50 bonus credits and earn 50 yourself when they generate their first AI quiz within 7 days of claiming your invite. Up to 5 successful referrals per month; bonuses reset with your monthly plan. No self-referrals.</p><p id="referral-progress" class="credit-muted" role="status">Open your credit panel to load your referral link.</p><label for="referral-link">Your invite link</label><input id="referral-link" readonly type="text" autocomplete="off" placeholder="Loading when opened…" /><button id="referral-copy" type="button" class="secondary-btn small-btn" disabled>Copy invite link</button><button id="referral-refresh" type="button" class="secondary-btn small-btn">Refresh referrals</button><p id="referral-claim-status" role="status" class="credit-muted"></p></section>
             <details><summary>Plans and feature pricing</summary><div class="credit-plans"><span>Free <strong>50</strong></span><span>Plus <strong>500</strong></span><span>Pro <strong>2,000</strong></span></div>
             <p class="credit-muted">Monthly plan allowances · Resets on the first of each month (UTC).</p><div class="credit-muted"><p><strong>Free:</strong> core study tools, geography quizzes, SAT/PSAT drills, Science Olympiad study mode, AP and diagram samples, academic calendar.</p><p><strong>Plus:</strong> full AP and diagram libraries, timed SAT/PSAT modules and Science Olympiad practice, reference sheets, study packs, extended adaptive sessions.</p><p><strong>Pro:</strong> everything in Plus, full SAT/PSAT practice tests and AI animated lessons (credit limits apply).</p></div>
             
@@ -880,613 +815,11 @@ if (params.has("code") || params.has("error")) {
     </main>
   </div>
 
-  <script>
-    (function () {
-      const STORAGE_KEY = window.estudiosoStorageKey("noteToQuizPlanProgressV6");
-      let savedProgress = {};
-      try {
-        savedProgress = STORAGE_KEY ? JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") : {};
-      } catch (_) {}
-
-      let planLoaded = false;
-      let planQueue = Promise.resolve();
-      let planTimer;
-      function persistProgress() {
-        if (!STORAGE_KEY || STORAGE_KEY !== window.estudiosoStorageKey("noteToQuizPlanProgressV6") || !planLoaded) return;
-        const snapshot = JSON.parse(JSON.stringify(savedProgress));
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot)); } catch (_) {}
-        clearTimeout(planTimer);
-        planTimer = setTimeout(() => {
-          planQueue = planQueue.catch(() => {}).then(async () => {
-            if (STORAGE_KEY !== window.estudiosoStorageKey("noteToQuizPlanProgressV6")) return;
-            await window.estudiosoCloud.savePlan(snapshot);
-            if (planFileStatus) planFileStatus.textContent = "Study progress saved to cloud.";
-          }).catch(error => { if (planFileStatus) planFileStatus.textContent = "Study progress not synced: " + error.message; });
-        }, 350);
-      }
-
-      function escapeHtml(str) {
-        return String(str)
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
-      }
-
-      function isNoiseLine(line) {
-        const t = line.trim();
-        return (
-          /^(---|©|copyright|all rights reserved|page\s*\d+\s*$|practice set\s*\d+\s*$|(?:name|date|period)\s*:\s*[_\s]*$)/i.test(t) ||
-          /flamingo\s*math/i.test(t)
-        );
-      }
-
-      let pdfPageRecords = [];
-
-      // Sidebar & Tabs
-      const navButtons = document.querySelectorAll(".nav-btn");
-      const panels = document.querySelectorAll(".tab-panel");
-      const sidebar = document.querySelector(".sidebar");
-      const toggleSidebarBtn = document.getElementById("toggle-sidebar-btn");
-
-      const menu = document.getElementById("mobile-menu");
-      function setMenu(open) {
-        sidebar.classList.toggle("menu-open",open);
-        menu.setAttribute("aria-expanded",String(open));
-        menu.textContent=open?"Close":"Menu";
-      }
-      menu.onclick=()=>setMenu(!sidebar.classList.contains("menu-open"));
-      sidebar.addEventListener("keydown",event=>{
-        if(event.key==="Escape" && sidebar.classList.contains("menu-open")){setMenu(false);menu.focus();}
-      });
-      const credits = document.getElementById("credit-dialog");
-      document.getElementById("workspace-credit-link").onclick=()=>credits.showModal();
-      if(!window.estudiosoAccount())document.getElementById("welcome-signin").after(document.getElementById("account-status"));
-      const demoReplay=document.getElementById("demo-replay");
-      const demoMotion=window.matchMedia("(prefers-reduced-motion: reduce)");
-      const syncDemoReplay=()=>{demoReplay.hidden=demoMotion.matches;};
-      syncDemoReplay();
-      demoMotion.addEventListener?.("change",syncDemoReplay);
-      demoReplay.addEventListener("click",()=>{
-        if(demoMotion.matches)return;
-        const stage=document.querySelector(".landing-demo");
-        stage.classList.add("motion-reset");
-        void stage.offsetWidth;
-        stage.classList.remove("motion-reset");
-      });
-      const reveal=document.getElementById("sample-reveal");
-      reveal.onclick=()=>{
-        const answer=document.getElementById("sample-solution");
-        answer.hidden=!answer.hidden;
-        reveal.setAttribute("aria-expanded",String(!answer.hidden));
-        reveal.textContent=answer.hidden?"Reveal answer":"Hide answer";
-      };
-      function openTab(tabId) {
-        if (!window.estudiosoAccount() || !Array.from(panels).some(p=>p.id===tabId)) return;
-        if(tabId==="owner-dashboard-tab"&&!window.knoviOwnerDashboard?.eligible())return;
-        navButtons.forEach((btn) => {
-          const isMatch = btn.dataset.tab === tabId;
-          btn.classList.toggle("active", isMatch);
-          btn.setAttribute("aria-selected", String(isMatch));
-          btn.tabIndex=isMatch?0:-1;
-          if(isMatch) document.getElementById("workspace-current").textContent=btn.querySelector(".nav-label").textContent;
-        });
-        panels.forEach((panel) => {
-          panel.classList.toggle("active", panel.id === tabId);
-        });
-      }
-      navButtons.forEach(btn=>btn.addEventListener("click",()=>{
-        openTab(btn.dataset.tab);
-        if (menu.offsetWidth && sidebar.classList.contains("menu-open")) { setMenu(false); menu.focus({preventScroll:true}); }
-        window.scrollTo({top:0,behavior:"instant"});
-      }));
-      document.querySelectorAll("[data-open-tab]").forEach(btn=>btn.addEventListener("click",()=>{
-        const target=Array.from(navButtons).find(n=>n.dataset.tab===btn.dataset.openTab);
-        if(target){
-          target.click();
-          const panel=document.getElementById(target.dataset.tab);
-          panel.tabIndex=-1;panel.focus({preventScroll:true});
-        }
-      }));
-      window.addEventListener("load",()=>{try{if(!window.estudiosoAccount())return;const tool=sessionStorage.getItem("knovi.entryTool");sessionStorage.removeItem("knovi.entryTool");if(tool) Array.from(navButtons).find(n=>n.dataset.tab===tool)?.click();}catch{}},{once:true});
-      document.querySelector(".nav-list")?.addEventListener("keydown",event=>{
-        if(!event.target.closest(".nav-btn"))return;
-        const available=Array.from(document.querySelectorAll(".nav-btn")).filter(n=>!n.hidden);
-        const index=available.indexOf(event.target);
-        if(index<0)return;
-        let next=index;
-        if(["ArrowRight","ArrowDown"].includes(event.key))next=(index+1)%available.length;
-        else if(["ArrowLeft","ArrowUp"].includes(event.key))next=(index+available.length-1)%available.length;
-        else if(event.key==="Home")next=0;else if(event.key==="End")next=available.length-1;else return;
-        event.preventDefault();available[next].click();if(menu.offsetWidth)setMenu(true);available[next].focus();
-      });
-      document.getElementById("welcome-signin").onclick=()=>document.getElementById("account-login").click();
-      document.getElementById("landing-signin").onclick=()=>document.getElementById("welcome-signin").click();
-      document.getElementById("landing-bottom-signin").onclick=()=>document.getElementById("welcome-signin").click();
-      const themeSelect=document.getElementById("theme-select");
-      themeSelect.value=document.documentElement.dataset.theme||"system";
-      themeSelect.addEventListener("change",()=>{
-        const theme=themeSelect.value;if(!["light","dark","system"].includes(theme))return;
-        document.documentElement.dataset.theme=theme;
-        try{localStorage.setItem("estudioso.theme",theme);}catch(_){}
-      });
-      if (toggleSidebarBtn && sidebar) {
-        toggleSidebarBtn.addEventListener("click", () => {
-          const collapsed=sidebar.classList.toggle("collapsed");
-          toggleSidebarBtn.textContent=collapsed?"Expand":"Collapse sidebar";
-          toggleSidebarBtn.setAttribute("aria-expanded",String(!collapsed));
-          toggleSidebarBtn.setAttribute("aria-label",collapsed?"Expand sidebar":"Collapse sidebar");
-        });
-      }
-
-      const quizNotesInput = document.getElementById("notes-input");
-      const planFileList = document.getElementById("plan-file-list");
-      const planFileStatus = document.getElementById("plan-file-status");
-      const planNotesInput = document.getElementById("plan-notes-input");
-      const clearPlanFilesBtn = document.getElementById("clear-plan-files-btn");
-      const pullNotesBtn = document.getElementById("pull-notes-btn");
-      const buildPlanBtn = document.getElementById("build-plan-btn");
-
-      let attachedFiles = [];
-
-      function renderFileChips() {
-        if (!planFileList) return;
-        planFileList.innerHTML = "";
-        attachedFiles.forEach((f) => {
-          const chip = document.createElement("span");
-          chip.className = "file-chip";
-          chip.textContent = f.name;
-          planFileList.appendChild(chip);
-        });
-      }
-
-      planNotesInput.addEventListener("knovi-files", ({detail}) => {
-        attachedFiles.push(...detail.files.map(f => ({name:f.name,size:f.size})));
-        pdfPageRecords.push(...detail.records);
-        renderFileChips();
-      });
-
-      if (clearPlanFilesBtn) {
-        clearPlanFilesBtn.addEventListener("click", () => {
-          planNotesInput.dispatchEvent(new Event("knovi-clear"));
-          attachedFiles = [];
-          pdfPageRecords = [];
-          renderFileChips();
-          if (planFileStatus) planFileStatus.textContent = "";
-        });
-      }
-
-      function getEffectiveNotesText() {
-        const directPlan = planNotesInput ? planNotesInput.value.trim() : "";
-        if (directPlan) return directPlan;
-
-        const directQuiz = quizNotesInput ? quizNotesInput.value.trim() : "";
-        if (directQuiz) {
-          if (planNotesInput) planNotesInput.value = directQuiz;
-          return directQuiz;
-        }
-
-        const fromPdfs = pdfPageRecords
-          .filter((r) => r.text)
-          .map((r) => `--- ${r.fileName} (Page ${r.pageNum}) ---\n${r.text}`)
-          .join("\n\n");
-
-        if (fromPdfs) {
-          if (planNotesInput) planNotesInput.value = fromPdfs;
-          return fromPdfs;
-        }
-
-        return "";
-      }
-
-      if (pullNotesBtn && planNotesInput) {
-        pullNotesBtn.addEventListener("click", () => {
-          const qNotes = quizNotesInput ? quizNotesInput.value.trim() : "";
-          const qTopic = document.getElementById("topic-input")?.value.trim() || "";
-          if (qNotes) {
-            const sep = planNotesInput.value.trim() ? "\n\n" : "";
-            planNotesInput.value = planNotesInput.value.trim() + sep + qNotes;
-          } else if (qTopic && !planNotesInput.value.trim()) {
-            planNotesInput.value = qTopic;
-          }
-        });
-      }
-
-      function getCleanTopicName(text, dayIndex) {
-        const customTopic = document.getElementById("topic-input")?.value.trim();
-        if (customTopic) return customTopic;
-
-        const subjectMatches = text.match(
-          /\b(periodic phenomena|periodic functions|trigonometric|amplitude|period|cycles|waves|derivatives|integrals|limits|probability|statistics|ecosystems|genetics|cells|kinematics)\b/gi
-        );
-        const topics = [];
-        if (subjectMatches) {
-          for (const m of subjectMatches) {
-            const titleCased = m.replace(/\b\w/g, (c) => c.toUpperCase());
-            if (!topics.includes(titleCased)) topics.push(titleCased);
-          }
-        }
-        if (topics.length) {
-          return topics[(dayIndex - 1) % topics.length];
-        }
-        return `Study Topic ${dayIndex}`;
-      }
-
-      function extractCleanSentences(text) {
-        // Retain bullet notes, formulas, and lowercase fragments rather than requiring textbook prose.
-        const parts = text.split(/\n+/).flatMap(line => line.trim().split(/(?<=[.?!])\s+/))
-          .map(line => line.replace(/^\s*[-•*]\s+/,"").trim())
-          .filter(line => line.length >= 3 && !isNoiseLine(line));
-        const unique=[], seen=new Set();
-        for (const part of parts) {
-          const key=part.toLowerCase().replace(/\s+/g," ");
-          if(!seen.has(key)){seen.add(key);unique.push(part);}
-        }
-        return unique;
-      }
-
-      function findRelevantPageImages(topicName, dayIndex) {
-        const withImg = pdfPageRecords.filter((r) => r.imageUrl);
-        if (!withImg.length) return [];
-
-        const words = topicName
-          .toLowerCase()
-          .replace(/[^a-z0-9\s]/g, " ")
-          .split(/\s+/)
-          .filter((w) => w.length >= 4);
-
-        const scored = withImg.map((rec, idx) => {
-          const hay = (rec.text || "").toLowerCase();
-          let hits = 0;
-          for (const w of words) {
-            if (hay.includes(w)) hits++;
-          }
-          return { rec, hits, idx };
-        });
-
-        scored.sort((a, b) => b.hits - a.hits);
-        const primary = scored[0]?.hits > 0 ? scored[0].rec : null;
-        return primary ? [primary] : [];
-      }
-
-      function buildStructuredReviewSheet(fullText, dayIndex, totalDays) {
-        const sentences = extractCleanSentences(fullText);
-        const cleanText = fullText.replace(/^---\s*.*?\s*---$/gm, "\n").replace(/\s+/g, " ");
-        const stopWords = new Set(("about after again also another because before being between both could does each from have into its more most other over same some than that their them then there these they this through under very what when where which while with would your will upon").split(" "));
-        const wordCounts = new Map();
-        cleanText.toLowerCase().match(/[a-z][a-z-]{3,}/g)?.forEach((word) => {
-          if (!stopWords.has(word)) wordCounts.set(word, (wordCounts.get(word) || 0) + 1);
-        });
-        const keywords = [...wordCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([word]) => word);
-        const headings = [...new Set(fullText.split(/\n/)
-          .map((rawLine) => {
-            const raw = rawLine.trim();
-            return { text: raw.replace(/^#+\s*/, "").replace(/:$/, ""), marked: /^#+\s/.test(raw), colon: /:$/.test(raw) };
-          })
-          .filter((item) => item.text.length >= 3 && item.text.length <= 68 &&
-            (item.marked || item.colon || (item.text === item.text.toUpperCase() && /[A-Z]/.test(item.text))) &&
-            !isNoiseLine(item.text))
-          .map((item) => item.text))];
-        const customTopic = document.getElementById("topic-input")?.value.trim();
-        const dayCount = Math.max(1, totalDays - 1);
-        const chunkSize = Math.max(1, Math.ceil(sentences.length / dayCount));
-        let selected = [];
-        if (dayIndex < totalDays) {
-          const start = (dayIndex - 1) * chunkSize;
-          selected = sentences.slice(start, start + chunkSize);
-        } else {
-          const sampleCount = Math.min(totalDays === 1 ? sentences.length : 12, sentences.length);
-          for (let i = 0; i < sampleCount; i++) {
-            const index = sampleCount === 1 ? 0 : Math.round(i * (sentences.length - 1) / (sampleCount - 1));
-            selected.push(sentences[index]);
-          }
-        }
-        if (!selected.length && sentences.length && dayIndex < totalDays) {
-          selected = [sentences[(dayIndex - 1) % sentences.length]];
-        }
-        const uniqueSelected = [...new Set(selected)];
-        const localCounts = new Map();
-        (uniqueSelected.join(" ").toLowerCase().match(/[a-z][a-z-]{3,}/g) || []).forEach((word) => {
-          if (!stopWords.has(word)) localCounts.set(word, (localCounts.get(word) || 0) + 1);
-        });
-        const localKeywords = [...localCounts.entries()].sort((a, b) => b[1] - a[1]).map(([word]) => word);
-        const inferredTopic = localKeywords.slice(0, 2).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" & ") ||
-          keywords.slice(0, 2).map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" & ") || "Core Concepts";
-        const topic = dayIndex === totalDays ? "Cumulative Review" : headings[dayIndex - 1] || (customTopic ? customTopic + " · " + inferredTopic : inferredTopic);
-        const concepts = uniqueSelected;
-        const takeaways = uniqueSelected.slice(0, 4).map(point => "Recall without notes: " + point);
-        if (!concepts.length) concepts.push("Your notes do not contain enough complete text to extract review points. Add headings, definitions, or examples.");
-        if (!takeaways.length) {
-          takeaways.push("Use active recall: explain the main ideas without looking, then check your notes for gaps.");
-          takeaways.push("Revisit any terms, examples, or steps that were difficult to explain.");
-        }
-        const secondary = dayIndex === totalDays ? "Mixed Practice" : headings[dayIndex] || (keywords[2] ? keywords[2].charAt(0).toUpperCase() + keywords[2].slice(1) : "Recall & Practice");
-        const checkpointNotes = (dayIndex === totalDays ? fullText : uniqueSelected.join("\n")).trim();
-        return { topic, secondary, concepts, takeaways, checkpointNotes, images: findRelevantPageImages(topic, dayIndex) };
-      }
-
-      function renderCompiledHtml(sheet, dayTitle) {
-        const renderBullets = (arr) =>
-          `<ul class="compiled-notes-list">${arr.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`;
-
-        const imagesBlock =
-          sheet.images && sheet.images.length
-            ? `<div class="pdf-previews" style="margin-top:10px;">${sheet.images
-                .map(
-                  (img) =>
-                    `<img class="compiled-page-img" src="${img.imageUrl}" alt="Page ${img.pageNum} of ${escapeHtml(img.fileName)}" />`
-                )
-                .join("")}</div>`
-            : "";
-
-        return `
-          <p class="compiled-notes-title">Compiled Study Sheet — ${escapeHtml(dayTitle)}</p>
-          <p class="compiled-notes-title" style="margin-top:10px;font-size:0.82rem;">Key Ideas from Notes</p>
-          ${renderBullets(sheet.concepts)}
-          <p class="compiled-notes-title" style="margin-top:10px;font-size:0.82rem;">What to Focus On</p>
-          ${renderBullets(sheet.takeaways)}
-          ${imagesBlock}
-        `;
-      }
-
-      function updateProgressBar(daysLeft) {
-        let doneCount = 0;
-        for (let d = 1; d <= daysLeft; d++) {
-          if (savedProgress[d] && savedProgress[d].done) doneCount++;
-        }
-        const fill = document.getElementById("plan-progress-fill");
-        if (fill && daysLeft > 0) {
-          fill.style.width = `${Math.round((doneCount / daysLeft) * 100)}%`;
-        }
-      }
-
-      const focusToggle = document.getElementById("plan-focus");
-      const focusStatus = document.getElementById("plan-focus-status");
-      focusToggle.onchange = () => {
-        focusStatus.hidden = false;
-        focusStatus.textContent = focusToggle.checked
-          ? "Build your plan to match notes with recent results. Rebuild after new quizzes to update unfinished days. No extra time or credits."
-          : "Rebuild to use the standard recall activities.";
-      };
-      if (buildPlanBtn) {
-        buildPlanBtn.addEventListener("click", async () => {
-          const examDateVal = document.getElementById("exam-date")?.value;
-          const minutes = Number(document.getElementById("daily-minutes")?.value || 30);
-          const qCount = Number(document.getElementById("checkpoint-count")?.value || 5);
-          const notesText = getEffectiveNotesText();
-
-          if (notesText.length < 40) {
-            if (planFileStatus) planFileStatus.textContent = "Add a few paragraphs of notes or several clear topic points before building a study plan.";
-            return;
-          }
-
-          if (!planLoaded) {
-            buildPlanBtn.disabled = true;
-            try {
-              const cloud = await window.estudiosoCloud.getPlan();
-              if (STORAGE_KEY !== window.estudiosoStorageKey("noteToQuizPlanProgressV6")) return;
-              if (cloud && typeof cloud === "object" && !Array.isArray(cloud)) savedProgress = cloud;
-              planLoaded = true;
-            } catch (error) {
-              if (planFileStatus) planFileStatus.textContent = "Could not load cloud progress: " + error.message;
-              return;
-            } finally { buildPlanBtn.disabled = false; }
-          }
-          const todayDate = new Date();
-          const todayISO = todayDate.getFullYear() + "-" + String(todayDate.getMonth()+1).padStart(2,"0") + "-" + String(todayDate.getDate()).padStart(2,"0");
-          if (examDateVal && examDateVal < todayISO) {
-            if (planFileStatus) planFileStatus.textContent = "Choose today or a future exam date.";
-            return;
-          }
-          const bytes = new TextEncoder().encode(notesText);
-          const digest = await crypto.subtle.digest("SHA-256",bytes);
-          if (STORAGE_KEY !== window.estudiosoStorageKey("noteToQuizPlanProgressV6")) return;
-          const planKey = (examDateVal || "unscheduled") + ":" + Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
-          if (savedProgress._planKey !== planKey) {
-            savedProgress = { _planKey: planKey };
-            persistProgress();
-          }
-
-                    let daysLeft = 5;
-          if (examDateVal) {
-            const diff = Math.round((Date.parse(examDateVal+"T00:00:00Z") - Date.parse(todayISO+"T00:00:00Z")) / 86400000);
-            daysLeft = Math.max(1, Math.min(21, diff));
-            if (diff > 21 && planFileStatus) planFileStatus.textContent = "This plan covers the first 21 days; rebuild closer to your exam for the remaining days.";
-          }
-
-          const headerBar = document.getElementById("plan-header-bar");
-          const summaryEl = document.getElementById("plan-summary");
-          const dayButtonsBar = document.getElementById("day-buttons-bar");
-          const timelineEl = document.getElementById("study-plan-timeline");
-
-          if (headerBar) headerBar.classList.remove("hidden");
-          if (summaryEl) {
-            const fileInfo = attachedFiles.length ? ` · ${attachedFiles.length} file(s)` : "";
-            summaryEl.textContent = `${daysLeft} Days · ${minutes} min/day · ${qCount}-Q Checkpoints${fileInfo}`;
-          }
-          if (!dayButtonsBar || !timelineEl) return;
-
-          dayButtonsBar.innerHTML = "";
-          timelineEl.innerHTML = "";
-
-          const readMin = Math.max(5, Math.round(minutes * 0.4));
-          const recallMin = Math.max(5, Math.round(minutes * 0.3));
-          const quizMin = Math.max(5, minutes - readMin - recallMin);
-
-          focusStatus.hidden = !focusToggle.checked;
-          const recallDays = focusToggle.checked && window.estudiosoRecallSchedule
-            ? window.estudiosoRecallSchedule(notesText, daysLeft, savedProgress) : [];
-          let activeDay = 1;
-
-          function selectDay(dayNum) {
-            activeDay = dayNum;
-            dayButtonsBar.querySelectorAll(".day-tab-btn").forEach((b) => {
-              b.classList.toggle("active", Number(b.dataset.day) === dayNum);
-            });
-            timelineEl.querySelectorAll(".day-panel").forEach((p) => {
-              p.classList.toggle("hidden", Number(p.dataset.day) !== dayNum);
-            });
-          }
-
-          for (let d = 1; d <= daysLeft; d++) {
-            const dayState = savedProgress[d] || {
-              done: false,
-              compiledOpen: false,
-              takeawaysOpen: true,
-              takeaways: ["", "", ""]
-            };
-            savedProgress[d] = dayState;
-
-            const focus = recallDays[d - 1];
-            const sheet = buildStructuredReviewSheet(notesText, d, daysLeft);
-            const isLast = d === daysLeft;
-            const dayTitle = isLast
-              ? `Mixed Exam Review — Day ${d}`
-              : `${sheet.topic} — Day ${d}`;
-
-            const dayBtn = document.createElement("button");
-            dayBtn.type = "button";
-            dayBtn.className = `day-tab-btn${d === 1 ? " active" : ""}${dayState.done ? " done-pill" : ""}`;
-            dayBtn.dataset.day = String(d);
-            dayBtn.textContent = `Day ${d}${isLast ? " (Review)" : ""}`;
-            dayBtn.addEventListener("click", () => selectDay(d));
-            dayButtonsBar.appendChild(dayBtn);
-
-            const panel = document.createElement("div");
-            panel.className = `day-panel${d === 1 ? "" : " hidden"}${dayState.done ? " done" : ""}`;
-            panel.dataset.day = String(d);
-
-            panel.innerHTML = `
-              <div class="plan-card-top">
-                <span class="day-pill">Day ${d}${isLast ? " · Final Prep" : ""}</span>
-                <span class="time-pill">${minutes} min total</span>
-              </div>
-              <h4 class="plan-card-title">${escapeHtml(dayTitle)}</h4>
-              <div class="topic-tags">
-                <span class="topic-tag">${escapeHtml(sheet.topic)}</span>
-                <span class="topic-tag">${escapeHtml(sheet.secondary)}</span>
-              </div>
-              <div class="session-blocks">
-                <div class="session-block">
-                  <strong>1. Review (${readMin}m)</strong>
-                  <span>Compile &amp; read notes</span>
-                </div>
-                <div class="session-block">
-                  <strong>2. Recall (${recallMin}m)</strong>
-                  <span style="overflow-wrap:anywhere">${focus ? escapeHtml(focus.topic) : "Write 3 takeaways"}</span>
-                </div>
-                <div class="session-block">
-                  <strong>3. Quiz (${quizMin}m)</strong>
-                  <span>${qCount} practice Qs</span>
-                </div>
-              </div>
-
-              ${focus ? '<p class="ap-day" style="overflow-wrap:anywhere"><strong>Recall practice · ' + recallMin + ' min</strong><br>' + escapeHtml(focus.prompt) + '</p>' : ""}
-              <div class="day-toolbar">
-                <button type="button" class="small-btn compile-notes-btn">Compile Review Notes</button>
-                <button type="button" class="secondary-btn small-btn takeaways-btn">3 Takeaways Spot</button>
-                <button type="button" class="secondary-btn small-btn quiz-now-btn">Prepare ${qCount}-Q Quiz</button>
-                <button type="button" class="secondary-btn small-btn done-btn">${dayState.done ? "Completed" : "Mark Day Done"}</button>
-              </div>
-
-              <div class="compiled-notes-box${dayState.compiledOpen ? "" : " hidden"}">
-                ${renderCompiledHtml(sheet, dayTitle)}
-                <div class="plan-card-footer" style="margin-top:12px;">
-                  <button type="button" class="secondary-btn small-btn copy-compiled-btn">Copy Study Sheet</button>
-                </div>
-              </div>
-
-              <div class="takeaways-box${dayState.takeawaysOpen ? "" : " hidden"}">
-                <p class="compiled-notes-title">3 Takeaways from Memory (No Peeking)</p>
-                <label for="t1-d${d}">Takeaway 1</label>
-                <input id="t1-d${d}" type="text" placeholder="Main concept or rule I remember..." value="${escapeHtml(dayState.takeaways[0] || "")}" />
-                <label for="t2-d${d}">Takeaway 2</label>
-                <input id="t2-d${d}" type="text" placeholder="Formula, example, or connection..." value="${escapeHtml(dayState.takeaways[1] || "")}" />
-                <label for="t3-d${d}">Takeaway 3</label>
-                <input id="t3-d${d}" type="text" placeholder="Something I still need to double-check..." value="${escapeHtml(dayState.takeaways[2] || "")}" />
-              </div>
-            `;
-
-            const compiledBox = panel.querySelector(".compiled-notes-box");
-            const bindCopyBtn = () => {
-              compiledBox.querySelector(".copy-compiled-btn")?.addEventListener("click", (ev) => {
-                const textToCopy = compiledBox.innerText.replace(/\n*Copy Study Sheet\s*$/i, "");
-                navigator.clipboard?.writeText(textToCopy).then(() => {
-                  ev.currentTarget.textContent = "Copied";
-                  setTimeout(() => {
-                    if (ev.currentTarget) ev.currentTarget.textContent = "Copy Study Sheet";
-                  }, 1500);
-                });
-              });
-            };
-            bindCopyBtn();
-
-            panel.querySelector(".compile-notes-btn").addEventListener("click", () => {
-              const latestNotes = getEffectiveNotesText();
-              const freshSheet = buildStructuredReviewSheet(latestNotes, d, daysLeft);
-              compiledBox.innerHTML = `
-                ${renderCompiledHtml(freshSheet, dayTitle)}
-                <div class="plan-card-footer" style="margin-top:12px;">
-                  <button type="button" class="secondary-btn small-btn copy-compiled-btn">Copy Study Sheet</button>
-                </div>
-              `;
-              bindCopyBtn();
-              compiledBox.classList.remove("hidden");
-              dayState.compiledOpen = true;
-              persistProgress();
-            });
-
-            const takeawaysBox = panel.querySelector(".takeaways-box");
-            panel.querySelector(".takeaways-btn").addEventListener("click", () => {
-              takeawaysBox.classList.toggle("hidden");
-              dayState.takeawaysOpen = !takeawaysBox.classList.contains("hidden");
-              if (dayState.takeawaysOpen) {
-                panel.querySelector(`#t1-d${d}`)?.focus();
-              }
-              persistProgress();
-            });
-
-            [0, 1, 2].forEach((idx) => {
-              const inputEl = panel.querySelector(`#t${idx + 1}-d${d}`);
-              if (inputEl) {
-                inputEl.addEventListener("input", () => {
-                  dayState.takeaways[idx] = inputEl.value;
-                  persistProgress();
-                });
-              }
-            });
-
-            panel.querySelector(".quiz-now-btn").addEventListener("click", () => {
-              if (typeof window.estudiosoPrepareCheckpoint !== "function") {
-                if(planFileStatus)planFileStatus.textContent="Quiz workspace unavailable. Refresh and try again.";
-                return;
-              }
-              window.estudiosoPrepareCheckpoint({title:dayTitle,notes:sheet.checkpointNotes,count:qCount});
-            });
-
-            panel.querySelector(".done-btn").addEventListener("click", (e) => {
-              dayState.done = !dayState.done;
-              panel.classList.toggle("done", dayState.done);
-              dayBtn.classList.toggle("done-pill", dayState.done);
-              e.currentTarget.textContent = dayState.done ? "Completed" : "Mark Day Done";
-              persistProgress();
-              updateProgressBar(daysLeft);
-            });
-
-            timelineEl.appendChild(panel);
-          }
-
-          selectDay(activeDay);
-          updateProgressBar(daysLeft);
-          persistProgress();
-        });
-      }
-    })();
-  </script>
+  <script src="/workspace-init.js?v=1"></script>
   <script src="billing-ui.js?v=public1" defer></script>
   <script src="generation-quality.js?v=1" defer></script>
   <script src="owner-dashboard/owner-dashboard.js?v=2" defer></script>
-  <script src="app.js?v=studio2" defer></script>
+  <script src="app.js?v=guard1" defer></script>
   <script src="/feature-field.js?v=1" defer></script>
   <script src="/studio.js?v=8" defer></script>
   <script src="practice-bank.js?v=1" defer></script>
