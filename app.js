@@ -298,12 +298,18 @@
     })().finally(()=>{referralClaimFlight=null;});
     return referralClaimFlight;
   }
+  let generating=false;
   const signedQuizRequest = async payload => {
+    if(!payload.requestId)return signedAwsRequest(payload);
+    if(generating)throw Error("A study request is still running. Please wait for it to finish.");
+    generating=true;
+    try {
     if(payload.action==="quiz" && pendingReferral()){
       const status=await submitPendingReferral();
       if(status==="retry")throw Error("Your referral could not be verified yet. Refresh referrals or try again later.");
     }
-    return signedAwsRequest(payload);
+    return await signedAwsRequest(payload);
+    } finally { generating=false; }
   };
   let referralStatusFlight;
   async function refreshReferral(){
@@ -335,6 +341,16 @@
   if(ownsStorage()&&pendingReferral())void submitPendingReferral().then(status=>{if(status)$("workspace-referral-link")?.classList.add("referral-invited");});
   const productionPanel=$("production-billing");
   if(productionPanel && productionUI){
+    const loading=$("plan-loading");
+    let planTimeout;
+    $("workspace-credit-link").addEventListener("click",()=>{
+      if(!loading)return;
+      loading.hidden=false;
+      loading.textContent=productionActive()?"Checking your subscription…":"Subscription management is available at studyknovi.app.";
+      clearTimeout(planTimeout);
+      planTimeout=setTimeout(()=>{if(productionPanel.hidden && productionActive())loading.textContent="Couldn’t verify your plan. Close and reopen Credits to retry.";},18000);
+    });
+    new MutationObserver(()=>{if(loading&&!productionPanel.hidden){loading.hidden=true;clearTimeout(planTimeout);}}).observe(productionPanel,{attributes:true,attributeFilter:["hidden"]});
     const controller=productionUI.bind({
       panel:productionPanel,status:$("production-billing-status"),plus:$("production-plus"),
       pro:$("production-pro"),portal:$("production-portal"),refresh:$("production-refresh"),
@@ -375,7 +391,11 @@
     const items = []; let cursor;
     do {
       const page = await db("Query", id => ({KeyConditionExpression:"userId = :u AND begins_with(itemId, :q)",ExpressionAttributeValues:{":u":{S:id},":q":{S:"quiz#"}},ConsistentRead:true,...(cursor?{ExclusiveStartKey:cursor}:{})}));
-      for (const entry of page.Items || []) { try { const q = JSON.parse(entry.data.S); if (Array.isArray(q.questions) && typeof q.id === "string" && entry.itemId.S === "quiz#"+q.id) items.push(q); } catch (_) {} }
+      for (const entry of page.Items || []) { try { const q = JSON.parse(entry.data.S); if (Array.isArray(q.questions) && typeof q.id === "string" && entry.itemId.S === "quiz#"+q.id) {
+        if(!q.questions.length || q.questions.length>100)continue;
+        const questions=q.questions.map(cleanQuestion).filter(v=>v && v.options.length>=2 && v.options.length<=12);
+        if(questions.length)items.push({id:q.id,questions,title:typeof q.title==="string"?q.title.slice(0,240):"",difficulty:typeof q.difficulty==="string"?q.difficulty.slice(0,32):"",createdAt:typeof q.createdAt==="string"?q.createdAt:""});
+      } } catch (_) {} }
       cursor = page.LastEvaluatedKey;
     } while (cursor && Object.keys(cursor).length);
     cloudQuizzes = items.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
