@@ -5,6 +5,7 @@
         savedProgress = STORAGE_KEY ? JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") : {};
       } catch (_) {}
 
+      if (!savedProgress || typeof savedProgress !== "object" || Array.isArray(savedProgress)) savedProgress = {};
       let planLoaded = false;
       let planQueue = Promise.resolve();
       let planTimer;
