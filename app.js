@@ -49,7 +49,7 @@
     if (!node) return;
     const cost = creditStatus?.quizCosts?.[Number(els.count?.value)];
     node.textContent = Number.isInteger(cost)
-      ? cost + " credits for the requested quiz size" + (creditStatus.remaining < cost ? " · Not enough credits" : "")
+      ? cost + " credits for the requested quiz size" + (creditStatus.remaining < cost ? " · Only matching cached quizzes can be used with this balance" : "")
       : "Credit cost unavailable — refresh balance before generating.";
   }
   els.count?.addEventListener("change", updateCreditPreview);
@@ -1705,19 +1705,19 @@
     finally{apBusy=false;$("ap-generate").disabled=false;renderAdvancedPlan();if(ownsStorage())void refreshCredits();}
   };
 
-  async function requestQuestions(notes, count, type, difficulty) {
+  async function requestQuestions(notes, count, type, difficulty, fresh=false) {
     if (!creditStatus || Date.parse(creditStatus.resetAt) <= Date.now()) await refreshCredits();
     if (!creditStatus) throw new Error("Credit balance is unavailable. Refresh and try again.");
     if (!validPrice(creditStatus.quizCosts[count])) throw new Error("Quiz price unavailable. Refresh your balance.");
-    if (creditStatus.remaining < creditStatus.quizCosts[count]) throw new Error("Not enough AI credits for this quiz.");
-    const response = await signedQuizRequest({action: "quiz", notes, count, type, difficulty, requestId: crypto.randomUUID()});
+    // The server checks for a free cache hit or repair before enforcing the price.
+    const response = await signedQuizRequest({action: "quiz", notes, count, type, difficulty, fresh, requestId: crypto.randomUUID()});
     let parsed;
     try { parsed = await response.json(); } catch (_) { throw new Error("Invalid quiz service response."); }
     if (!response.ok) throw new Error(typeof parsed?.error === "string" ? parsed.error : "Quiz service error (" + response.status + ").");
     const questions = Array.isArray(parsed) ? parsed : parsed.questions;
     const valid = window.knoviGenerationQuality.questions(questions,count,type).map(cleanQuestion).filter(Boolean);
-    if (!valid.length) throw new Error("No valid, explained questions were returned. Refresh your credit balance before retrying.");
-    return valid.slice(0, count);
+    if (valid.length !== count) throw new Error("The quiz failed its final checks. Check your credit balance before retrying.");
+    return {questions:valid, free:parsed.charged === 0};
   }
 
   async function saveQuiz(title, questions, difficulty, id) {
@@ -1898,15 +1898,13 @@
     const difficulty = els.difficulty.value;
     const title = els.topic.value.trim() || "Study session";
     els.generate.disabled = true;
-    setStatus("Building questions from your notes…", "info");
+    setStatus("Building and checking all " + count + " questions…", "info");
     try {
-      const questions = await requestQuestions(notes, count, type, difficulty);
+      const fresh = $("quiz-fresh");
+      const {questions,free} = await requestQuestions(notes, count, type, difficulty, !!fresh?.checked);
+      if (fresh) fresh.checked = false;
       if (!ownsStorage()) throw new Error("Your session changed. Sign in again.");
-      if (questions.length < count) {
-        setStatus("Created " + questions.length + " validated questions. The response did not contain " + count + " distinct, usable questions. Review this result before generating again.", "warning");
-      } else {
-        setStatus("Your practice quiz is ready.", "success");
-      }
+      setStatus("All " + count + " questions are ready." + (free ? " No credits used." : ""), "success");
       const quizId=crypto.randomUUID();
       try { await saveQuiz(title, questions, difficulty, quizId); }
       catch (error) { setStatus("Quiz generated but not saved to cloud: "+error.message,"warning"); }
