@@ -10,19 +10,7 @@
   <link rel="canonical" href="https://studyknovi.app/">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgYXJpYS1oaWRkZW49InRydWUiPjxyZWN0IHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgcng9IjE0IiBmaWxsPSIjMDg3ODZhIi8+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTExIDEwaDd2MTNsMTEtMTJoOUwyNiAyNGwxMiAxNGgtOUwxOCAyNXYxM2gtN3oiLz48cGF0aCBmaWxsPSIjY2NmNjZlIiBkPSJtMzYgMTkgMiA1IDUgMi01IDItMiA1LTItNS01LTIgNS0yeiIvPjwvc3ZnPg==">
   <style>
-    dialog.scan-review { width:min(1120px,95vw); max-height:94dvh; padding:20px; border:1px solid var(--border); border-radius:18px; background:var(--surface,#fff); color:var(--text,#222); overflow:auto; }
-    .scan-review::backdrop { background:rgba(10,12,32,.7) }
-    .scan-review h2,.scan-review p { margin:0 0 10px; overflow-wrap:anywhere }
-    .scan-review p { font-size:.92rem }
-    .scan-layout { display:grid; grid-template-columns:1.2fr 1fr; gap:14px; }
-    .scan-review .scan-page,.scan-review textarea { min-width:0; height:57dvh; min-height:0; margin:0; overflow:auto; border-radius:10px; }
-    .scan-page canvas { width:100%; display:block; }
-    .scan-page canvas.zoomed { width:210%; max-width:none; }
-    .scan-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:14px; }
-    .scan-actions button { width:auto; margin:0; padding:9px 13px; border-radius:9px; cursor:pointer; }
-    .scan-actions [data-use] { background:#4338ca; color:#fff; border:0; }
-    .scan-actions [data-use]:disabled { opacity:.5; cursor:default; }
-    @media(max-width:700px){ .scan-layout { grid-template-columns:100%; } .scan-review .scan-page,.scan-review textarea {height:27dvh} }
+    .note-import button[hidden] { display:none !important; }
     .drop-zone.note-import { margin: 10px 0; padding: 12px 16px; overflow-wrap:anywhere; }
     .note-import input[type=file] { max-width:100%; min-width:0; padding:4px 0; font:inherit; font-size:.84rem; }
     .note-import input::file-selector-button { cursor:pointer; padding:7px 12px; border-radius:8px; color:white; background:#4338ca; border:0; margin-right:10px; }
@@ -36,7 +24,7 @@
   <script src="/theme-init.js?v=1"></script>
   <script src="/invite-init.js?v=1"></script>
   <script src="winter-theme.js?v=20261221"></script>
-  <script src="notes.js?v=4" defer></script>
+  <script src="notes.js?v=5" defer></script>
 <script src="/session-init.js?v=1"></script>
 <style>.estudioso-signed-out .main-content { display: none !important; }</style>
 <style>
@@ -445,8 +433,8 @@
           </div>
 
           <div id="drop-zone" class="drop-zone">
-            <label for="notes-file">Choose Notes File (.pdf, .txt, .md, .csv)</label>
-            <input id="notes-file" type="file" accept=".pdf,.txt,.md,.csv,application/pdf" />
+            <label for="notes-file">Choose notes files or images</label>
+            <input id="notes-file" type="file" accept=".pdf,.txt,.md,.csv,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" />
             <p id="file-badge" class="file-badge hidden"></p>
             <div id="pdf-previews" class="pdf-previews"></div>
           </div>
@@ -522,8 +510,8 @@
           </div>
 
           <div id="plan-drop-zone" class="drop-zone">
-            <label for="plan-files">Add Multiple PDFs or Note Files (.pdf, .txt, .md, .csv)</label>
-            <input id="plan-files" type="file" accept=".pdf,.txt,.md,.csv,application/pdf" multiple />
+            <label for="plan-files">Add PDFs, images or notes</label>
+            <input id="plan-files" type="file" accept=".pdf,.txt,.md,.csv,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" multiple />
             <div id="plan-file-list" class="file-list"></div>
             <p id="plan-file-status" class="plan-summary" style="margin: 8px 0 0;"></p>
           </div>
