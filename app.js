@@ -1037,15 +1037,98 @@
   // Tutor history is intentionally held in memory only; no automatic cloud storage.
   let tutorHistory=[],tutorBusy=false;
   const tutorStatus=message=>{$("tutor-status").textContent=message;};
+  function formatTutorReply(body, text) {
+    // Keep all prose as text nodes. Only the local MathML renderer handles TeX.
+    const add = (parent, tag, value) => {
+      const node = document.createElement(tag);
+      if (value !== undefined) node.textContent = value;
+      parent.append(node);
+      return node;
+    };
+    function inline(parent, source, bold = true) {
+      const tokens = /\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$\$[\s\S]*?\$\$|(?<![\\$])\$(?![\s$])[^$\n]+?(?<!\s)\$(?![\d$])|\*\*.+?\*\*|\x60[^\x60]+\x60/g;
+      let pos = 0;
+      for (const match of source.matchAll(tokens)) {
+        parent.append(source.slice(pos, match.index));
+        const raw = match[0];
+        pos = match.index + raw.length;
+        if (raw.startsWith("**")) {
+          if (bold) inline(add(parent,"b"), raw.slice(2,-2), false);
+          else parent.append(raw);
+        } else if (raw.startsWith("\x60")) {
+          add(parent, "code", raw.slice(1,-1));
+        } else {
+          const display = raw.startsWith("\\[") || raw.startsWith("$$");
+          const n = raw[0] === "$" && !display ? 1 : 2;
+          let tex = raw.slice(n,-n).trim();
+          if (display && /^[.,;:!?]/.test(source.slice(pos))) tex += source[pos++];
+          const node = add(parent,"span");
+          node.className = display ? "tutor-equation" : "tutor-inline";
+          try {
+            window.temml.render(tex, node, {
+              displayMode: display, trust: false, throwOnError: true,
+              maxExpand: 300, maxSize: [8, 80]
+            });
+          } catch {
+            node.textContent = tex;
+          }
+        }
+      }
+      parent.append(source.slice(pos));
+    }
+    let list, item, pre;
+    const lines = text.replace(/\r\n?/g,"\n").split("\n");
+    for (let i=0; i<lines.length; i++) {
+      let line = lines[i].trim();
+      if (line.startsWith("\x60\x60\x60")) {
+        pre = pre ? null : add(body,"pre");
+        list = item = null;
+        continue;
+      }
+      if (pre) { pre.append(lines[i]+"\n"); continue; }
+      if (!line) { list = item = null; continue; }
+      const start = line.match(/\\\[|\$\$/);
+      if (start) {
+        const close = start[0] === "$$" ? "$$" : "\\]";
+        let j=i;
+        if (!line.slice(start.index+2).includes(close)) {
+          while (++j<lines.length && !lines[j].includes(close)) {}
+          if (j<lines.length) {
+            line=lines.slice(i,j+1).join("\n").trim();
+            i=j;
+          }
+        }
+      }
+      const marker = line.match(/^(?:(\d{1,5})[.)]|[-*•+])\s+(.+)$/s);
+      if (marker) {
+        const tag = marker[1] ? "ol" : "ul";
+        if (list?.localName !== tag) list = add(body,tag);
+        item = add(list,"li");
+        if (marker[1]) item.value = Number(marker[1]);
+        inline(item,marker[2]);
+      } else if (/^#{1,6}\s/.test(line)) {
+        list = item = null;
+        inline(add(body,"b"),line.replace(/^#+\s+/,""));
+      } else {
+        inline(add(item || body,"div"),line);
+      }
+    }
+  }
+
   function renderTutor(){
     const root=$("tutor-chat");root.replaceChildren();
     if(!ownsStorage()||!tutorHistory.length){
       const p=document.createElement("p");p.className="credit-muted";p.textContent="Ask a question about a school subject to get started.";root.append(p);return;
     }
     for(const turn of tutorHistory){
-      const box=document.createElement("div"),label=document.createElement("strong"),p=document.createElement("p");
+      const box=document.createElement("div"),label=document.createElement("strong"),p=document.createElement(turn.role==="student"?"p":"div");
       box.className="tutor-turn "+(turn.role==="student"?"student":"assistant");
-      label.textContent=turn.role==="student"?"You":"AI Tutor";p.textContent=turn.text;
+      label.textContent=turn.role==="student"?"You":"AI Tutor";
+      if(turn.role==="student") p.textContent=turn.text;
+      else {
+        p.className="tutor-reply";
+        formatTutorReply(p,turn.text);
+      }
       box.append(label,p);root.append(box);
     }
     root.scrollTop=root.scrollHeight;
