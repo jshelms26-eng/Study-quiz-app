@@ -27,7 +27,7 @@
           cMapUrl:host+"pdfjs-dist@5.6.205/cmaps/", cMapPacked:true,
           standardFontDataUrl:host+"pdfjs-dist@5.6.205/standard_fonts/",
           wasmUrl:host+"pdfjs-dist@5.6.205/wasm/"});
-        return await timed(task.promise);
+        return {pdf:await timed(task.promise),OPS:lib.OPS};
       } catch (e) {
         await task?.destroy().catch(()=>{});
         if (e.name === "PasswordException") throw Error("Unlock this PDF and save a copy first.");
@@ -37,13 +37,13 @@
     throw Error("PDF reader unavailable. Check your connection or try exporting as text.");
   }
 
-  async function draw(page, maxSide) {
+  async function draw(page, maxSide, operationsFilter) {
     const base = page.getViewport({scale:1});
     const viewport = page.getViewport({scale:maxSide / Math.max(base.width,base.height)});
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height);
-    await timed(page.render({canvasContext:canvas.getContext("2d"),viewport}).promise);
+    await timed(page.render({canvasContext:canvas.getContext("2d"),viewport,operationsFilter}).promise);
     return canvas;
   }
 
@@ -88,92 +88,117 @@
     return {text:out.join("\n"), omitted};
   }
 
-  function reviewScan(canvas, draft, step, name) {
-    return new Promise(resolve => {
-      const dialog = document.createElement("dialog");
-      dialog.className = "scan-review";
-      dialog.setAttribute("aria-label","Review scanned notes");
-      dialog.innerHTML = `
-        <h2>Review scanned notes</h2>
-        <p class="scan-name"></p>
-        <p class="scan-help"></p>
-        <div class="scan-layout">
-          <div class="scan-page" tabindex="0" aria-label="Original scan"></div>
-          <textarea aria-label="Edit recognized text" placeholder="Type the readable notes from this page here."></textarea>
-        </div>
-        <div class="scan-actions">
-          <button type="button" class="secondary-btn" data-zoom>Zoom in</button>
-          <button type="button" class="secondary-btn" data-cancel>Cancel file</button>
-          <button type="button" class="secondary-btn" data-skip>Skip page</button>
-          <button type="button" data-use>Use reviewed text</button>
-        </div>`;
-      const find = selector => dialog.querySelector(selector);
-      find(".scan-name").textContent = name + " · Page " + step;
-      find(".scan-help").textContent = (draft.omitted ? "Uncertain text was left out. " : "") +
-        "Check handwriting, numbers and equations against the original. Only the text you approve will be added.";
-      find(".scan-page").append(canvas);
-      canvas.setAttribute("aria-label","Original page " + step);
-      const edit = find("textarea"), use = find("[data-use]");
-      edit.value = draft.text;
-      edit.oninput = () => { use.disabled = !edit.value.trim(); };
-      edit.oninput();
-      find("[data-zoom]").onclick = e => {
-        e.currentTarget.textContent = canvas.classList.toggle("zoomed") ? "Fit page" : "Zoom in";
-      };
-      find("[data-cancel]").onclick = () => dialog.close("cancel");
-      find("[data-skip]").onclick = () => dialog.close("skip");
-      use.onclick = () => dialog.close("use");
-      dialog.onclose = () => {
-        const result = dialog.returnValue;
-        dialog.remove();
-        resolve(result === "use" ? edit.value.trim() : result === "skip" ? "" : null);
-      };
-      document.body.append(dialog);
-      dialog.showModal();
-    });
+  const imageFile = f => /\.(png|jpe?g|webp)$/i.test(f.name) || /^image\/(png|jpeg|webp)$/i.test(f.type);
+  const review = "Image text added. Check handwriting, numbers and equations in your notes.";
+  const unavailable = "Scanner unavailable. Check your connection and retry.";
+  const unclear = "No readable text found. Try a clearer, upright photo or crop closer to the text.";
+
+  function scanner() {
+    let worker;
+    return {
+      async read(canvas) {
+        if (!worker) {
+          const {default:ocr} = await timed(import(cdn+"tesseract.js@7.0.0/dist/tesseract.esm.min.js"));
+          const starting = ocr.createWorker("eng",1,{
+            workerPath:new URL("/notes-worker.js?v=1",location.origin).href,
+            workerBlobURL:false, errorHandler:()=>{}
+          });
+          try { worker = await timed(starting); }
+          catch (e) { starting.then(w=>w.terminate()).catch(()=>{}); throw e; }
+        }
+        // Sparse text mode also reads labels scattered around a diagram.
+        const run = async mode => {
+          const {data} = await timed(worker.recognize(canvas,{tessedit_pageseg_mode:mode},{tsv:true,text:false}));
+          return scanDraft(data.tsv);
+        };
+        const draft = await run("3");
+        if (draft.text.length >= 80 && !draft.omitted) return draft.text;
+        const sparse = await run("11");
+        return sparse.text.length > draft.text.length ? sparse.text : draft.text;
+      },
+      async close() { await worker?.terminate().catch(()=>{}); }
+    };
+  }
+
+  async function readImage(file,report,previews,active) {
+    report("Scanning " + file.name + " on this device…");
+    const canvas = document.createElement("canvas"), reader = scanner();
+    try {
+      const image = await createImageBitmap(file).catch(()=>{throw Error("Cannot open image. Save as PNG or JPEG and retry.");});
+      try {
+        const side = Math.max(image.width,image.height);
+        const scale = Math.min(3,2600/side);
+        canvas.width = Math.max(1,Math.round(image.width*scale));
+        canvas.height = Math.max(1,Math.round(image.height*scale));
+        const ctx = canvas.getContext("2d",{alpha:false});
+        ctx.fillStyle = "white";
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(image,0,0,canvas.width,canvas.height);
+      } finally { image.close(); }
+      if (!active()) throw Error("Import stopped.");
+      const text = await reader.read(canvas).catch(()=>{throw Error(unavailable);});
+      if (!text) throw Error(unclear);
+      const records = [];
+      if (previews) {
+        const thumb = document.createElement("canvas");
+        const scale = Math.min(1,800/Math.max(canvas.width,canvas.height));
+        thumb.width = Math.ceil(canvas.width*scale);
+        thumb.height = Math.ceil(canvas.height*scale);
+        thumb.getContext("2d").drawImage(canvas,0,0,thumb.width,thumb.height);
+        records.push({fileName:file.name,pageNum:1,text,imageUrl:thumb.toDataURL("image/jpeg",.7)});
+      }
+      return {text,records,info:[review]};
+    } finally { canvas.width = 0; await reader.close(); }
+  }
+
+  function mergeText(native,scan) {
+    const norm = s => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+    const original = " "+norm(native)+" ";
+    const extra = scan.split("\n").filter(line=>!original.includes(" "+norm(line)+" "));
+    return [native,...extra].filter(Boolean).join("\n");
   }
 
   async function readPdf(file, report, previews, active, room) {
-    const pdf = await openPdf(file);
-    let worker, ocrFailed = false, scanned = 0, length = 0;
+    const {pdf,OPS} = await openPdf(file);
+    const images = new Set(Object.entries(OPS).filter(([k])=>/^paint(?:Inline)?Image/.test(k)).map(([,v])=>v));
+    const glyphs = new Set([OPS.showText,OPS.showSpacedText,OPS.nextLineShowText,OPS.nextLineSetSpacingShowText]);
+    const failed = [], empty = [];
+    let reader = scanner(), unavailableReader = false, scanned = 0, length = 0;
     const records = [], skipped = [], chunks = [];
     try {
       if (pdf.numPages > 60) throw Error("Split the PDF into files of 60 pages or fewer.");
       for (let p = 1; p <= pdf.numPages && active() && length < room; p++) {
         const step = p + " of " + pdf.numPages;
         report("Reading page " + step + "…");
-        let page, text = "", imageUrl = "", cancelled = false;
+        let page, text = "", imageUrl = "";
         try {
           page = await pdf.getPage(p);
           const content = await page.getTextContent().catch(()=>null);
           text = (content?.items || []).map(i=>i.str ? i.str + (i.hasEOL ? "\n" : " ") : "")
             .join("").replace(/[ \t]+/g," ").trim();
-          // Some scans have only a selectable page number or a broken text layer.
-          if ((text.replace(/[^\p{L}\p{N}]/gu,"").length < 12 || text.includes("\uFFFD"))) {
-            report("Reading scan " + step + " on this device…");
-            text = "";
-            const canvas = await draw(page, 3000);
-            let draft = {text:"", omitted:true};
+          const broken = text.includes("\uFFFD");
+          const ops = await timed(page.getOperatorList()).catch(()=>null);
+          const hasImages = !ops || ops.fnArray.some(op=>images.has(op));
+          if (unavailableReader && (hasImages || broken || !text)) failed.push(p);
+          else if (hasImages || broken || !text) {
+            report("Scanning images on page " + step + " on this device…");
+            let canvas;
             try {
-              if (!ocrFailed) {
-                if (!worker) {
-                  const {default:ocr} = await import(cdn+"tesseract.js@7.0.0/dist/tesseract.esm.min.js");
-                  const starting = ocr.createWorker("eng",1,{errorHandler:()=>{}});
-                  try { worker = await timed(starting); }
-                  catch (e) { starting.then(w=>w.terminate()).catch(()=>{}); throw e; }
-                }
-                const {data} = await timed(worker.recognize(canvas, {}, {tsv:true,text:false}));
-                draft = scanDraft(data.tsv);
-              }
-            } catch { ocrFailed = true; }
-            try {
-              if (!active()) { cancelled = true; throw Error("Import stopped."); }
-              report("Review page " + step + " before adding it.");
-              const approved = await reviewScan(canvas, draft, step, file.name);
-              cancelled = approved === null;
-              text = approved || "";
-              if (text) scanned++;
-            } finally { canvas.width = 0; }
+              if (!active()) return;
+              // Omit native glyphs during OCR so selectable prose stays intact.
+              const filter = ops && text && !broken ? i=>!glyphs.has(ops.fnArray[i]) : undefined;
+              canvas = await draw(page,2600,filter);
+              const scan = await reader.read(canvas).catch(error=>{ unavailableReader = true; throw error; });
+              if (scan) {
+                const merged = mergeText(broken ? text.split("\n").filter(line=>!line.includes("\uFFFD")).join("\n") : text,scan);
+                if (merged !== text) scanned++;
+                text = merged;
+              } else if (hasImages) empty.push(p);
+            } catch {
+              failed.push(p);
+              await reader.close();
+              reader = scanner();
+            } finally { if (canvas) canvas.width = 0; }
           }
           if (previews && p <= 12) {
             const thumb = await draw(page, 800);
@@ -182,21 +207,21 @@
           }
         } catch { /* Keep readable text even if an image or preview fails. */ }
         finally { page?.cleanup(); }
-        if (cancelled) throw Error("Import cancelled. No notes added from this file.");
         if (!text) { skipped.push(p); continue; }
         chunks.push(text);
         length += text.length + (chunks.length > 1 ? 2 : 0);
         if (previews) records.push({fileName:file.name,pageNum:p,text,imageUrl});
       }
-      if (!chunks.length) throw Error(ocrFailed ? "Scan reader unavailable. Reconnect and retry, or paste the text." : "No pages added. Paste notes or try a clearer scan.");
+      if (!chunks.length) throw Error(failed.length ? unavailable : unclear);
       const info = [];
-      if (scanned) info.push("Reviewed scan pages added.");
+      if (scanned) info.push(review);
       if (skipped.length) info.push("Skipped pages " + skipped.join(", ") + ".");
-      if (ocrFailed) info.push("Scan recognition unavailable. Check for missing text.");
+      if (failed.length) info.push("Image scan failed on pages "+failed.join(", ")+". Retry to include them.");
+      if (empty.length) info.push("No image text detected on pages "+empty.join(", ")+".");
       if (chunks.length + skipped.length < pdf.numPages) info.push("Stopped at the notes limit.");
       return {text:chunks.join("\n\n"), records, info};
     } finally {
-      await worker?.terminate().catch(()=>{});
+      await reader.close();
       await pdf.destroy().catch(()=>{});
     }
   }
@@ -216,17 +241,22 @@
     input.type = "file";
     input.id ||= "import-notes-" + ++serial;
     input.multiple = true;
-    input.accept = ".pdf,.txt,.md,.csv,application/pdf";
+    input.accept = ".pdf,.txt,.md,.csv,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp";
     label.htmlFor = input.id;
     label.textContent = "Drop files here or choose files";
     hint.className = "credit-muted";
-    hint.textContent = "PDF, TXT, MD or CSV · 5 files max · 10 MB each";
+    hint.textContent = "PDF, PNG, JPG, WebP, TXT, MD or CSV · 5 files max · 10 MB each. Paste screenshots into notes or upload files. Printed English text is scanned on your device.";
     status.classList.remove("hidden");
     status.setAttribute("role","status");
     zone.prepend(label,hint,input);
     if (!status.parentNode) zone.append(status);
+    const stop = el("button");
+    stop.type = "button"; stop.className = "secondary-btn";
+    stop.textContent = "Stop import"; stop.hidden = true;
+    zone.append(stop);
+    stop.onclick = () => { version++; stop.hidden = true; status.textContent = "Import stopped. Previously added notes were kept."; };
     let busy = false, version = 0, count = 0, bytes = 0;
-    field.addEventListener("knovi-clear",()=>{version++; count = bytes = 0; status.textContent = "";});
+    field.addEventListener("knovi-clear",()=>{version++; stop.hidden = true; count = bytes = 0; status.textContent = "";});
     async function add(files) {
       if (!files.length || busy || !account || account !== window.estudiosoAccount()) return;
       const key = version;
@@ -236,7 +266,7 @@
         return report("Choose up to 5 files totaling 25 MB or less." + (plan ? " Clear attachments to start over." : ""));
       const limit = plan ? 250000 : field.maxLength > 0 ? field.maxLength : 24000;
       const messages = [], added = [];
-      busy = input.disabled = true;
+      busy = input.disabled = true; stop.hidden = false;
       try {
         for (const file of files) {
           if (!active()) return;
@@ -245,9 +275,10 @@
           report("Reading " + file.name + "…");
           try {
             if (file.size > 10*mb) throw Error("File exceeds 10 MB.");
-            if (!isPdf(file) && !plain.test(file.name)) throw Error("Use PDF, TXT, MD or CSV.");
+            if (!isPdf(file) && !imageFile(file) && !plain.test(file.name)) throw Error("Use PDF, PNG, JPG, WebP, TXT, MD or CSV.");
             const {text,records,info} = isPdf(file) ?
               await readPdf(file, report, plan, active, remaining()) :
+              imageFile(file) ? await readImage(file, report, plan, active) :
               {text:(await file.text()).trim(),records:[],info:[]};
             if (!active()) return;
             if (!text) throw Error("File is empty.");
@@ -270,9 +301,16 @@
             if (portion.length < text.length) messages.push("Only part of " + file.name + " fits the " + limit.toLocaleString() + " character limit.");
           } catch (e) { messages.push(file.name + " — " + e.message); }
         }
-        report([added.length ? "Added " + added.join(", ") + "." : "", ...messages].join(" ").trim());
-      } finally { busy = input.disabled = false; }
+        report([added.length ? "Added " + added.join(", ") + "." : "", ...new Set(messages)].join(" ").trim());
+      } finally { busy = input.disabled = false; stop.hidden = true; }
     }
+    field.addEventListener("paste",e=>{
+      const files = Array.from(e.clipboardData?.files || []).filter(imageFile);
+      if (!files.length || e.clipboardData.getData("text/plain")) return;
+      e.preventDefault();
+      if (busy) { status.textContent = "Wait for this import to finish, then paste again."; return; }
+      void add(files);
+    });
     input.addEventListener("change",()=>{const files = Array.from(input.files);input.value = "";void add(files);});
     for (const target of [field,zone]) {
       target.addEventListener("dragover",e=>{
