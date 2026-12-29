@@ -442,6 +442,11 @@
           <label for="notes-input">Class Notes</label>
           <textarea id="notes-input" placeholder="Paste your notes here or drop a file above..."></textarea>
 
+          <label for="quiz-fresh" style="display:flex;align-items:center;gap:.6rem">
+            <input type="checkbox" id="quiz-fresh" style="width:auto;margin:0;flex:none" aria-describedby="fresh-help" />
+            Generate a fresh set
+          </label>
+          <p id="fresh-help" class="credit-muted">A fresh set costs the usual credits and avoids recent questions from the same notes and settings. Leave unchecked to reuse a matching quiz for free within 24 hours.</p>
           <p id="quiz-credit-preview" class="credit-muted" aria-live="polite">Checking quiz credit cost…</p>
           <button id="generate-btn" type="button">Generate Quiz</button>
           <p id="status-msg" role="status"></p>
@@ -818,7 +823,7 @@
   <script src="generation-quality.js?v=1" defer></script>
   <script src="owner-dashboard/owner-dashboard.js?v=2" defer></script>
   <script src="temml-0.14.1.min.js" defer></script>
-  <script src="app.js?v=tutormath1" defer></script>
+  <script src="app.js?v=quizrepair2" defer></script>
   <script src="/feature-field.js?v=1" defer></script>
   <script src="/studio.js?v=8" defer></script>
   <script src="practice-bank.js?v=1" defer></script>
