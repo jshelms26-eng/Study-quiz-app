@@ -85,7 +85,17 @@
 .tutor-turn { border:1px solid rgba(128,128,128,.22); border-radius:12px; padding:12px 14px; max-width:90%; overflow-wrap:anywhere; }
 .tutor-turn.student { align-self:flex-end; background:#174a73; color:#fff; }
 .tutor-turn.assistant { align-self:flex-start; }
-.tutor-turn strong { display:block; font-size:.78rem; margin-bottom:6px; }
+.tutor-turn { flex:none; min-width:0; box-sizing:border-box; }
+.tutor-reply { line-height:1.65; }
+.tutor-reply :is(ol,ul) { padding-inline-start:1.6em; margin:.45em 0; }
+.tutor-reply li + li, .tutor-reply > div + div { margin-top:.4em; }
+.tutor-reply > b { display:block; margin-top:.7em; }
+.tutor-reply pre { overflow:auto; white-space:pre; }
+.tutor-equation, .tutor-inline { max-width:100%; overflow-x:auto; overflow-wrap:normal; white-space:nowrap; }
+.tutor-equation { display:block; padding:.55em .2em; margin:.25em 0; }
+.tutor-inline { display:inline-block; vertical-align:middle; }
+.tutor-equation math { width:max-content; margin-inline:auto; }
+.tutor-turn > strong { display:block; font-size:.78rem; margin-bottom:6px; }
 .tutor-turn p { white-space:pre-wrap; margin:0; line-height:1.6; }
 #tutor-notes { min-height:100px; }
 #tutor-question { min-height:80px; }
@@ -819,7 +829,8 @@
   <script src="billing-ui.js?v=public1" defer></script>
   <script src="generation-quality.js?v=1" defer></script>
   <script src="owner-dashboard/owner-dashboard.js?v=2" defer></script>
-  <script src="app.js?v=guard2" defer></script>
+  <script src="temml-0.14.1.min.js" defer></script>
+  <script src="app.js?v=tutormath1" defer></script>
   <script src="/feature-field.js?v=1" defer></script>
   <script src="/studio.js?v=8" defer></script>
   <script src="practice-bank.js?v=1" defer></script>
