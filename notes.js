@@ -120,9 +120,39 @@
     };
   }
 
-  async function readImage(file,report,previews,active) {
+  // Keep one lazy OCR worker per import. Cache only exact matches in this batch.
+  function batchReader() {
+    let engine = scanner();
+    const scans = new Map();
+    return {
+      async read(canvas, cache = false) {
+        let key;
+        if (cache && globalThis.crypto?.subtle) {
+          try {
+            const {width:w,height:h} = canvas;
+            const pixels = canvas.getContext("2d").getImageData(0,0,w,h).data;
+            const digest = await crypto.subtle.digest("SHA-256", pixels);
+            key = w + "x" + h + ":" + new Uint8Array(digest).join(".");
+            if (scans.has(key)) return scans.get(key);
+          } catch { /* A cache miss must not prevent a scan. */ }
+        }
+        try {
+          const result = await engine.read(canvas);
+          if (key && scans.size < 60) scans.set(key,result);
+          return result;
+        } catch (error) {
+          await engine.close();
+          engine = scanner();
+          throw error;
+        }
+      },
+      close() { scans.clear(); return engine.close(); }
+    };
+  }
+
+  async function readImage(file,report,previews,active,reader) {
     report("Scanning " + file.name + " on this device…");
-    const canvas = document.createElement("canvas"), reader = scanner();
+    const canvas = document.createElement("canvas");
     try {
       const image = await createImageBitmap(file).catch(()=>{throw Error("Cannot open image. Save as PNG or JPEG and retry.");});
       try {
@@ -148,7 +178,7 @@
         records.push({fileName:file.name,pageNum:1,text,imageUrl:thumb.toDataURL("image/jpeg",.7)});
       }
       return {text,records,info:[review]};
-    } finally { canvas.width = 0; await reader.close(); }
+    } finally { canvas.width = 0; }
   }
 
   function mergeText(native,scan) {
@@ -158,12 +188,12 @@
     return [native,...extra].filter(Boolean).join("\n");
   }
 
-  async function readPdf(file, report, previews, active, room) {
+  async function readPdf(file, report, previews, active, room, reader, fast) {
     const {pdf,OPS} = await openPdf(file);
     const images = new Set(Object.entries(OPS).filter(([k])=>/^paint(?:Inline)?Image/.test(k)).map(([,v])=>v));
     const glyphs = new Set([OPS.showText,OPS.showSpacedText,OPS.nextLineShowText,OPS.nextLineSetSpacingShowText]);
     const failed = [], empty = [];
-    let reader = scanner(), unavailableReader = false, scanned = 0, length = 0;
+    let unavailableReader = false, scanned = 0, length = 0;
     const records = [], skipped = [], chunks = [];
     try {
       if (pdf.numPages > 60) throw Error("Split the PDF into files of 60 pages or fewer.");
@@ -173,12 +203,14 @@
         let page, text = "", imageUrl = "";
         try {
           page = await pdf.getPage(p);
-          const content = await page.getTextContent().catch(()=>null);
+          const [content,ops] = await Promise.all([
+            page.getTextContent().catch(()=>null),
+            fast ? null : timed(page.getOperatorList()).catch(()=>null)
+          ]);
           text = (content?.items || []).map(i=>i.str ? i.str + (i.hasEOL ? "\n" : " ") : "")
             .join("").replace(/[ \t]+/g," ").trim();
           const broken = text.includes("\uFFFD");
-          const ops = await timed(page.getOperatorList()).catch(()=>null);
-          const hasImages = !ops || ops.fnArray.some(op=>images.has(op));
+          const hasImages = !fast && (!ops || ops.fnArray.some(op=>images.has(op)));
           if (unavailableReader && (hasImages || broken || !text)) failed.push(p);
           else if (hasImages || broken || !text) {
             report("Scanning images on page " + step + " on this device…");
@@ -188,7 +220,7 @@
               // Omit native glyphs during OCR so selectable prose stays intact.
               const filter = ops && text && !broken ? i=>!glyphs.has(ops.fnArray[i]) : undefined;
               canvas = await draw(page,2600,filter);
-              const scan = await reader.read(canvas).catch(error=>{ unavailableReader = true; throw error; });
+              const scan = await reader.read(canvas,!!filter).catch(error=>{ unavailableReader = true; throw error; });
               if (scan) {
                 const merged = mergeText(broken ? text.split("\n").filter(line=>!line.includes("\uFFFD")).join("\n") : text,scan);
                 if (merged !== text) scanned++;
@@ -196,8 +228,7 @@
               } else if (hasImages) empty.push(p);
             } catch {
               failed.push(p);
-              await reader.close();
-              reader = scanner();
+
             } finally { if (canvas) canvas.width = 0; }
           }
           if (previews && p <= 12) {
@@ -221,7 +252,6 @@
       if (chunks.length + skipped.length < pdf.numPages) info.push("Stopped at the notes limit.");
       return {text:chunks.join("\n\n"), records, info};
     } finally {
-      await reader.close();
       await pdf.destroy().catch(()=>{});
     }
   }
@@ -262,6 +292,22 @@
     status.setAttribute("role","status");
     zone.prepend(label,hint,input);
     if (!status.parentNode) zone.append(status);
+    const speed = el("button");
+    speed.type = "button";
+    speed.className = "secondary-btn small-btn";
+    let fast = false;
+    function showMode() {
+      speed.setAttribute("aria-pressed",String(fast));
+      speed.textContent = fast ? "Fast PDF mode · On" : "Fast PDF mode · Off";
+      modeHint.textContent = fast
+        ? "Skips images on pages with selectable text. Scanned pages still use image recognition."
+        : "Turn on for faster slide imports when all important text is selectable.";
+    }
+    const modeHint = el("p");
+    modeHint.className = "credit-muted";
+    speed.onclick = () => { fast = !fast; showMode(); };
+    showMode();
+    zone.append(speed,modeHint);
     const stop = el("button");
     stop.type = "button"; stop.className = "secondary-btn";
     stop.textContent = "Stop import"; stop.hidden = true;
@@ -289,7 +335,8 @@
       const limit = plan ? 250000 : field.maxLength > 0 ? field.maxLength : 24000;
       const messages = [], added = [];
       let position = 0;
-      busy = input.disabled = true; stop.hidden = false;
+      const reader = batchReader();
+      busy = input.disabled = speed.disabled = true; stop.hidden = false;
       try {
         for (const file of files) {
           if (!active()) return;
@@ -300,8 +347,8 @@
             if (file.size > 10*mb) throw Error("File exceeds 10 MB.");
             if (!isPdf(file) && !imageFile(file) && !plain.test(file.name)) throw Error("Use PDF, PNG, JPG, WebP, TXT, MD or CSV.");
             const {text,records,info} = isPdf(file) ?
-              await readPdf(file, report, plan, active, remaining()) :
-              imageFile(file) ? await readImage(file, report, plan, active) :
+              await readPdf(file, report, plan, active, remaining(), reader, fast) :
+              imageFile(file) ? await readImage(file, report, plan, active, reader) :
               {text:(await file.text()).trim(),records:[],info:[]};
             if (!active()) return;
             if (!text) throw Error("File is empty.");
@@ -327,7 +374,7 @@
         if (added.length && (plan ? count : added.length) === 5 && window.knoviVerifiedTier?.() === "free")
           messages.push("Free attachment limit reached. " + upgrade);
         report([added.length ? "Added " + added.join(", ") + "." : "", ...new Set(messages)].join(" ").trim());
-      } finally { busy = input.disabled = false; stop.hidden = true; }
+      } finally { await reader.close(); busy = input.disabled = speed.disabled = false; stop.hidden = true; }
     }
     field.addEventListener("paste",e=>{
       const files = Array.from(e.clipboardData?.files || []).filter(imageFile);
