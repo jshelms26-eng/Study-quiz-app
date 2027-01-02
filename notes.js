@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const mb = 1024 * 1024;
+  const mb = 1024 * 1024, maxMB = 25;
   const cdn = "https://cdn.jsdelivr.net/npm/";
   const pdfPackage = "pdfjs-dist@5.6.205/legacy/build/";
   const plain = /\.(txt|md|csv)$/i;
@@ -226,6 +226,17 @@
     }
   }
 
+  const fileLimit = tier => ["plus","pro","unlimited"].includes(tier) ? 25 : 5;
+  const upgrade = "Upgrade to Plus or Pro for up to 25 attachments.";
+  function updateHint(hint) {
+    const tier = window.knoviVerifiedTier?.();
+    hint.textContent = "PDF, PNG, JPG, WebP, TXT, MD or CSV · " +
+      (tier ? fileLimit(tier) + " files" : "5 files on Free, 25 on paid plans") +
+      (hint.dataset.scope === "plan" ? " per plan" : " per batch") +
+      " · 10 MB each · " + maxMB + " MB total. Paste screenshots into notes or upload files. Printed English text is scanned on your device.";
+  }
+  window.addEventListener("knovi-credit-updated", () =>
+    document.querySelectorAll(".knovi-file-limit").forEach(updateHint));
   window.knoviNotes = field => {
     if (!field) return;
     const quiz = field.id === "notes-input", plan = field.id === "plan-notes-input";
@@ -244,8 +255,9 @@
     input.accept = ".pdf,.txt,.md,.csv,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp";
     label.htmlFor = input.id;
     label.textContent = "Drop files here or choose files";
-    hint.className = "credit-muted";
-    hint.textContent = "PDF, PNG, JPG, WebP, TXT, MD or CSV · 5 files max · 10 MB each. Paste screenshots into notes or upload files. Printed English text is scanned on your device.";
+    hint.className = "credit-muted knovi-file-limit";
+    hint.dataset.scope = plan ? "plan" : "batch";
+    updateHint(hint);
     status.classList.remove("hidden");
     status.setAttribute("role","status");
     zone.prepend(label,hint,input);
@@ -262,17 +274,28 @@
       const key = version;
       const active = () => key === version && field.isConnected && account === window.estudiosoAccount();
       const report = msg => { if (active()) status.textContent = msg; };
-      if (files.length + count > 5 || files.reduce((n,f)=>n+f.size,bytes)>25*mb)
-        return report("Choose up to 5 files totaling 25 MB or less." + (plan ? " Clear attachments to start over." : ""));
+      const tier = window.knoviVerifiedTier?.();
+      const maxFiles = fileLimit(tier);
+      const slots = Math.max(0, maxFiles - count);
+      updateHint(hint);
+      if (files.length > slots && tier === "free")
+        return report("Free allows 5 attachments " + (plan ? "per plan. " : "per batch. ") + upgrade);
+      if (files.length > slots && !tier)
+        return report("Up to 5 attachments while membership is unverified. Refresh your balance on Overview and try again.");
+      if (files.length > slots)
+        return report("You selected " + files.length + " files. " + (slots ? "Choose up to " + slots + (plan ? " more for this plan." : " per batch.") : "Clear attachments to start a new set of " + maxFiles + "."));
+      if (files.reduce((n,f)=>n+f.size,bytes)>maxMB*mb)
+        return report("Files exceed " + maxMB + " MB " + (plan ? "per plan. Choose smaller files or clear attachments." : "per batch. Try smaller batches."));
       const limit = plan ? 250000 : field.maxLength > 0 ? field.maxLength : 24000;
       const messages = [], added = [];
+      let position = 0;
       busy = input.disabled = true; stop.hidden = false;
       try {
         for (const file of files) {
           if (!active()) return;
           const remaining = () => limit - field.value.length - (field.value ? 2 : 0);
           if (remaining() <= 0) { messages.push("Notes full. Shorten your notes before adding more."); break; }
-          report("Reading " + file.name + "…");
+          report("Reading " + (++position) + " of " + files.length + " · " + file.name + "…");
           try {
             if (file.size > 10*mb) throw Error("File exceeds 10 MB.");
             if (!isPdf(file) && !imageFile(file) && !plain.test(file.name)) throw Error("Use PDF, PNG, JPG, WebP, TXT, MD or CSV.");
@@ -301,6 +324,8 @@
             if (portion.length < text.length) messages.push("Only part of " + file.name + " fits the " + limit.toLocaleString() + " character limit.");
           } catch (e) { messages.push(file.name + " — " + e.message); }
         }
+        if (added.length && (plan ? count : added.length) === 5 && window.knoviVerifiedTier?.() === "free")
+          messages.push("Free attachment limit reached. " + upgrade);
         report([added.length ? "Added " + added.join(", ") + "." : "", ...new Set(messages)].join(" ").trim());
       } finally { busy = input.disabled = false; stop.hidden = true; }
     }
