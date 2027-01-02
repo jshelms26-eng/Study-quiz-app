@@ -42,7 +42,7 @@ function summarize(users,records,now=new Date()){
   const date=new Date(u.UserCreateDate);const joined=Number.isFinite(date.getTime())?date.toISOString():null;
   if(joined)signups[joined.slice(0,10)]=(signups[joined.slice(0,10)]||0)+1;
   const source=tier==="free"?"Free plan":tier==="unknown"?"Unknown":tier==="unlimited"?"Unlimited access":item?.subscriptionTier?.S===tier?"Subscription":item?.manualTier?.S===tier?"Manual grant":"Legacy / manual";
-  accounts.push({email:attr(u,"email")||"(no email)",tier,source,joined,verified:emailVerified,enabled:u.Enabled===true});
+  accounts.push({accountId:sub,email:attr(u,"email")||"(no email)",tier,source,joined,verified:emailVerified,enabled:u.Enabled===true});
  }
  const days=[];for(let offset=29;offset>=0;offset--){const d=new Date(now);d.setUTCDate(d.getUTCDate()-offset);const day=d.toISOString().slice(0,10);days.push({day,count:signups[day]||0});}
  accounts.sort((a,b)=>(b.joined||"").localeCompare(a.joined||"")||a.email.localeCompare(b.email));
@@ -50,7 +50,22 @@ function summarize(users,records,now=new Date()){
  const paidAccounts=accounts.filter(a=>a.tier==="plus"||a.tier==="pro");
  return {total:seen.size,verified,counts,days,accounts,paidAccounts,asOf:now.toISOString()};
 }
-async function readDashboard(){
+function reviewKeys(id,now=new Date()){
+ const months=Array.from({length:3},(_,i)=>new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-i,1)).toISOString().slice(0,7));
+ return [...months.map(m=>"BALANCE#"+m),"REFERRAL_FIRST_QUIZ"].map(S=>({userId:{S:id},recordType:{S}}));
+}
+async function review(ddb,id){
+ const {BatchGetItemCommand}=require("@aws-sdk/client-dynamodb");
+ const Keys=reviewKeys(id);
+ const page=await ddb.send(new BatchGetItemCommand({RequestItems:{[TABLE]:{Keys,ConsistentRead:true,ProjectionExpression:"recordType, #used, completedAt",ExpressionAttributeNames:{"#used":"used"}}}}));
+ if(page.UnprocessedKeys?.[TABLE]?.Keys?.length)throw Error("Incomplete review");
+ const rows=new Map((page.Responses?.[TABLE]||[]).map(r=>[r.recordType.S,r]));
+ const months=Keys.slice(0,3).map(k=>({month:k.recordType.S.slice(8),used:Number(rows.get(k.recordType.S)?.used?.N??0)}));
+ const firstQuiz=rows.get("REFERRAL_FIRST_QUIZ")?.completedAt?.S||null;
+ return {accountId:id,months,firstQuiz};
+}
+exports.reviewKeys=reviewKeys;
+async function readDashboard(accountId){
  const {CognitoIdentityProviderClient,ListUsersCommand,AdminGetUserCommand}=require("@aws-sdk/client-cognito-identity-provider");
  const {DynamoDBClient,BatchGetItemCommand}=require("@aws-sdk/client-dynamodb");
  const cognito=new CognitoIdentityProviderClient({}),ddb=new DynamoDBClient({});
@@ -58,6 +73,7 @@ async function readDashboard(){
  const owner=await cognito.send(new AdminGetUserCommand({UserPoolId:POOL,Username:OWNER}));
  const attrs={Attributes:owner.UserAttributes};
  if(!owner.Enabled||attr(attrs,"sub")!==OWNER||attr(attrs,"email")!==OWNER_EMAIL||attr(attrs,"email_verified")!=="true")throw Error("owner unavailable");
+ if(accountId)return review(ddb,accountId);
  const users=[];let PaginationToken;
  do{const page=await cognito.send(new ListUsersCommand({UserPoolId:POOL,Limit:60,...(PaginationToken?{PaginationToken}:{})}));users.push(...(page.Users||[]));PaginationToken=page.PaginationToken;}while(PaginationToken);
  const ids=[...new Set(users.map(u=>attr(u,"sub")).filter(Boolean))],records=new Map();
@@ -77,7 +93,8 @@ function createHandler(auth=authorize,read=readDashboard){return async event=>{
  if(event.requestContext?.http?.method!=="POST"||event.requestContext?.authorizer?.iam==null)return response(403,{error:"Forbidden"});
  let body;try{body=JSON.parse(event.isBase64Encoded?Buffer.from(event.body||"","base64").toString():event.body||"");}catch{return response(400,{error:"Invalid request"});}
  if(body?.action!=="owner_dashboard"||!await auth(body.idToken))return response(403,{error:"Forbidden"});
- try{return response(200,await read());}catch{return response(503,{error:"Dashboard unavailable. Try again."});}
+ if(body.accountId!==undefined&&(typeof body.accountId!=="string"||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(body.accountId)))return response(400,{error:"Invalid account"});
+ try{return response(200,await read(body.accountId));}catch{return response(503,{error:"Dashboard unavailable. Try again."});}
 };}
 exports.handler=createHandler();
 exports.authorize=authorize;

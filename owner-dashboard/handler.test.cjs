@@ -23,3 +23,14 @@ test("includes users without credit records and separates manual Pro from paid t
  const s=summarize([u("a","2026-12-24"),u("b","2026-12-23"),u("c","2026-12-23"),u("d","2026-10-01")],new Map([["b",{tier:{S:"pro"},manualTier:{S:"pro"}}],["c",{tier:{S:"plus"},subscriptionTier:{S:"plus"}}],["d",{tier:{S:"unlimited"}}]]),new Date("2026-12-24T12:00:00Z"));
  assert.equal(s.total,4);assert.deepEqual(s.counts,{free:1,plus:1,pro:1,unlimited:1,unknown:0});assert.equal(s.days.reduce((a,b)=>a+b.count,0),3);assert.equal(s.accounts.length,s.total);assert.equal(s.accounts.find(a=>a.tier==="free").source,"Free plan");assert.equal(s.accounts.find(a=>a.tier==="unlimited").source,"Unlimited access");assert.equal(s.paidAccounts.length,2);assert.equal(s.paidAccounts.find(a=>a.tier==="pro").source,"Manual grant");assert.equal(s.paidAccounts.find(a=>a.tier==="plus").source,"Subscription");
 });
+
+test("account review checks owner and target before reading",async()=>{
+ const id="12345678-1234-1234-1234-123456789abc", reads=[];
+ const handle=createHandler(t=>t==="owner",async target=>{reads.push(target);return {}});
+ const run=async(idToken,accountId)=> (await handle({requestContext:{http:{method:"POST"},authorizer:{iam:{}}},body:JSON.stringify({action:"owner_dashboard",idToken,accountId})})).statusCode;
+ assert.equal(await run("other",id),403);
+ assert.equal(await run("owner","*"),400);
+ assert.equal(await run("owner",id),200);
+ assert.deepEqual(reads,[id]);
+ assert.deepEqual(require("./handler.cjs").reviewKeys(id,new Date("2027-01-01T00:00Z")).map(k=>k.recordType.S),["BALANCE#2027-01","BALANCE#2026-12","BALANCE#2026-11","REFERRAL_FIRST_QUIZ"]);
+});

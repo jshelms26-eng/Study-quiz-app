@@ -9,13 +9,60 @@ function bind(request){
  if(!nav||!panel||!eligible())return;
  nav.hidden=false;
  let snapshot=null,revision=0,busy=false;
- function clear(){snapshot=null;data.hidden=true;$("owner-rows").replaceChildren();$("owner-signups").replaceChildren();$("owner-breakdown").replaceChildren();$("owner-metrics").replaceChildren();search.value="";select.value="all";}
+ function clear(){dismiss();snapshot=null;data.hidden=true;$("owner-rows").replaceChildren();$("owner-signups").replaceChildren();$("owner-breakdown").replaceChildren();$("owner-metrics").replaceChildren();search.value="";select.value="all";}
  function node(tag,txt,cls){const el=document.createElement(tag);if(txt!==undefined)el.textContent=txt;if(cls)el.className=cls;return el;}
+ let active=null;
+ function dismiss(){
+  const old=active;active=null;
+  if(old){old.close();old.remove();}
+ }
+ function stamp(value){return Number.isFinite(Date.parse(value))?new Date(value).toLocaleString():"No record";}
+ function baseEmail(email){return email.toLowerCase().replace(/\+[^@]*@/,"@");}
+ async function inspect(a){
+  if(!eligible()||!snapshot)return;
+  dismiss();
+  const dialog=node("dialog"),close=node("button","Close"),title=node("h2","Account review");
+  active=dialog;
+  dialog.style.cssText="margin:auto;width:min(92vw,560px);max-height:85dvh;overflow:auto;padding:24px;border:1px solid #bad5cb;border-radius:20px;background:#fafffc;color:#12392d;box-shadow:0 24px 90px #06291e44;overflow-wrap:anywhere";
+  title.id="review-title";dialog.setAttribute("aria-labelledby",title.id);
+  close.type="button";close.style.cssText="float:right;padding:8px 14px;border-radius:12px;background:#124837;color:white;cursor:pointer";
+  close.onclick=dismiss;dialog.onclose=()=>{if(active===dialog)dismiss();};
+  const details=node("div"),info=node("div","Loading credit activity…");
+  info.setAttribute("role","status");
+  function row(label,value,parent=details){
+   const line=node("div");line.style.cssText="display:flex;justify-content:space-between;gap:12px;border-top:1px solid #d4e6df;padding:10px 0;font-size:14px";
+   const right=node("strong",value);right.style.textAlign="right";
+   line.append(node("span",label),right);parent.append(line);
+  }
+  dialog.append(close,title,node("p",a.email),details,info);
+  row("Joined",stamp(a.joined));row("Account",(a.enabled?"Enabled":"Disabled")+" · "+(a.verified?"Verified":"Unverified"));
+  row("Plan",labels[a.tier]+" · "+a.source);
+  const matches=snapshot.accounts.filter(b=>b!==a&&a.email.includes("@")&&baseEmail(b.email)===baseEmail(a.email));
+  row("Other possible plus aliases",matches.length);
+  for(const b of matches)details.append(node("p",b.email));
+  details.append(node("small","Matching addresses can belong to different people. Check activity before taking action."));
+  document.body.append(dialog);dialog.showModal();
+  try{
+   if(!a.accountId)throw Error();
+   const r=await request(a.accountId);
+   if(!r.ok)throw Error();
+   const report=await r.json();
+   if(active!==dialog||!eligible())return;
+   if(report.accountId!==a.accountId||!Array.isArray(report.months))throw Error();
+   info.replaceChildren(node("h3","Credit activity"));
+   row("First quiz recorded",stamp(report.firstQuiz),info);
+   for(const m of report.months)row(m.month+" (UTC)",m.used+" credits used",info);
+   info.append(node("small","Monthly totals reflect recorded credit usage. Dates above are shown in your local time."));
+  }catch{if(active===dialog)info.textContent="Activity unavailable. Refresh the dashboard and try again.";}
+ }
  function table(){
   if(!eligible()||!snapshot)return;
   const q=search.value.trim().toLowerCase(),rows=snapshot.accounts.filter(a=>(select.value==="all"||a.tier===select.value)&&a.email.toLowerCase().includes(q));
   const body=$("owner-rows");body.replaceChildren();
-  for(const a of rows){const tr=node("tr");for(const val of [a.email,labels[a.tier],a.source,a.joined?new Date(a.joined).toLocaleDateString():"—",a.enabled?(a.verified?"Verified":"Unverified"):"Disabled"]){tr.append(node("td",val));}body.append(tr);}
+  for(const a of rows){const tr=node("tr");const cell=node("td"),link=node("button",a.email);
+   link.type="button";link.style.cssText="background:none;color:#08614b;text-decoration:underline;text-underline-offset:3px;border:0;padding:5px 0;font:inherit;cursor:pointer;white-space:normal;overflow-wrap:anywhere;text-align:left";
+   link.onclick=()=>inspect(a);cell.append(link);tr.append(cell);
+   for(const val of [labels[a.tier],a.source,a.joined?new Date(a.joined).toLocaleDateString():"—",a.enabled?(a.verified?"Verified":"Unverified"):"Disabled"]){tr.append(node("td",val));}body.append(tr);}
   $("owner-result-count").textContent=rows.length.toLocaleString()+" of "+snapshot.total.toLocaleString()+" accounts";
   $("owner-empty").hidden=rows.length>0;$("owner-empty").textContent="No matching accounts.";
  }

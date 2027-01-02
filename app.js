@@ -273,7 +273,7 @@
     return response;
   }
 
-  window.knoviOwnerDashboard?.bind(()=>signedAwsRequest({action:"owner_dashboard"}));
+  window.knoviOwnerDashboard?.bind(accountId=>signedAwsRequest({action:"owner_dashboard",accountId}));
 
   // A link carries only an opaque referral code; the server verifies eligibility.
   const referralKey="knovi.pendingReferral";
